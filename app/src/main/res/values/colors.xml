@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="leaf">#2F7D4F</color>
-    <color name="leaf_dark">#1E5A37</color>
-    <color name="leaf_light">#CDEBD7</color>
-    <color name="tomato">#D9534F</color>
-    <color name="cream">#FFF8EE</color>
-    <color name="icon_background">#2F7D4F</color>
+    <!-- Matches the app icon: raspberry, plum and a fresh leaf green -->
+    <color name="raspberry">#E8335E</color>
+    <color name="raspberry_light">#FFD9E0</color>
+    <color name="plum">#7A1A57</color>
+    <color name="leaf">#3FA65C</color>
+    <color name="leaf_light">#D4F57E</color>
 </resources>

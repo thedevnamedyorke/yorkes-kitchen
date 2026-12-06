@@ -35,14 +35,30 @@ public class MainActivity extends AppCompatActivity {
         sync.start();
         if (savedInstanceState == null) {
             nav.setSelectedItemId(R.id.nav_recipes);
-            // First time only: offer to link phones. After that it lives in Settings.
-            if (sync.isAvailable() && sync.code().isEmpty() && !sync.hasAskedOnce()) {
-                SyncDialogs.setup(this, () -> scanHousehold.launch(
-                        SyncDialogs.scanOptions("Scan the household code on the other phone")));
-            }
+            // First time only: say hello, then offer to link phones. After that it lives in Settings.
+            if (!sync.hasAskedOnce()) welcome(sync);
         } else {
             setTitle(titleFor(nav.getSelectedItemId()));
         }
+    }
+
+    private void welcome(Sync sync) {
+        sync.setAskedOnce();
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Welcome to Yorke's Kitchen")
+                .setMessage("1. Recipes: tap Add recipe and photograph your recipes.\n"
+                        + "2. This week: the wizard picks up to 5 meals.\n"
+                        + "3. Shopping: everything you need, added up.\n"
+                        + "4. Kitchen: what's in the fridge and freezer.\n\n"
+                        + "Settings (top right ⋮) has your household code, lists and more.")
+                .setPositiveButton("Let's go", (d, w) -> {
+                    if (sync.isAvailable() && sync.code().isEmpty()) {
+                        SyncDialogs.setup(this, () -> scanHousehold.launch(
+                                SyncDialogs.scanOptions("Scan the household code on the other phone")));
+                    }
+                })
+                .setCancelable(false)
+                .show();
     }
 
     /** Switches tab as if the user tapped it. */

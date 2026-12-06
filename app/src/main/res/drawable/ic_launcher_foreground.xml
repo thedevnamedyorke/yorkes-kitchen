@@ -1,19 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A bowl with steam, drawn inside the 66dp safe zone of a 108dp adaptive icon -->
+<!-- A fork shaped like a Y (for Yorke) on a plate, with a fresh leaf -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- plate -->
     <path
-        android:fillColor="#FFF8EE"
-        android:pathData="M30,56 L78,56 A24,22 0 0,1 30,56 Z" />
+        android:fillColor="#1A000000"
+        android:pathData="M54,31 A25,25 0 1,1 53.99,31 Z" />
     <path
-        android:fillColor="#FFF8EE"
-        android:pathData="M44,79 L64,79 L62,84 L46,84 Z" />
+        android:strokeColor="#59FFF4EC"
+        android:strokeWidth="1.6"
+        android:pathData="M54,31 A25,25 0 1,1 53.99,31 Z" />
+    <!-- fork / Y -->
     <path
-        android:strokeColor="#FFF8EE"
-        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFF8F2"
+        android:strokeWidth="5.2"
         android:strokeLineCap="round"
-        android:pathData="M44,50 C40,45 48,41 44,35 M54,50 C50,45 58,41 54,32 M64,50 C60,45 68,41 64,35" />
+        android:strokeLineJoin="round"
+        android:pathData="M44,40 L54,57 L64,40" />
+    <path
+        android:strokeColor="#FFFFF8F2"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:pathData="M54,44 L54,73" />
+    <!-- leaf -->
+    <path android:pathData="M64,40 C64.5,33 70,29 76,29 C75.5,35.5 70.5,40.5 64,40 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="64" android:startY="40"
+                android:endX="78" android:endY="28">
+                <item android:offset="0" android:color="#FF4FC26B" />
+                <item android:offset="1" android:color="#FFD4F57E" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>
