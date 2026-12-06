@@ -1,0 +1,252 @@
+package com.yorkeskitchen;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.DocumentChange;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.QuerySnapshot;
+import com.google.firebase.firestore.WriteBatch;
+import com.yorkeskitchen.core.KitchenData;
+import com.yorkeskitchen.core.SyncParts;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Keeps every phone in the household in step through Cloud Firestore.
+ *
+ * Firestore layout: households/{code}/{collection}/{id} with a "json" field,
+ * where collection is recipes, history, pantry, prepared or state.
+ *
+ * The phone still keeps its own copy (Store), so the app works offline;
+ * Firestore queues changes and sends them when there's signal.
+ */
+public final class Sync {
+    private static final String TAG = "Sync";
+    private static final String PREFS = "sync";
+    private static final String KEY_CODE = "household";
+    private static final String KEY_ASKED = "asked";
+
+    private static Sync instance;
+
+    private final Context app;
+    private final List<ListenerRegistration> registrations = new ArrayList<>();
+    /** What we last sent or received, per collection and id, so we only send real changes. */
+    private final Map<String, Map<String, String>> known = new HashMap<>();
+    private final Set<String> firstSnapshotSeen = new HashSet<>();
+    private final List<Runnable> onChange = new CopyOnWriteArrayList<>();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean ready;
+    private String status = "";
+
+    private Sync(Context context) {
+        app = context.getApplicationContext();
+    }
+
+    public static synchronized Sync get(Context context) {
+        if (instance == null) instance = new Sync(context);
+        return instance;
+    }
+
+    /** False if this build was made without the Firebase settings file. */
+    public boolean isAvailable() {
+        return !FirebaseApp.getApps(app).isEmpty();
+    }
+
+    private SharedPreferences prefs() {
+        return app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** The household this phone belongs to, or "" if it isn't syncing. */
+    public String code() {
+        return prefs().getString(KEY_CODE, "");
+    }
+
+    public boolean hasAskedOnce() {
+        return prefs().getBoolean(KEY_ASKED, false);
+    }
+
+    public void setAskedOnce() {
+        prefs().edit().putBoolean(KEY_ASKED, true).apply();
+    }
+
+    public String status() {
+        return status;
+    }
+
+    /** Links this phone to a household and starts syncing. */
+    public void join(String code) {
+        stop();
+        prefs().edit().putString(KEY_CODE, code).putBoolean(KEY_ASKED, true).apply();
+        start();
+    }
+
+    /** Stops syncing. Everything stays on this phone. */
+    public void leave() {
+        stop();
+        prefs().edit().remove(KEY_CODE).apply();
+        status = "";
+        notifyChanged();
+    }
+
+    public interface Check { void result(boolean exists, String error); }
+
+    /** Looks up a household before joining, so a typo doesn't start an empty kitchen. */
+    public void checkExists(String code, Check check) {
+        if (!isAvailable()) { check.result(false, "Sync isn't set up in this version of the app"); return; }
+        Runnable look = () -> FirebaseFirestore.getInstance()
+                .collection("households").document(code)
+                .collection(SyncParts.STATE).document(SyncParts.STATE_ID).get()
+                .addOnSuccessListener(doc -> check.result(doc.exists(), null))
+                .addOnFailureListener(e -> check.result(false, e.getMessage()));
+        FirebaseAuth auth = FirebaseAuth.getInstance();
+        if (auth.getCurrentUser() != null) look.run();
+        else auth.signInAnonymously()
+                .addOnSuccessListener(r -> look.run())
+                .addOnFailureListener(e -> check.result(false, e.getMessage()));
+    }
+
+    public void addListener(Runnable r) { onChange.add(r); }
+
+    public void removeListener(Runnable r) { onChange.remove(r); }
+
+    private void notifyChanged() {
+        main.post(() -> { for (Runnable r : onChange) r.run(); });
+    }
+
+    /** Call when the app starts. Does nothing if not set up. */
+    public void start() {
+        if (!isAvailable() || code().isEmpty() || !registrations.isEmpty()) return;
+        status = "Connecting…";
+        FirebaseAuth auth = FirebaseAuth.getInstance();
+        if (auth.getCurrentUser() != null) {
+            listen();
+        } else {
+            auth.signInAnonymously()
+                    .addOnSuccessListener(r -> listen())
+                    .addOnFailureListener(e -> {
+                        status = "Couldn't connect: " + e.getMessage();
+                        Log.w(TAG, "Sign-in failed", e);
+                        notifyChanged();
+                    });
+        }
+    }
+
+    private void stop() {
+        for (ListenerRegistration r : registrations) r.remove();
+        registrations.clear();
+        known.clear();
+        firstSnapshotSeen.clear();
+        ready = false;
+    }
+
+    private CollectionReference collection(String name) {
+        return FirebaseFirestore.getInstance()
+                .collection("households").document(code()).collection(name);
+    }
+
+    private void listen() {
+        if (!registrations.isEmpty()) return;
+        for (String name : SyncParts.COLLECTIONS) {
+            registrations.add(collection(name).addSnapshotListener((snap, error) -> {
+                if (error != null) {
+                    status = "Sync problem: " + error.getMessage();
+                    Log.w(TAG, "Listen failed for " + name, error);
+                    notifyChanged();
+                    return;
+                }
+                if (snap != null) received(name, snap);
+            }));
+        }
+    }
+
+    private void received(String name, QuerySnapshot snap) {
+        KitchenData d = Store.get(app);
+        Map<String, String> seen = known.computeIfAbsent(name, k -> new HashMap<>());
+        boolean changed = false;
+        for (DocumentChange change : snap.getDocumentChanges()) {
+            String id = change.getDocument().getId();
+            if (change.getType() == DocumentChange.Type.REMOVED) {
+                if (seen.remove(id) != null || !ready) {
+                    SyncParts.apply(d, name, id, null);
+                    changed = true;
+                }
+                continue;
+            }
+            String json = change.getDocument().getString("json");
+            if (json == null || json.equals(seen.get(id))) continue; // our own change coming back
+            try {
+                SyncParts.apply(d, name, id, json);
+                seen.put(id, json);
+                changed = true;
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Skipped a piece we couldn't read: " + name + "/" + id, e);
+            }
+        }
+        if (changed) Store.saveLocal(app);
+
+        if (!ready) {
+            firstSnapshotSeen.add(name);
+            if (firstSnapshotSeen.containsAll(SyncParts.COLLECTIONS)) {
+                // Everything from the household is here. Now send anything only this phone had.
+                ready = true;
+                push(d);
+            }
+        }
+        status = snap.getMetadata().isFromCache() ? "Offline: changes will send when you're back online"
+                : "Up to date";
+        notifyChanged();
+    }
+
+    /** Sends what changed since last time. Called by Store.save. */
+    public void push(KitchenData d) {
+        if (!ready || code().isEmpty()) return;
+        Map<String, Map<String, String>> now = SyncParts.split(d);
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        List<WriteBatch> batches = new ArrayList<>();
+        WriteBatch batch = db.batch();
+        int ops = 0;
+        for (String name : SyncParts.COLLECTIONS) {
+            Map<String, String> seen = known.computeIfAbsent(name, k -> new HashMap<>());
+            Map<String, String> pieces = now.get(name);
+            for (Map.Entry<String, String> e : pieces.entrySet()) {
+                if (e.getValue().equals(seen.get(e.getKey()))) continue;
+                Map<String, Object> doc = new HashMap<>();
+                doc.put("json", e.getValue());
+                doc.put("updatedAt", FieldValue.serverTimestamp());
+                batch.set(collection(name).document(e.getKey()), doc);
+                seen.put(e.getKey(), e.getValue());
+                if (++ops % 400 == 0) { batches.add(batch); batch = db.batch(); }
+            }
+            for (String id : new ArrayList<>(seen.keySet())) {
+                if (pieces.containsKey(id)) continue;
+                batch.delete(collection(name).document(id));
+                seen.remove(id);
+                if (++ops % 400 == 0) { batches.add(batch); batch = db.batch(); }
+            }
+        }
+        if (ops == 0) return;
+        batches.add(batch);
+        for (WriteBatch b : batches) {
+            b.commit().addOnFailureListener(e -> {
+                status = "Couldn't send changes: " + e.getMessage();
+                Log.w(TAG, "Push failed", e);
+                notifyChanged();
+            });
+        }
+    }
+}

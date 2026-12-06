@@ -20,7 +20,9 @@ losing weight the Slimming World way.
   had when.
 - **Your own lists**: cuisines, proteins, time choices, kitchen places and
   "always in the cupboard" staples are all editable.
-- **Move phones**: show your settings as a QR code and scan it on the other phone,
+- **Sync with the family**: link phones with a household code and changes show up
+  on every phone. Free; see [docs/sync-setup.md](docs/sync-setup.md) to switch it on.
+- **Move phones without syncing**: show your settings as a QR code and scan it on the other phone,
   or export and import a file (settings only, or everything).
 
 ## Install

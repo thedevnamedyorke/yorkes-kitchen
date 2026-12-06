@@ -5,14 +5,22 @@ import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 
+import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.journeyapps.barcodescanner.ScanContract;
+import com.journeyapps.barcodescanner.ScanOptions;
 
 public class MainActivity extends AppCompatActivity {
     private BottomNavigationView nav;
+
+    private final ActivityResultLauncher<ScanOptions> scanHousehold = registerForActivityResult(
+            new ScanContract(), result -> {
+                if (result.getContents() != null) SyncDialogs.joinCode(this, result.getContents());
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -23,8 +31,15 @@ public class MainActivity extends AppCompatActivity {
             showTab(item.getItemId());
             return true;
         });
+        Sync sync = Sync.get(this);
+        sync.start();
         if (savedInstanceState == null) {
             nav.setSelectedItemId(R.id.nav_recipes);
+            // First time only: offer to link phones. After that it lives in Settings.
+            if (sync.isAvailable() && sync.code().isEmpty() && !sync.hasAskedOnce()) {
+                SyncDialogs.setup(this, () -> scanHousehold.launch(
+                        SyncDialogs.scanOptions("Scan the household code on the other phone")));
+            }
         } else {
             setTitle(titleFor(nav.getSelectedItemId()));
         }

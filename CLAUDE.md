@@ -12,7 +12,8 @@ README.md and docs/architecture.md.
 - The save format is `Codec`. Add fields with defaults so older files still load;
   bump `KitchenData.FORMAT_VERSION` only for changes old versions can't read.
 - Keep the signing key (see docs/signing.md); a new key forces a reinstall.
-- No network calls; scanning stays on the phone.
+- The only network use is household sync through Firestore (app/Sync.java, docs/sync-setup.md).
+  Scanning stays on the phone. The app must keep working with no google-services.json.
 
 ## Commands
 

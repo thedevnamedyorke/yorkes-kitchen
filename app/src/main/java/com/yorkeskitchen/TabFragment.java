@@ -24,6 +24,8 @@ public abstract class TabFragment extends Fragment {
     protected TextView empty;
     protected ExtendedFloatingActionButton fab;
     protected final RowAdapter adapter = new RowAdapter();
+    /** Redraws when another phone in the household changes something. */
+    private final Runnable syncListener = () -> { if (isAdded()) refresh(); };
 
     @Nullable
     @Override
@@ -43,7 +45,14 @@ public abstract class TabFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        Sync.get(requireContext()).addListener(syncListener);
         refresh();
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        Sync.get(requireContext()).removeListener(syncListener);
     }
 
     /** Build the header and add button. Called once per view. */

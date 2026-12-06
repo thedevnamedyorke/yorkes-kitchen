@@ -21,6 +21,8 @@ Two modules:
   - ML Kit text recognition (bundled model, works offline) reads the photos.
     `RecipeEditActivity.inReadingOrder` reads two-column pages left column first.
   - ZXing makes and scans the QR codes.
+  - `Sync` mirrors the data to Firestore piece by piece (`core/SyncParts`). See
+    [sync-setup.md](sync-setup.md).
   - One `RowAdapter` draws every list.
 
 ## Why not NFC?

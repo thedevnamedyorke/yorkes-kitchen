@@ -16,6 +16,7 @@ import java.util.List;
 public abstract class ListActivity extends AppCompatActivity {
     protected final RowAdapter adapter = new RowAdapter();
     private TextView empty;
+    private final Runnable syncListener = this::refresh;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,7 +32,14 @@ public abstract class ListActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        Sync.get(this).addListener(syncListener);
         refresh();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        Sync.get(this).removeListener(syncListener);
     }
 
     protected abstract void refresh();

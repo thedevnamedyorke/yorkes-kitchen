@@ -41,6 +41,10 @@ public class SettingsActivity extends ListActivity {
     private final ActivityResultLauncher<ScanOptions> scanQr = registerForActivityResult(
             new ScanContract(), result -> {
                 if (result.getContents() == null) return;
+                if (result.getContents().startsWith(SyncDialogs.QR_PREFIX)) {
+                    SyncDialogs.joinCode(this, result.getContents());
+                    return;
+                }
                 try {
                     importJson(Transfer.unpack(result.getContents()));
                 } catch (RuntimeException e) {
@@ -90,17 +94,32 @@ public class SettingsActivity extends ListActivity {
         rows.add(owned);
         rows.add(Row.item("Heading when you share it", s.shoppingListHeader, "", this::editHeader));
 
-        rows.add(Row.header("Move to another phone"));
+        rows.add(Row.header("Sync with the family"));
+        Sync sync = Sync.get(this);
+        if (sync.code().isEmpty()) {
+            rows.add(Row.item("Link this phone", sync.isAvailable()
+                    ? "Make a household code, or join one from another phone"
+                    : "Not switched on in this version of the app", "",
+                    () -> SyncDialogs.setup(this, () -> scanQr.launch(
+                            SyncDialogs.scanOptions("Scan the household code on the other phone")))));
+        } else {
+            rows.add(Row.item("Household code", sync.code() + " · tap to show or send it", "",
+                    () -> SyncDialogs.showCode(this, sync.code())));
+            rows.add(Row.item("Status", sync.status().isEmpty() ? "Starting…" : sync.status(), "", null));
+            rows.add(Row.item("Stop syncing on this phone", "Everything stays on this phone, it just stops updating", "",
+                    () -> Ui.confirm(this, "Stop syncing?",
+                            "This phone keeps what it has but won't get changes from the others. "
+                                    + "You can join again with the code.", "Stop", () -> {
+                                sync.leave();
+                                refresh();
+                            })));
+        }
+
+        rows.add(Row.header("Move to another phone without syncing"));
         rows.add(Row.item("Show settings as a QR code",
                 "Scan it with Yorke's Kitchen on the other phone", "", this::showQr));
-        rows.add(Row.item("Scan a settings QR code", "From another phone", "", () -> {
-            ScanOptions o = new ScanOptions();
-            o.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
-            o.setPrompt("Point at the QR code on the other phone");
-            o.setBeepEnabled(false);
-            o.setOrientationLocked(false);
-            scanQr.launch(o);
-        }));
+        rows.add(Row.item("Scan a settings QR code", "From another phone", "", () ->
+                scanQr.launch(SyncDialogs.scanOptions("Point at the QR code on the other phone"))));
         rows.add(Row.item("Export settings", "Save a small file to send or keep", "", () -> {
             exportEverything = false;
             createFile.launch("yorkes-kitchen-settings.json");

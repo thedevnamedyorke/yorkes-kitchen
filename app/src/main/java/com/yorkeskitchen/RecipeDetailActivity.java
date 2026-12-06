@@ -24,6 +24,7 @@ public class RecipeDetailActivity extends AppCompatActivity {
     private static final int MENU_EDIT = 1, MENU_DELETE = 2;
 
     private Recipe recipe;
+    private final Runnable syncListener = this::reload;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,6 +36,17 @@ public class RecipeDetailActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        Sync.get(this).addListener(syncListener);
+        reload();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        Sync.get(this).removeListener(syncListener);
+    }
+
+    private void reload() {
         KitchenData d = Store.get(this);
         recipe = d.recipe(getIntent().getStringExtra(EXTRA_ID));
         if (recipe == null) {

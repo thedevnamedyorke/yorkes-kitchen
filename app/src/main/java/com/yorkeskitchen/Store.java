@@ -36,7 +36,14 @@ public final class Store {
         save(context);
     }
 
+    /** Saves on this phone and sends the changes to the rest of the household. */
     public static synchronized void save(Context context) {
+        saveLocal(context);
+        if (data != null) Sync.get(context).push(data);
+    }
+
+    /** Saves on this phone only. Used when the changes came from another phone. */
+    public static synchronized void saveLocal(Context context) {
         if (data == null) return;
         Context app = context.getApplicationContext();
         File dir = app.getFilesDir();

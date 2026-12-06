@@ -2,6 +2,12 @@ plugins {
     id("com.android.application")
 }
 
+// Sync uses Firebase. It's switched on when app/google-services.json is present
+// (see docs/sync-setup.md); without it the app builds and works on one phone.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Each GitHub Actions build gets a higher version code, so a new APK installs over the old one.
 val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
@@ -58,4 +64,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Shows and scans QR codes for moving settings between phones
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // Keeps the household's phones in sync (free Spark plan)
+    implementation(platform("com.google.firebase:firebase-bom:33.1.2"))
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-auth")
 }

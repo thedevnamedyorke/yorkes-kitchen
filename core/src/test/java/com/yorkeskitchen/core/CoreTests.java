@@ -2,6 +2,7 @@ package com.yorkeskitchen.core;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /** Plain-Java tests, run by tools/test.sh with no downloads. */
@@ -18,6 +19,8 @@ public final class CoreTests {
         planner();
         jsonRoundTrip();
         qrTransfer();
+        syncParts();
+        householdCodes();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -233,6 +236,39 @@ public final class CoreTests {
         String code = Transfer.pack(json);
         yes(code.length() < Transfer.QR_LIMIT, "settings fit in a QR code (" + code.length() + ")");
         eq(json, Transfer.unpack(code), "QR round trip");
+    }
+
+    static void syncParts() {
+        KitchenData a = sampleData();
+        a.plan = new WeekPlan(); a.plan.createdOn = "2026-12-06";
+        a.plan.meals.add(new PlannedMeal("salmon"));
+        PantryItem p = new PantryItem(); p.name = "eggs"; a.pantry.add(p);
+
+        // a second phone builds the same kitchen from the pieces
+        KitchenData b = new KitchenData();
+        for (Map.Entry<String, Map<String, String>> c : SyncParts.split(a).entrySet()) {
+            for (Map.Entry<String, String> e : c.getValue().entrySet()) {
+                SyncParts.apply(b, c.getKey(), e.getKey(), e.getValue());
+            }
+        }
+        eq(SyncParts.split(a), SyncParts.split(b), "pieces rebuild the same kitchen");
+
+        // editing one recipe changes only that piece
+        Map<String, Map<String, String>> before = SyncParts.split(a);
+        a.recipe("salmon").rating = 4;
+        Map<String, Map<String, String>> after = SyncParts.split(a);
+        no(before.get("recipes").get("salmon").equals(after.get("recipes").get("salmon")), "edited recipe changed");
+        eq(before.get("recipes").get("tikka"), after.get("recipes").get("tikka"), "other recipe unchanged");
+
+        SyncParts.apply(b, SyncParts.RECIPES, "salmon", null);
+        eq(2, b.recipes.size(), "delete from the other phone");
+    }
+
+    static void householdCodes() {
+        String code = HouseholdCode.newCode();
+        yes(code.matches("YK-[2-9A-Z]{4}-[2-9A-Z]{4}"), "code format " + code);
+        eq(code, HouseholdCode.normalise(code.toLowerCase().replace("-", " ")), "typed code tidied");
+        eq(null, HouseholdCode.normalise("YK-123"), "too short rejected");
     }
 
     // ---------- tiny assert helpers ----------
