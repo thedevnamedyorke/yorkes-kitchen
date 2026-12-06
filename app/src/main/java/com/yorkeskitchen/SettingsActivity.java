@@ -61,6 +61,10 @@ public class SettingsActivity extends ListActivity {
         Settings s = s();
         List<Row> rows = new ArrayList<>();
 
+        rows.add(Row.header("Look"));
+        rows.add(Row.item("Theme", Themes.name(this) + " · colours and home-screen icon", "", this::pickTheme)
+                .image(getDrawable(Themes.ICONS[Themes.index(this)])));
+
         rows.add(Row.header("Your lists"));
         rows.add(Row.item("Cuisines", String.join(", ", s.cuisines), "", () ->
                 editList("Cuisines", s.cuisines)));
@@ -142,6 +146,46 @@ public class SettingsActivity extends ListActivity {
         } catch (Exception e) {
             return "?";
         }
+    }
+
+    // ---------- theme ----------
+
+    private void pickTheme() {
+        LinearLayout list = Ui.form(this);
+        androidx.appcompat.app.AlertDialog[] dialog = new androidx.appcompat.app.AlertDialog[1];
+        int current = Themes.index(this);
+        for (int i = 0; i < Themes.NAMES.length; i++) {
+            int choice = i;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            int pad = Ui.dp(this, 8);
+            row.setPadding(0, pad, 0, pad);
+            ImageView icon = new ImageView(this);
+            icon.setImageDrawable(getDrawable(Themes.ICONS[i]));
+            row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
+            android.widget.TextView name = new android.widget.TextView(this);
+            name.setText(Themes.NAMES[i] + (i == current ? "  ✓" : ""));
+            name.setTextSize(18);
+            name.setPadding(Ui.dp(this, 16), 0, 0, 0);
+            row.addView(name);
+            android.util.TypedValue tv = new android.util.TypedValue();
+            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
+            row.setBackgroundResource(tv.resourceId);
+            row.setOnClickListener(v -> {
+                if (dialog[0] != null) dialog[0].dismiss();
+                if (choice == Themes.index(this)) return;
+                Themes.choose(this, choice);
+                Ui.toast(this, "Your home-screen icon will change in a few seconds");
+                recreate();
+            });
+            list.addView(row);
+        }
+        dialog[0] = new MaterialAlertDialogBuilder(this)
+                .setTitle("Theme")
+                .setView(list)
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     // ---------- editing ----------

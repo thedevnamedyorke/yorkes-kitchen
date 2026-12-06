@@ -1,0 +1,24 @@
+package com.yorkeskitchen;
+
+import android.os.Bundle;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+/** Every screen extends this so it uses the chosen colour theme. */
+public abstract class BaseActivity extends AppCompatActivity {
+    private int themeUsed;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        Themes.apply(this);
+        themeUsed = Themes.index(this);
+        super.onCreate(savedInstanceState);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // the theme was changed on another screen: redraw this one in the new colours
+        if (themeUsed != Themes.index(this)) recreate();
+    }
+}

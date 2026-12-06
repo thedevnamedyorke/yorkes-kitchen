@@ -9,6 +9,8 @@ public class Row {
     public boolean checkable;
     public boolean checked;
     public boolean dimmed;
+    /** Picture on the left, e.g. the recipe's artwork. */
+    public android.graphics.drawable.Drawable image;
     public Runnable onClick;
     public Runnable onLongClick;
     public OnCheck onCheck;
@@ -32,4 +34,6 @@ public class Row {
     }
 
     public Row longClick(Runnable r) { onLongClick = r; return this; }
+
+    public Row image(android.graphics.drawable.Drawable d) { image = d; return this; }
 }

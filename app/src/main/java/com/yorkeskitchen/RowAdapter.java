@@ -38,6 +38,8 @@ public class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
         h.title.setText(r.title);
         h.subtitle.setText(r.subtitle);
         h.subtitle.setVisibility(r.subtitle.isEmpty() || r.header ? View.GONE : View.VISIBLE);
+        h.thumb.setVisibility(r.image == null || r.header ? View.GONE : View.VISIBLE);
+        h.thumb.setImageDrawable(r.image);
         h.meta.setText(r.meta);
         h.meta.setVisibility(r.meta.isEmpty() ? View.GONE : View.VISIBLE);
 
@@ -90,6 +92,7 @@ public class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
     static class Holder extends RecyclerView.ViewHolder {
         final TextView title, subtitle, meta;
         final CheckBox check;
+        final com.google.android.material.imageview.ShapeableImageView thumb;
         final android.content.res.ColorStateList defaultColor;
 
         Holder(View v) {
@@ -98,6 +101,9 @@ public class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
             subtitle = v.findViewById(R.id.subtitle);
             meta = v.findViewById(R.id.meta);
             check = v.findViewById(R.id.check);
+            thumb = v.findViewById(R.id.thumb);
+            thumb.setShapeAppearanceModel(com.google.android.material.shape.ShapeAppearanceModel.builder()
+                    .setAllCornerSizes(Ui.dp(v.getContext(), 14)).build());
             defaultColor = title.getTextColors();
         }
     }

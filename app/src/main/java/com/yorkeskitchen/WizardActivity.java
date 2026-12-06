@@ -33,7 +33,7 @@ import java.util.Random;
  * "Plan this week": how many meals, cuisine, time, protein, new or old favourites,
  * then a shortlist you can swap meals in and out of before saving.
  */
-public class WizardActivity extends AppCompatActivity {
+public class WizardActivity extends BaseActivity {
     private static final int STEP_COUNT = 0, STEP_CUISINE = 1, STEP_TIME = 2, STEP_PROTEIN = 3,
             STEP_EXTRAS = 4, STEP_RESULTS = 5, STEPS = 6;
 
@@ -244,6 +244,7 @@ public class WizardActivity extends AppCompatActivity {
             int index = i;
             Recipe r = picks.get(i);
             MaterialCardView card = new MaterialCardView(this);
+            card.setRadius(Ui.dp(this, 20));
             LinearLayout inner = new LinearLayout(this);
             inner.setOrientation(LinearLayout.VERTICAL);
             int p = Ui.dp(this, 12);
@@ -271,7 +272,15 @@ public class WizardActivity extends AppCompatActivity {
             buttons.addView(remove);
             inner.addView(buttons);
 
-            card.addView(inner);
+            LinearLayout column = new LinearLayout(this);
+            column.setOrientation(LinearLayout.VERTICAL);
+            android.widget.ImageView art = new android.widget.ImageView(this);
+            art.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            art.setImageDrawable(RecipeArt.forRecipe(this, r, 900));
+            column.addView(art, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 120)));
+            column.addView(inner);
+            card.addView(column);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.bottomMargin = Ui.dp(this, 10);

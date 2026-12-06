@@ -13,7 +13,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.List;
 
 /** Base for the simple list screens (history, what can I make, settings). */
-public abstract class ListActivity extends AppCompatActivity {
+public abstract class ListActivity extends BaseActivity {
     protected final RowAdapter adapter = new RowAdapter();
     private TextView empty;
     private final Runnable syncListener = this::refresh;

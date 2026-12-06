@@ -51,6 +51,7 @@ public class WeekFragment extends TabFragment {
                 rows.add(Row.item(r.name, Ui.summary(r), Ui.badges(r),
                         () -> startActivity(new Intent(requireContext(), CookActivity.class)
                                 .putExtra(CookActivity.EXTRA_ID, r.id)))
+                        .image(RecipeArt.forRecipe(requireContext(), r, Ui.dp(requireContext(), 104)))
                         .longClick(() -> removeMeal(m, r)));
             }
             boolean anyCooked = false;

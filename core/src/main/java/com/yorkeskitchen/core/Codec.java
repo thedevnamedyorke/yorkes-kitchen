@@ -175,6 +175,8 @@ public final class Codec {
         m.put("method", r.method);
         m.put("notes", r.notes);
         m.put("photoPath", r.photoPath);
+        m.put("extraPhotos", r.extraPhotos);
+        m.put("dishPhotoPath", r.dishPhotoPath);
         m.put("rating", r.rating);
         m.put("favourite", r.favourite);
         m.put("createdAt", r.createdAt);
@@ -205,6 +207,8 @@ public final class Codec {
         r.method = Json.strings(m, "method");
         r.notes = Json.str(m, "notes", "");
         r.photoPath = Json.str(m, "photoPath", "");
+        r.extraPhotos = Json.strings(m, "extraPhotos");
+        r.dishPhotoPath = Json.str(m, "dishPhotoPath", "");
         r.rating = Json.integer(m, "rating", 0);
         r.favourite = Json.bool(m, "favourite", false);
         r.createdAt = Json.lng(m, "createdAt", System.currentTimeMillis());

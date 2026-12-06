@@ -7,6 +7,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.RatingBar;
 import android.widget.TextView;
 
@@ -19,7 +20,7 @@ import com.yorkeskitchen.core.Ingredient;
 import com.yorkeskitchen.core.KitchenData;
 import com.yorkeskitchen.core.Recipe;
 
-public class RecipeDetailActivity extends AppCompatActivity {
+public class RecipeDetailActivity extends BaseActivity {
     public static final String EXTRA_ID = "recipe_id";
     private static final int MENU_EDIT = 1, MENU_DELETE = 2;
 
@@ -61,18 +62,48 @@ public class RecipeDetailActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.name)).setText(recipe.name);
         ((TextView) findViewById(R.id.meta)).setText(Ui.summary(recipe));
 
-        ImageView photo = findViewById(R.id.photo);
-        Bitmap bmp = Photos.load(recipe.photoPath, 1200);
-        photo.setVisibility(bmp == null ? View.GONE : View.VISIBLE);
-        if (bmp != null) {
-            photo.setImageBitmap(bmp);
-            photo.setOnClickListener(v -> {
-                ImageView big = new ImageView(this);
-                big.setAdjustViewBounds(true);
-                big.setImageBitmap(Photos.load(recipe.photoPath, 2400));
-                new MaterialAlertDialogBuilder(this).setView(big).setPositiveButton("Close", null).show();
-            });
+        // Big picture at the top: your photo of the dish, or generated artwork
+        com.google.android.material.imageview.ShapeableImageView hero = findViewById(R.id.hero);
+        hero.setShapeAppearanceModel(com.google.android.material.shape.ShapeAppearanceModel.builder()
+                .setAllCornerSizes(Ui.dp(this, 24)).build());
+        hero.setImageDrawable(RecipeArt.forRecipe(this, recipe, 1400));
+        hero.setOnClickListener(recipe.dishPhotoPath.isEmpty() ? null : v -> showBig(recipe.dishPhotoPath));
+        MaterialButton dish = findViewById(R.id.dish_photo);
+        dish.setText(recipe.dishPhotoPath.isEmpty() ? "📷  Add dish photo" : "📷  Change");
+        dish.setOnClickListener(v -> new MaterialAlertDialogBuilder(this)
+                .setTitle("Photo of the dish")
+                .setItems(recipe.dishPhotoPath.isEmpty()
+                                ? new String[]{"Take a photo", "Choose from gallery"}
+                                : new String[]{"Take a photo", "Choose from gallery", "Remove it"},
+                        (dlg, which) -> {
+                            if (which == 0) startDishCamera();
+                            else if (which == 1) pickDish.launch("image/*");
+                            else setDishPhoto("");
+                        })
+                .show());
+
+        // The photographed pages of the original recipe, to check against
+        LinearLayout pages = findViewById(R.id.pages);
+        pages.removeAllViews();
+        java.util.List<String> paths = recipe.pagePhotos();
+        int shown = 0;
+        for (String path : paths) {
+            Bitmap b = Photos.cached(path, 400);
+            if (b == null) continue;
+            com.google.android.material.imageview.ShapeableImageView iv =
+                    new com.google.android.material.imageview.ShapeableImageView(this);
+            iv.setShapeAppearanceModel(com.google.android.material.shape.ShapeAppearanceModel.builder()
+                    .setAllCornerSizes(Ui.dp(this, 12)).build());
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageBitmap(b);
+            iv.setOnClickListener(v -> showBig(path));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 110), Ui.dp(this, 150));
+            lp.setMarginEnd(Ui.dp(this, 10));
+            pages.addView(iv, lp);
+            shown++;
         }
+        findViewById(R.id.pages_title).setVisibility(shown == 0 ? View.GONE : View.VISIBLE);
+        findViewById(R.id.pages_scroll).setVisibility(shown == 0 ? View.GONE : View.VISIBLE);
 
         RatingBar rating = findViewById(R.id.rating);
         rating.setOnRatingBarChangeListener(null);
@@ -119,6 +150,76 @@ public class RecipeDetailActivity extends AppCompatActivity {
                 : "Cooked " + times + (times == 1 ? " time" : " times") + ", last on " + Ui.prettyDate(last));
     }
 
+    private void showBig(String path) {
+        ImageView big = new ImageView(this);
+        big.setAdjustViewBounds(true);
+        big.setImageBitmap(Photos.load(path, 2400));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(big);
+        new MaterialAlertDialogBuilder(this).setView(scroll).setPositiveButton("Close", null).show();
+    }
+
+    // ---------- dish photo ----------
+
+    private android.net.Uri cameraUri;
+
+    private final androidx.activity.result.ActivityResultLauncher<String> cameraPermission =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                    granted -> { if (granted) launchDishCamera(); });
+
+    private final androidx.activity.result.ActivityResultLauncher<android.net.Uri> takeDish =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.TakePicture(),
+                    ok -> { if (ok != null && ok && cameraUri != null) keepDish(cameraUri); });
+
+    private final androidx.activity.result.ActivityResultLauncher<String> pickDish =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+                    uri -> { if (uri != null) keepDish(uri); });
+
+    private void startDishCamera() {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            launchDishCamera();
+        } else {
+            cameraPermission.launch(android.Manifest.permission.CAMERA);
+        }
+    }
+
+    private void launchDishCamera() {
+        java.io.File dir = new java.io.File(getCacheDir(), "scans");
+        dir.mkdirs();
+        java.io.File f = new java.io.File(dir, "dish-" + System.currentTimeMillis() + ".jpg");
+        cameraUri = androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".files", f);
+        takeDish.launch(cameraUri);
+    }
+
+    private void keepDish(android.net.Uri uri) {
+        try {
+            setDishPhoto(Photos.keepCopyAs(this, uri, recipe.id + "-dish"));
+        } catch (java.io.IOException e) {
+            Ui.toast(this, "Couldn't save the photo");
+        }
+    }
+
+    private void setDishPhoto(String path) {
+        Photos.delete(recipe.dishPhotoPath);
+        recipe.dishPhotoPath = path;
+        Store.save(this);
+        reload();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        if (cameraUri != null) out.putString("camera_uri", cameraUri.toString());
+    }
+
+    @Override
+    protected void onRestoreInstanceState(@NonNull Bundle in) {
+        super.onRestoreInstanceState(in);
+        String u = in.getString("camera_uri");
+        if (u != null) cameraUri = android.net.Uri.parse(u);
+    }
+
     private void updateFavourite(MaterialButton fav) {
         fav.setText(recipe.favourite ? "♥ Favourite" : "♡ Favourite");
     }
@@ -146,7 +247,8 @@ public class RecipeDetailActivity extends AppCompatActivity {
                         KitchenData d = Store.get(this);
                         d.recipes.remove(recipe);
                         if (d.plan != null) d.plan.meals.removeIf(m -> m.recipeId.equals(recipe.id));
-                        Photos.delete(recipe.photoPath);
+                        for (String path : recipe.pagePhotos()) Photos.delete(path);
+                        Photos.delete(recipe.dishPhotoPath);
                         Store.save(this);
                         finish();
                     });

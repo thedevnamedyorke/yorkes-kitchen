@@ -29,7 +29,14 @@ public final class SyncParts {
     public static Map<String, Map<String, String>> split(KitchenData d) {
         Map<String, Map<String, String>> out = new LinkedHashMap<>();
         Map<String, String> recipes = new LinkedHashMap<>();
-        for (Recipe r : d.recipes) recipes.put(r.id, Json.write(Codec.recipe(r)));
+        for (Recipe r : d.recipes) {
+            // photos live on the phone that took them, so their paths aren't shared
+            Recipe shared = r.copy();
+            shared.photoPath = "";
+            shared.extraPhotos.clear();
+            shared.dishPhotoPath = "";
+            recipes.put(r.id, Json.write(Codec.recipe(shared)));
+        }
         out.put(RECIPES, recipes);
         Map<String, String> history = new LinkedHashMap<>();
         for (HistoryEntry h : d.history) history.put(h.id, Json.write(Codec.history(h)));
@@ -58,10 +65,16 @@ public final class SyncParts {
     public static void apply(KitchenData d, String collection, String id, String json) {
         switch (collection) {
             case RECIPES: {
+                Recipe old = d.recipe(id);
                 d.recipes.removeIf(r -> r.id.equals(id));
                 if (json != null) {
                     Recipe r = Codec.recipeFrom(Json.obj(Json.parse(json)));
                     r.id = id;
+                    if (old != null) { // keep this phone's own photos
+                        r.photoPath = old.photoPath;
+                        r.extraPhotos = new ArrayList<>(old.extraPhotos);
+                        r.dishPhotoPath = old.dishPhotoPath;
+                    }
                     d.recipes.add(r);
                 }
                 break;

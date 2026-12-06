@@ -44,7 +44,7 @@ import java.util.List;
  * Add or edit a recipe. Photos are read on the phone with ML Kit; the text is
  * turned into a draft by {@link RecipeTextParser} and put in the form to check.
  */
-public class RecipeEditActivity extends AppCompatActivity {
+public class RecipeEditActivity extends BaseActivity {
     public static final String EXTRA_ID = "recipe_id";
     /** "camera", "gallery" or empty: what to open straight away for a new recipe. */
     public static final String EXTRA_START = "start";
@@ -58,7 +58,8 @@ public class RecipeEditActivity extends AppCompatActivity {
     private final StringBuilder scanned = new StringBuilder();
     private int pages;
     private Uri cameraUri;
-    private String pendingPhotoPath = "";
+    /** Photos of each page scanned this time, kept as the recipe's reference pictures. */
+    private ArrayList<String> pendingPages = new ArrayList<>();
 
     private EditText name, prep, cook, serves, syns, ingredients, method, notes;
     private MaterialAutoCompleteTextView cuisine, protein;
@@ -124,8 +125,9 @@ public class RecipeEditActivity extends AppCompatActivity {
             String uri = savedInstanceState.getString(STATE_CAMERA_URI);
             if (uri != null) cameraUri = Uri.parse(uri);
             scanned.append(savedInstanceState.getString(STATE_SCANNED, ""));
-            pendingPhotoPath = savedInstanceState.getString(STATE_PHOTO, "");
-            pages = scanned.length() > 0 ? 1 : 0;
+            ArrayList<String> saved = savedInstanceState.getStringArrayList(STATE_PHOTO);
+            if (saved != null) pendingPages = saved;
+            pages = Math.max(pendingPages.size(), scanned.length() > 0 ? 1 : 0);
             updateScanButtons();
             // the form fields restore themselves
         } else {
@@ -148,7 +150,7 @@ public class RecipeEditActivity extends AppCompatActivity {
         super.onSaveInstanceState(out);
         if (cameraUri != null) out.putString(STATE_CAMERA_URI, cameraUri.toString());
         out.putString(STATE_SCANNED, scanned.toString());
-        out.putString(STATE_PHOTO, pendingPhotoPath);
+        out.putStringArrayList(STATE_PHOTO, pendingPages);
     }
 
     @Override
@@ -196,12 +198,10 @@ public class RecipeEditActivity extends AppCompatActivity {
                                 .show();
                         return;
                     }
-                    if (pendingPhotoPath.isEmpty() && recipe.photoPath.isEmpty()) {
-                        try {
-                            pendingPhotoPath = Photos.keepCopy(this, uri, recipe.id);
-                        } catch (IOException ignored) {
-                            // the recipe still saves without its photo
-                        }
+                    try {
+                        pendingPages.add(Photos.keepCopyAs(this, uri, recipe.id + "-page" + (pages + 1)));
+                    } catch (IOException ignored) {
+                        // the recipe still saves without its photo
                     }
                     if (scanned.length() > 0) scanned.append('\n');
                     scanned.append(found);
@@ -338,7 +338,12 @@ public class RecipeEditActivity extends AppCompatActivity {
         recipe.notes = Ui.text(notes);
         recipe.cuisine = Ui.text(cuisine).isEmpty() ? Guesser.cuisine(recipe, d.settings.cuisines) : Ui.text(cuisine);
         recipe.protein = Ui.text(protein).isEmpty() ? Guesser.protein(recipe, d.settings.proteins) : Ui.text(protein);
-        if (!pendingPhotoPath.isEmpty()) recipe.photoPath = pendingPhotoPath;
+        if (!pendingPages.isEmpty()) {
+            // a fresh scan replaces the old pictures of the recipe
+            for (String old : recipe.pagePhotos()) Photos.delete(old);
+            recipe.photoPath = pendingPages.get(0);
+            recipe.extraPhotos = new ArrayList<>(pendingPages.subList(1, pendingPages.size()));
+        }
 
         if (isNew) {
             d.recipes.add(recipe);
@@ -366,7 +371,7 @@ public class RecipeEditActivity extends AppCompatActivity {
         new MaterialAlertDialogBuilder(this)
                 .setTitle("Leave without saving?")
                 .setPositiveButton("Leave", (d, w) -> {
-                    if (isNew) Photos.delete(pendingPhotoPath);
+                    for (String path : pendingPages) Photos.delete(path);
                     finish();
                 })
                 .setNegativeButton("Keep editing", null)

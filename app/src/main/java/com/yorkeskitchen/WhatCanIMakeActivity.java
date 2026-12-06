@@ -30,7 +30,8 @@ public class WhatCanIMakeActivity extends ListActivity {
                     : "Need: " + String.join(", ", s.missing);
             rows.add(Row.item(s.recipe.name, sub, s.percent() + "%",
                     () -> startActivity(new Intent(this, RecipeDetailActivity.class)
-                            .putExtra(RecipeDetailActivity.EXTRA_ID, s.recipe.id))));
+                            .putExtra(RecipeDetailActivity.EXTRA_ID, s.recipe.id)))
+                    .image(RecipeArt.forRecipe(this, s.recipe, Ui.dp(this, 104))));
         }
         show(rows, d.pantry.isEmpty()
                 ? "Add what's in your fridge, freezer and cupboard on the Kitchen tab first."

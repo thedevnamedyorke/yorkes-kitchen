@@ -77,7 +77,8 @@ public class RecipesFragment extends TabFragment {
             if (!matchesFilter(d, r) || !matchesQuery(r)) continue;
             rows.add(Row.item(r.name.isEmpty() ? "(no name)" : r.name, Ui.summary(r), Ui.badges(r),
                     () -> startActivity(new Intent(requireContext(), RecipeDetailActivity.class)
-                            .putExtra(RecipeDetailActivity.EXTRA_ID, r.id))));
+                            .putExtra(RecipeDetailActivity.EXTRA_ID, r.id)))
+                    .image(RecipeArt.forRecipe(requireContext(), r, Ui.dp(requireContext(), 104))));
         }
         if (!rows.isEmpty()) rows.add(0, Row.header(rows.size() + (rows.size() == 1 ? " recipe" : " recipes")));
         show(rows, d.recipes.isEmpty()

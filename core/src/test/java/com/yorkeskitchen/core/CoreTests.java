@@ -21,6 +21,7 @@ public final class CoreTests {
         qrTransfer();
         syncParts();
         householdCodes();
+        recipeLook();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -260,6 +261,14 @@ public final class CoreTests {
         no(before.get("recipes").get("salmon").equals(after.get("recipes").get("salmon")), "edited recipe changed");
         eq(before.get("recipes").get("tikka"), after.get("recipes").get("tikka"), "other recipe unchanged");
 
+        // photos stay on the phone that took them
+        b.recipe("tikka").dishPhotoPath = "/b/dish.jpg";
+        a.recipe("tikka").dishPhotoPath = "/a/dish.jpg";
+        String piece = SyncParts.split(a).get("recipes").get("tikka");
+        no(piece.contains("/a/dish.jpg"), "photo path not shared");
+        SyncParts.apply(b, SyncParts.RECIPES, "tikka", piece);
+        eq("/b/dish.jpg", b.recipe("tikka").dishPhotoPath, "own photo kept after a sync");
+
         SyncParts.apply(b, SyncParts.RECIPES, "salmon", null);
         eq(2, b.recipes.size(), "delete from the other phone");
     }
@@ -269,6 +278,29 @@ public final class CoreTests {
         yes(code.matches("YK-[2-9A-Z]{4}-[2-9A-Z]{4}"), "code format " + code);
         eq(code, HouseholdCode.normalise(code.toLowerCase().replace("-", " ")), "typed code tidied");
         eq(null, HouseholdCode.normalise("YK-123"), "too short rejected");
+    }
+
+    static void recipeLook() {
+        Recipe r = new Recipe();
+        r.name = "Chicken Tikka Masala";
+        eq("🍛", RecipeLook.emoji(r), "curry emoji wins over chicken");
+        r.name = "Lemon Salmon";
+        eq("🐟", RecipeLook.emoji(r), "salmon emoji");
+        r.name = "Mum's Special"; r.protein = "Beef";
+        eq("🥩", RecipeLook.emoji(r), "falls back to protein");
+        r.name = "Pierogi"; r.protein = "";
+        eq("🍽️", RecipeLook.emoji(r), "plate when nothing fits");
+        r.name = "Eggplant parm";
+        no("🍳".equals(RecipeLook.emoji(r)), "'egg' must be a whole word");
+        Recipe a = new Recipe(); a.cuisine = "Indian"; a.name = "x";
+        Recipe b = new Recipe(); b.cuisine = "indian"; b.name = "y";
+        eq(RecipeLook.palette(a), RecipeLook.palette(b), "same cuisine, same colours");
+
+        Recipe withPhotos = new Recipe();
+        withPhotos.photoPath = "/p/1.jpg"; withPhotos.extraPhotos.add("/p/2.jpg"); withPhotos.dishPhotoPath = "/p/d.jpg";
+        Recipe back = Codec.recipeFrom(Json.obj(Json.parse(Json.write(Codec.recipe(withPhotos)))));
+        eq(2, back.pagePhotos().size(), "pages survive saving");
+        eq("/p/d.jpg", back.dishPhotoPath, "dish photo survives saving");
     }
 
     // ---------- tiny assert helpers ----------

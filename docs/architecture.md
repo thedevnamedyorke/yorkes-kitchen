@@ -24,6 +24,12 @@ Two modules:
   - `Sync` mirrors the data to Firestore piece by piece (`core/SyncParts`). See
     [sync-setup.md](sync-setup.md).
   - One `RowAdapter` draws every list.
+  - Themes: `tools/make_themes.py` generates each theme's colours and launcher icon;
+    `Themes.java` switches the colours and enables that theme's `activity-alias`
+    (Android's way of changing a home-screen icon). The theme is per phone.
+  - Recipe pictures: your photo of the dish, or `RecipeArt` (an emoji on a colour
+    gradient chosen by `core/RecipeLook`). Every scanned page is kept so you can check
+    the original. Photos stay on the phone that took them; sync skips their paths.
 
 ## Why not NFC?
 

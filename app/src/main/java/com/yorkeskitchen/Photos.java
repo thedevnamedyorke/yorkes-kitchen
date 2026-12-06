@@ -60,6 +60,43 @@ public final class Photos {
         return bmp;
     }
 
+    private static final android.util.LruCache<String, Bitmap> CACHE =
+            new android.util.LruCache<String, Bitmap>(16 * 1024 * 1024) {
+                @Override protected int sizeOf(String key, Bitmap b) { return b.getByteCount(); }
+            };
+
+    /** Like {@link #load} but remembers recent pictures, for lists. */
+    public static Bitmap cached(String path, int maxSize) {
+        if (path == null || path.isEmpty()) return null;
+        String key = path + "@" + maxSize;
+        Bitmap b = CACHE.get(key);
+        if (b == null) {
+            b = load(path, maxSize);
+            if (b != null) CACHE.put(key, b);
+        }
+        return b;
+    }
+
+    /** A new file name in the photos folder, e.g. for a dish photo. */
+    public static File newFile(Context c, String name) {
+        File dir = new File(c.getFilesDir(), "photos");
+        dir.mkdirs();
+        return new File(dir, name + "-" + System.currentTimeMillis() + ".jpg");
+    }
+
+    /** Copies a picture into the photos folder under the given name. */
+    public static String keepCopyAs(Context c, Uri uri, String name) throws IOException {
+        File out = newFile(c, name);
+        try (InputStream in = c.getContentResolver().openInputStream(uri);
+             OutputStream os = new FileOutputStream(out)) {
+            if (in == null) throw new IOException("Couldn't open the photo");
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+        }
+        return out.getAbsolutePath();
+    }
+
     public static void delete(String path) {
         if (path != null && !path.isEmpty()) new File(path).delete();
     }

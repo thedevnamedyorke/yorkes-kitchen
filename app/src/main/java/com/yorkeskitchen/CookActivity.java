@@ -24,7 +24,7 @@ import com.yorkeskitchen.core.PreparedMeal;
 import com.yorkeskitchen.core.Recipe;
 
 /** Big, simple view for cooking: ingredients to tick off, steps to tap through. Keeps the screen on. */
-public class CookActivity extends AppCompatActivity {
+public class CookActivity extends BaseActivity {
     public static final String EXTRA_ID = "recipe_id";
     private Recipe recipe;
 
