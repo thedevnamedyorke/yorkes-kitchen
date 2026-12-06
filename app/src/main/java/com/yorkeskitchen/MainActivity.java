@@ -34,16 +34,19 @@ public class MainActivity extends AppCompatActivity {
         Sync sync = Sync.get(this);
         sync.start();
         if (savedInstanceState == null) {
-            nav.setSelectedItemId(R.id.nav_recipes);
+            showTab(R.id.nav_recipes);
             // First time only: say hello, then offer to link phones. After that it lives in Settings.
-            if (!sync.hasAskedOnce()) welcome(sync);
+            android.content.SharedPreferences prefs = getSharedPreferences("app", MODE_PRIVATE);
+            if (!prefs.getBoolean("welcomed", false)) {
+                prefs.edit().putBoolean("welcomed", true).apply();
+                welcome(sync);
+            }
         } else {
             setTitle(titleFor(nav.getSelectedItemId()));
         }
     }
 
     private void welcome(Sync sync) {
-        sync.setAskedOnce();
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Welcome to Yorke's Kitchen")
                 .setMessage("1. Recipes: tap Add recipe and photograph your recipes.\n"

@@ -8,5 +8,9 @@
         <item name="colorSecondary">@color/leaf</item>
         <item name="colorOnSecondary">#FFFFFF</item>
         <item name="colorTertiary">@color/plum</item>
+        <!-- Status and navigation bars match the app instead of a bright colour -->
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:navigationBarColor">?attr/colorSurface</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

@@ -7,5 +7,9 @@
         <item name="colorOnPrimaryContainer">@color/raspberry_light</item>
         <item name="colorSecondary">#9BE3A9</item>
         <item name="colorTertiary">#FFB1C1</item>
+        <!-- Status and navigation bars match the app instead of a bright colour -->
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:navigationBarColor">?attr/colorSurface</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
