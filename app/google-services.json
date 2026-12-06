@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "244784349305",
+    "project_id": "yorkes-kitchen",
+    "storage_bucket": "yorkes-kitchen.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:244784349305:android:fa8e2a0c7bd899f35a94a8",
+        "android_client_info": {
+          "package_name": "com.yorkeskitchen"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC44FEC_qhIO3T0ZdhpunCDaUqMx_Kwj24"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
