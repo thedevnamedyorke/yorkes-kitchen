@@ -1,0 +1,21 @@
+# Yorke's Kitchen: notes for Claude
+
+Android meal-planning app for Lewis and family. Java (Lewis works in Java and is
+learning by doing, so keep code plain and readable, and explain changes). See
+README.md and docs/architecture.md.
+
+## Ground rules
+
+- Logic goes in `core/` (plain Java 17, no dependencies) with a test in
+  `core/src/test/.../CoreTests.java`. `app/` is only screens.
+- Never commit real recipes from books or magazines: test text must be invented.
+- The save format is `Codec`. Add fields with defaults so older files still load;
+  bump `KitchenData.FORMAT_VERSION` only for changes old versions can't read.
+- Keep the signing key (see docs/signing.md); a new key forces a reinstall.
+- No network calls; scanning stays on the phone.
+
+## Commands
+
+- `tools/test.sh`: compile the core with javac and run its tests (no downloads)
+- `./gradlew assembleRelease`: build the APK (needs the Android SDK)
+- Pushing to `main` builds the APK and publishes a GitHub release

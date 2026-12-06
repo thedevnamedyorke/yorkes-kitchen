@@ -1,0 +1,308 @@
+package com.yorkeskitchen;
+
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.text.InputType;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.zxing.BarcodeFormat;
+import com.journeyapps.barcodescanner.BarcodeEncoder;
+import com.journeyapps.barcodescanner.ScanContract;
+import com.journeyapps.barcodescanner.ScanOptions;
+import com.yorkeskitchen.core.Codec;
+import com.yorkeskitchen.core.KitchenData;
+import com.yorkeskitchen.core.Settings;
+import com.yorkeskitchen.core.Transfer;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Change the lists and numbers the app uses, and move settings or everything to another phone. */
+public class SettingsActivity extends ListActivity {
+    /** What the next "save file" is for. */
+    private boolean exportEverything;
+
+    private final ActivityResultLauncher<String> createFile = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument("application/json"), this::writeExport);
+
+    private final ActivityResultLauncher<String[]> openFile = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), this::readImport);
+
+    private final ActivityResultLauncher<ScanOptions> scanQr = registerForActivityResult(
+            new ScanContract(), result -> {
+                if (result.getContents() == null) return;
+                try {
+                    importJson(Transfer.unpack(result.getContents()));
+                } catch (RuntimeException e) {
+                    Ui.toast(this, e.getMessage());
+                }
+            });
+
+    private Settings s() { return Store.get(this).settings; }
+
+    private void save() { Store.save(this); }
+
+    @Override
+    protected void refresh() {
+        Settings s = s();
+        List<Row> rows = new ArrayList<>();
+
+        rows.add(Row.header("Your lists"));
+        rows.add(Row.item("Cuisines", String.join(", ", s.cuisines), "", () ->
+                editList("Cuisines", s.cuisines)));
+        rows.add(Row.item("Meat, fish and veggie", String.join(", ", s.proteins), "", () ->
+                editList("Meat, fish and veggie", s.proteins)));
+        rows.add(Row.item("Cooking time choices", timesText(s.timeChoices), "", this::editTimes));
+        rows.add(Row.item("Kitchen places", String.join(", ", s.pantryLocations), "", () ->
+                editList("Kitchen places", s.pantryLocations)));
+        rows.add(Row.item("Always in the cupboard",
+                "Left off shopping lists: " + String.join(", ", s.staples), "", () ->
+                editList("Always in the cupboard", s.staples)));
+
+        rows.add(Row.header("Planning"));
+        rows.add(Row.item("Most meals in a week", String.valueOf(s.maxMealsPerWeek), "", () ->
+                editNumber("Most meals in a week", s.maxMealsPerWeek, 1, 14, v -> {
+                    s.maxMealsPerWeek = v;
+                    if (s.defaultMealsPerWeek > v) s.defaultMealsPerWeek = v;
+                })));
+        rows.add(Row.item("Meals to start the wizard on", String.valueOf(s.defaultMealsPerWeek), "", () ->
+                editNumber("Meals to start the wizard on", s.defaultMealsPerWeek, 1, s.maxMealsPerWeek,
+                        v -> s.defaultMealsPerWeek = v)));
+        rows.add(Row.item("Don't repeat a meal within", s.avoidRepeatDays + " days", "", () ->
+                editNumber("Don't repeat a meal within (days)", s.avoidRepeatDays, 0, 365,
+                        v -> s.avoidRepeatDays = v)));
+
+        rows.add(Row.header("Shopping list"));
+        Row owned = Row.item("Show things you already have", "Listed separately so you can double check", "", null);
+        owned.checkable = true;
+        owned.checked = s.showOwnedOnShoppingList;
+        owned.onCheck = checked -> { s.showOwnedOnShoppingList = checked; save(); };
+        rows.add(owned);
+        rows.add(Row.item("Heading when you share it", s.shoppingListHeader, "", this::editHeader));
+
+        rows.add(Row.header("Move to another phone"));
+        rows.add(Row.item("Show settings as a QR code",
+                "Scan it with Yorke's Kitchen on the other phone", "", this::showQr));
+        rows.add(Row.item("Scan a settings QR code", "From another phone", "", () -> {
+            ScanOptions o = new ScanOptions();
+            o.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
+            o.setPrompt("Point at the QR code on the other phone");
+            o.setBeepEnabled(false);
+            o.setOrientationLocked(false);
+            scanQr.launch(o);
+        }));
+        rows.add(Row.item("Export settings", "Save a small file to send or keep", "", () -> {
+            exportEverything = false;
+            createFile.launch("yorkes-kitchen-settings.json");
+        }));
+        rows.add(Row.item("Export everything", "Recipes, plan, history, kitchen and settings. Photos stay on this phone.", "", () -> {
+            exportEverything = true;
+            createFile.launch("yorkes-kitchen-" + LocalDate.now() + ".json");
+        }));
+        rows.add(Row.item("Import from a file", "A settings or everything file", "", () ->
+                openFile.launch(new String[]{"application/json", "application/octet-stream", "text/plain", "*/*"})));
+
+        rows.add(Row.header("About"));
+        rows.add(Row.item("Yorke's Kitchen", "Version " + versionName(), "", null));
+        show(rows, "");
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    // ---------- editing ----------
+
+    private void editList(String title, List<String> list) {
+        LinearLayout form = Ui.form(this);
+        EditText et = Ui.field(form, "One per line", String.join("\n", list),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        et.setMinLines(6);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(title)
+                .setView(form)
+                .setPositiveButton("Save", (d, w) -> {
+                    list.clear();
+                    for (String line : Ui.text(et).split("\n")) {
+                        String t = line.trim();
+                        if (!t.isEmpty() && !list.contains(t)) list.add(t);
+                    }
+                    save();
+                    refresh();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private String timesText(List<Integer> times) {
+        List<String> parts = new ArrayList<>();
+        for (int t : times) parts.add(t == 0 ? "any" : Ui.minutes(t));
+        return String.join(", ", parts);
+    }
+
+    private void editTimes() {
+        Settings s = s();
+        List<String> lines = new ArrayList<>();
+        for (int t : s.timeChoices) lines.add(String.valueOf(t));
+        LinearLayout form = Ui.form(this);
+        EditText et = Ui.field(form, "Minutes, one per line (0 = any)", String.join("\n", lines),
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        et.setMinLines(6);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Cooking time choices")
+                .setView(form)
+                .setPositiveButton("Save", (d, w) -> {
+                    List<Integer> out = new ArrayList<>();
+                    for (String line : Ui.text(et).split("\\s+")) {
+                        try {
+                            int v = Integer.parseInt(line.trim());
+                            if (v >= 0 && !out.contains(v)) out.add(v);
+                        } catch (NumberFormatException ignored) {
+                            // skip anything that isn't a number
+                        }
+                    }
+                    out.sort((a, b) -> a == 0 ? 1 : b == 0 ? -1 : Integer.compare(a, b));
+                    if (!out.isEmpty()) s.timeChoices = out;
+                    save();
+                    refresh();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private interface IntSetter { void set(int v); }
+
+    private void editNumber(String title, int value, int min, int max, IntSetter setter) {
+        LinearLayout form = Ui.form(this);
+        EditText et = Ui.numberField(form, min + " to " + max, value);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(title)
+                .setView(form)
+                .setPositiveButton("Save", (d, w) -> {
+                    int v = Math.max(min, Math.min(max, Ui.number(et, value)));
+                    setter.set(v);
+                    save();
+                    refresh();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void editHeader() {
+        LinearLayout form = Ui.form(this);
+        EditText et = Ui.textField(form, "Heading", s().shoppingListHeader);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Shopping list heading")
+                .setView(form)
+                .setPositiveButton("Save", (d, w) -> {
+                    s().shoppingListHeader = Ui.text(et);
+                    save();
+                    refresh();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    // ---------- moving between phones ----------
+
+    private void showQr() {
+        String code = Transfer.pack(Codec.settingsToJson(s()));
+        if (code.length() > Transfer.QR_LIMIT) {
+            Ui.toast(this, "Your settings are too big for a QR code. Use Export settings instead.");
+            return;
+        }
+        try {
+            Bitmap bmp = new BarcodeEncoder().encodeBitmap(code, BarcodeFormat.QR_CODE, 900, 900);
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(bmp);
+            iv.setAdjustViewBounds(true);
+            int p = Ui.dp(this, 16);
+            iv.setPadding(p, p, p, p);
+            iv.setBackgroundColor(0xFFFFFFFF);
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("Scan on the other phone")
+                    .setMessage("Settings → Scan a settings QR code")
+                    .setView(iv)
+                    .setPositiveButton("Done", null)
+                    .show();
+        } catch (Exception e) {
+            Ui.toast(this, "Couldn't make the QR code: " + e.getMessage());
+        }
+    }
+
+    private void writeExport(Uri uri) {
+        if (uri == null) return;
+        KitchenData d = Store.get(this);
+        String json = exportEverything ? Codec.toJson(d) : Codec.settingsToJson(d.settings);
+        try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+            if (out == null) throw new java.io.IOException("Couldn't open the file");
+            out.write(json.getBytes(StandardCharsets.UTF_8));
+            Ui.toast(this, "Saved. Send the file to the other phone and use Import there.");
+        } catch (Exception e) {
+            Ui.toast(this, "Couldn't save: " + e.getMessage());
+        }
+    }
+
+    private void readImport(Uri uri) {
+        if (uri == null) return;
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new java.io.IOException("Couldn't open the file");
+            importJson(Store.readText(in));
+        } catch (Exception e) {
+            Ui.toast(this, "Couldn't import: " + e.getMessage());
+        }
+    }
+
+    private void importJson(String json) {
+        String kind;
+        KitchenData incoming;
+        try {
+            kind = Codec.kindOf(json);
+            incoming = Codec.fromJson(json);
+        } catch (RuntimeException e) {
+            Ui.toast(this, e.getMessage() == null ? "That isn't a Yorke's Kitchen file" : e.getMessage());
+            return;
+        }
+        if (Codec.KIND_SETTINGS.equals(kind)) {
+            Ui.confirm(this, "Use these settings?",
+                    "Your lists and choices are replaced. Recipes and everything else stay as they are.", "Use them", () -> {
+                        Store.get(this).settings = incoming.settings;
+                        save();
+                        refresh();
+                        Ui.toast(this, "Settings imported");
+                    });
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Import " + incoming.recipes.size() + " recipes and more?")
+                .setMessage("Add keeps everything on this phone and adds anything new. Replace makes this phone a copy of the file.")
+                .setPositiveButton("Add", (d, w) -> {
+                    Codec.merge(Store.get(this), incoming);
+                    save();
+                    refresh();
+                    Ui.toast(this, "Imported");
+                })
+                .setNegativeButton("Replace", (d, w) -> Ui.confirm(this, "Replace everything?",
+                        "Recipes, plan, history and kitchen on this phone are replaced by the file.", "Replace", () -> {
+                            Store.replace(this, incoming);
+                            refresh();
+                            Ui.toast(this, "Replaced");
+                        }))
+                .setNeutralButton("Cancel", null)
+                .show();
+    }
+}

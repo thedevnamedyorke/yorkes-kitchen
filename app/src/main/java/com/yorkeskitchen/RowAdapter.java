@@ -1,0 +1,104 @@
+package com.yorkeskitchen;
+
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.util.TypedValue;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CheckBox;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The one list adapter the whole app uses. Give it {@link Row}s. */
+public class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
+    private final List<Row> rows = new ArrayList<>();
+
+    public void setRows(List<Row> newRows) {
+        rows.clear();
+        rows.addAll(newRows);
+        notifyDataSetChanged();
+    }
+
+    @NonNull
+    @Override
+    public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.row, parent, false);
+        return new Holder(v);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull Holder h, int position) {
+        Row r = rows.get(position);
+        h.title.setText(r.title);
+        h.subtitle.setText(r.subtitle);
+        h.subtitle.setVisibility(r.subtitle.isEmpty() || r.header ? View.GONE : View.VISIBLE);
+        h.meta.setText(r.meta);
+        h.meta.setVisibility(r.meta.isEmpty() ? View.GONE : View.VISIBLE);
+
+        if (r.header) {
+            h.title.setTypeface(Typeface.DEFAULT_BOLD);
+            h.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            h.title.setTextColor(Ui.primaryColor(h.itemView.getContext()));
+            h.itemView.setMinimumHeight(0);
+        } else {
+            h.title.setTypeface(Typeface.DEFAULT);
+            h.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            h.title.setTextColor(h.defaultColor);
+            h.itemView.setMinimumHeight(Ui.dp(h.itemView.getContext(), 56));
+        }
+
+        boolean strike = r.checkable && r.checked;
+        h.title.setPaintFlags(strike ? h.title.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG
+                : h.title.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
+        h.itemView.setAlpha(r.dimmed || strike ? 0.55f : 1f);
+
+        h.check.setOnCheckedChangeListener(null);
+        h.check.setVisibility(r.checkable && !r.header ? View.VISIBLE : View.GONE);
+        h.check.setChecked(r.checked);
+        h.check.setOnCheckedChangeListener((b, checked) -> {
+            r.checked = checked;
+            if (r.onCheck != null) r.onCheck.changed(checked);
+            int pos = h.getBindingAdapterPosition();
+            if (pos != RecyclerView.NO_POSITION) notifyItemChanged(pos);
+        });
+
+        if (r.checkable && r.onClick == null) {
+            h.itemView.setOnClickListener(v -> h.check.toggle());
+        } else if (r.onClick != null) {
+            h.itemView.setOnClickListener(v -> r.onClick.run());
+        } else {
+            h.itemView.setOnClickListener(null);
+            h.itemView.setClickable(false);
+        }
+        if (r.onLongClick != null) {
+            h.itemView.setOnLongClickListener(v -> { r.onLongClick.run(); return true; });
+        } else {
+            h.itemView.setOnLongClickListener(null);
+            h.itemView.setLongClickable(false);
+        }
+    }
+
+    @Override
+    public int getItemCount() { return rows.size(); }
+
+    static class Holder extends RecyclerView.ViewHolder {
+        final TextView title, subtitle, meta;
+        final CheckBox check;
+        final android.content.res.ColorStateList defaultColor;
+
+        Holder(View v) {
+            super(v);
+            title = v.findViewById(R.id.title);
+            subtitle = v.findViewById(R.id.subtitle);
+            meta = v.findViewById(R.id.meta);
+            check = v.findViewById(R.id.check);
+            defaultColor = title.getTextColors();
+        }
+    }
+}

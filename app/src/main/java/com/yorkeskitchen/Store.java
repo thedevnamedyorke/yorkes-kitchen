@@ -1,0 +1,92 @@
+package com.yorkeskitchen;
+
+import android.content.Context;
+import android.util.Log;
+
+import com.yorkeskitchen.core.Codec;
+import com.yorkeskitchen.core.KitchenData;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Keeps everything in one JSON file in the app's private storage.
+ * Small enough (a few hundred recipes at most) to load and save in full each time.
+ */
+public final class Store {
+    private static final String TAG = "Store";
+    private static final String FILE = "kitchen.json";
+    private static KitchenData data;
+
+    private Store() {}
+
+    public static synchronized KitchenData get(Context context) {
+        if (data == null) data = load(context.getApplicationContext());
+        return data;
+    }
+
+    /** Replaces everything, e.g. after an import. */
+    public static synchronized void replace(Context context, KitchenData newData) {
+        data = newData;
+        save(context);
+    }
+
+    public static synchronized void save(Context context) {
+        if (data == null) return;
+        Context app = context.getApplicationContext();
+        File dir = app.getFilesDir();
+        File tmp = new File(dir, FILE + ".tmp");
+        File file = new File(dir, FILE);
+        try {
+            writeText(tmp, Codec.toJson(data));
+            if (file.exists()) {
+                File backup = new File(dir, FILE + ".bak");
+                if (backup.exists()) backup.delete();
+                file.renameTo(backup);
+            }
+            if (!tmp.renameTo(file)) throw new IOException("Couldn't replace " + file);
+        } catch (IOException e) {
+            Log.e(TAG, "Save failed", e);
+        }
+    }
+
+    private static KitchenData load(Context app) {
+        File dir = app.getFilesDir();
+        for (String name : new String[]{FILE, FILE + ".bak"}) {
+            File f = new File(dir, name);
+            if (!f.exists()) continue;
+            try {
+                return Codec.fromJson(readText(f));
+            } catch (Exception e) {
+                Log.e(TAG, "Couldn't read " + name, e);
+                f.renameTo(new File(dir, name + ".broken-" + System.currentTimeMillis()));
+            }
+        }
+        return new KitchenData();
+    }
+
+    public static String readText(File f) throws IOException {
+        try (InputStream in = new FileInputStream(f)) {
+            return readText(in);
+        }
+    }
+
+    public static String readText(InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    public static void writeText(File f, String text) throws IOException {
+        try (OutputStream out = new FileOutputStream(f)) {
+            out.write(text.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+}

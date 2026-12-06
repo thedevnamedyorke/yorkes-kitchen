@@ -1,0 +1,143 @@
+package com.yorkeskitchen;
+
+import android.graphics.Paint;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.MenuItem;
+import android.view.WindowManager;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.RatingBar;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.MaterialAutoCompleteTextView;
+import com.google.android.material.textfield.TextInputEditText;
+import com.yorkeskitchen.core.HistoryEntry;
+import com.yorkeskitchen.core.Ingredient;
+import com.yorkeskitchen.core.KitchenData;
+import com.yorkeskitchen.core.PlannedMeal;
+import com.yorkeskitchen.core.PreparedMeal;
+import com.yorkeskitchen.core.Recipe;
+
+/** Big, simple view for cooking: ingredients to tick off, steps to tap through. Keeps the screen on. */
+public class CookActivity extends AppCompatActivity {
+    public static final String EXTRA_ID = "recipe_id";
+    private Recipe recipe;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_cook);
+        if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        recipe = Store.get(this).recipe(getIntent().getStringExtra(EXTRA_ID));
+        if (recipe == null) {
+            finish();
+            return;
+        }
+        setTitle(recipe.name);
+        ((TextView) findViewById(R.id.name)).setText(recipe.name);
+        ((TextView) findViewById(R.id.meta)).setText(Ui.summary(recipe));
+
+        LinearLayout ing = findViewById(R.id.ingredients);
+        for (Ingredient i : recipe.ingredients) {
+            CheckBox cb = new CheckBox(this);
+            cb.setText(i.text);
+            cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            cb.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+            cb.setOnCheckedChangeListener((b, checked) -> b.setAlpha(checked ? 0.45f : 1f));
+            ing.addView(cb);
+        }
+
+        LinearLayout method = findViewById(R.id.method);
+        for (int n = 0; n < recipe.method.size(); n++) {
+            TextView step = new TextView(this);
+            step.setText((n + 1) + ".  " + recipe.method.get(n));
+            step.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+            step.setLineSpacing(0, 1.2f);
+            int pad = Ui.dp(this, 10);
+            step.setPadding(0, pad, 0, pad);
+            step.setOnClickListener(v -> {
+                boolean done = (step.getPaintFlags() & Paint.STRIKE_THRU_TEXT_FLAG) != 0;
+                step.setPaintFlags(done ? step.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG
+                        : step.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+                step.setAlpha(done ? 1f : 0.45f);
+            });
+            method.addView(step);
+        }
+
+        findViewById(R.id.done).setOnClickListener(v -> markCooked());
+    }
+
+    private void markCooked() {
+        KitchenData d = Store.get(this);
+        LinearLayout form = Ui.form(this);
+        TextView ask = new TextView(this);
+        ask.setText("How was it?");
+        form.addView(ask);
+        RatingBar stars = new RatingBar(this);
+        stars.setNumStars(5);
+        stars.setStepSize(1);
+        stars.setRating(recipe.rating);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        form.addView(stars, lp);
+        TextInputEditText leftovers = Ui.numberField(form, "Leftover portions to keep (optional)", 0);
+        MaterialAutoCompleteTextView where = Ui.dropDown(form, "Keep them in", "Fridge", d.settings.pantryLocations);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Mark as cooked")
+                .setView(form)
+                .setPositiveButton("Save", (dlg, w) -> {
+                    int rating = Math.round(stars.getRating());
+                    String today = Ui.today();
+
+                    HistoryEntry h = new HistoryEntry();
+                    h.recipeId = recipe.id;
+                    h.recipeName = recipe.name;
+                    h.date = today;
+                    h.rating = rating;
+                    d.history.add(h);
+                    if (rating > 0) recipe.rating = rating;
+
+                    if (d.plan != null) {
+                        for (PlannedMeal m : d.plan.meals) {
+                            if (m.recipeId.equals(recipe.id) && !m.isCooked()) {
+                                m.cookedOn = today;
+                                break;
+                            }
+                        }
+                    }
+
+                    int portions = Ui.number(leftovers, 0);
+                    if (portions > 0) {
+                        PreparedMeal p = new PreparedMeal();
+                        p.name = recipe.name;
+                        p.recipeId = recipe.id;
+                        p.portions = portions;
+                        p.location = Ui.text(where).isEmpty() ? "Fridge" : Ui.text(where);
+                        p.madeOn = today;
+                        d.prepared.add(p);
+                    }
+                    Store.save(this);
+                    Ui.toast(this, "Enjoy! Added to what we had.");
+                    finish();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == android.R.id.home) {
+            finish();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+}

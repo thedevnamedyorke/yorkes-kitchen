@@ -1,0 +1,104 @@
+package com.yorkeskitchen;
+
+import android.content.Intent;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.widget.HorizontalScrollView;
+
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.yorkeskitchen.core.KitchenData;
+import com.yorkeskitchen.core.Recipe;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+public class RecipesFragment extends TabFragment {
+    private static final String ALL = "All";
+    private static final String FAVOURITES = "Favourites";
+    private static final String NEVER = "Not tried yet";
+
+    private String query = "";
+    private String filter = ALL;
+
+    @Override
+    protected void setUp() {
+        android.widget.EditText search = Ui.field(header, "Search recipes or ingredients", "", InputType.TYPE_CLASS_TEXT);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) {
+                query = s.toString().trim().toLowerCase(Locale.ROOT);
+                refresh();
+            }
+        });
+
+        HorizontalScrollView scroll = new HorizontalScrollView(requireContext());
+        scroll.setHorizontalScrollBarEnabled(false);
+        ChipGroup chips = Ui.chipGroup(requireContext(), true);
+        chips.setSingleLine(true);
+        List<String> labels = new ArrayList<>();
+        labels.add(ALL);
+        labels.add(FAVOURITES);
+        labels.add(NEVER);
+        labels.addAll(data().settings.proteins);
+        for (String l : labels) Ui.chip(chips, l, l.equals(filter));
+        chips.setOnCheckedStateChangeListener((group, ids) -> {
+            if (ids.isEmpty()) return;
+            Chip c = group.findViewById(ids.get(0));
+            filter = c == null ? ALL : c.getText().toString();
+            refresh();
+        });
+        scroll.addView(chips);
+        header.addView(scroll);
+
+        showFab("Add recipe", v -> new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Add a recipe")
+                .setItems(new String[]{"Take a photo of it", "Choose a photo from the gallery", "Type it in"},
+                        (d, which) -> {
+                            Intent i = new Intent(requireContext(), RecipeEditActivity.class);
+                            i.putExtra(RecipeEditActivity.EXTRA_START,
+                                    which == 0 ? "camera" : which == 1 ? "gallery" : "");
+                            startActivity(i);
+                        })
+                .show());
+    }
+
+    @Override
+    protected void refresh() {
+        KitchenData d = data();
+        List<Recipe> recipes = new ArrayList<>(d.recipes);
+        recipes.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+        List<Row> rows = new ArrayList<>();
+        for (Recipe r : recipes) {
+            if (!matchesFilter(d, r) || !matchesQuery(r)) continue;
+            rows.add(Row.item(r.name.isEmpty() ? "(no name)" : r.name, Ui.summary(r), Ui.badges(r),
+                    () -> startActivity(new Intent(requireContext(), RecipeDetailActivity.class)
+                            .putExtra(RecipeDetailActivity.EXTRA_ID, r.id))));
+        }
+        if (!rows.isEmpty()) rows.add(0, Row.header(rows.size() + (rows.size() == 1 ? " recipe" : " recipes")));
+        show(rows, d.recipes.isEmpty()
+                ? "No recipes yet.\nTap Add recipe and take a photo of your first one."
+                : "Nothing matches.");
+    }
+
+    private boolean matchesFilter(KitchenData d, Recipe r) {
+        if (filter.equals(ALL)) return true;
+        if (filter.equals(FAVOURITES)) return r.favourite;
+        if (filter.equals(NEVER)) return d.timesCooked(r.id) == 0;
+        return filter.equalsIgnoreCase(r.protein);
+    }
+
+    private boolean matchesQuery(Recipe r) {
+        if (query.isEmpty()) return true;
+        if (r.name.toLowerCase(Locale.ROOT).contains(query)) return true;
+        if (r.cuisine.toLowerCase(Locale.ROOT).contains(query)) return true;
+        for (com.yorkeskitchen.core.Ingredient i : r.ingredients) {
+            if (i.text.toLowerCase(Locale.ROOT).contains(query)) return true;
+        }
+        return false;
+    }
+}

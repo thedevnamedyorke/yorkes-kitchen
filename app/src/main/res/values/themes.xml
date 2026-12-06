@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.YorkesKitchen" parent="Theme.Material3.DayNight">
+        <item name="colorPrimary">@color/leaf</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">@color/leaf_light</item>
+        <item name="colorOnPrimaryContainer">@color/leaf_dark</item>
+        <item name="colorSecondary">@color/tomato</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorTertiary">@color/tomato</item>
+    </style>
+</resources>

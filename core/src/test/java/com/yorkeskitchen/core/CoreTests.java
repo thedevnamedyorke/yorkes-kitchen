@@ -1,0 +1,253 @@
+package com.yorkeskitchen.core;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Random;
+
+/** Plain-Java tests, run by tools/test.sh with no downloads. */
+public final class CoreTests {
+    private static int passed, failed;
+
+    public static void main(String[] args) {
+        ingredientLines();
+        names();
+        recipeFromPhotoText();
+        recipeWithoutHeadings();
+        shoppingList();
+        whatCanIMake();
+        planner();
+        jsonRoundTrip();
+        qrTransfer();
+        System.out.println(passed + " passed, " + failed + " failed");
+        if (failed > 0) System.exit(1);
+    }
+
+    static void ingredientLines() {
+        Ingredient a = IngredientParser.parse("200g chicken breast, diced");
+        eq(200.0, a.quantity, "qty"); eq("g", a.unit, "unit"); eq("chicken breast", a.name, "name"); eq("diced", a.note, "note");
+
+        Ingredient b = IngredientParser.parse("2 x 400g tins chopped tomatoes");
+        eq(800.0, b.quantity, "2 x 400g"); eq("g", b.unit, "2x unit"); eq("chopped tomatoes", b.name, "2x name");
+
+        Ingredient c = IngredientParser.parse("1½ tsp smoked paprika");
+        eq(1.5, c.quantity, "1½"); eq("tsp", c.unit, "tsp"); eq("smoked paprika", c.name, "paprika");
+
+        Ingredient d = IngredientParser.parse("• 1 onion, finely chopped");
+        eq(1.0, d.quantity, "onion qty"); eq("", d.unit, "onion unit"); eq("onion", d.name, "onion");
+
+        Ingredient e = IngredientParser.parse("Salt and freshly ground black pepper");
+        eq(null, e.quantity, "no qty"); eq("Salt and freshly ground black pepper", e.name, "salt name");
+
+        Ingredient f = IngredientParser.parse("2-3 garlic cloves, crushed");
+        eq(3.0, f.quantity, "range takes the top"); eq("garlic cloves", f.name, "garlic");
+
+        Ingredient g = IngredientParser.parse("3 cloves garlic");
+        eq("clove", g.unit, "clove unit"); eq("garlic", g.name, "garlic name");
+
+        Ingredient h = IngredientParser.parse("500g extra lean beef mince (5% fat or less)");
+        eq("extra lean beef mince", h.name, "mince"); eq("5% fat or less", h.note, "mince note");
+
+        Ingredient i = IngredientParser.parse("1 tomato");
+        eq("tomato", i.name, "'to' range must not eat 'tomato'");
+
+        eq("800g", IngredientParser.formatAmount(800.0, "g"), "format g");
+        eq("2 tins", IngredientParser.formatAmount(2.0, "tin"), "format tins");
+        eq("½ tsp", IngredientParser.formatAmount(0.5, "tsp"), "format ½");
+    }
+
+    static void names() {
+        eq("tomato", Names.normalise("Chopped Tomatoes"), "normalise");
+        yes(Names.sameThing("chicken", "skinless chicken breasts"), "chicken ~ chicken breast");
+        no(Names.sameThing("chicken breast", "chicken thighs"), "breast !~ thigh");
+        Settings s = new Settings();
+        yes(Names.isStaple("salt and pepper", s.staples), "salt and pepper staple");
+        yes(Names.isStaple("Low calorie cooking spray", s.staples), "spray staple");
+        no(Names.isStaple("red pepper", s.staples), "red pepper not staple");
+    }
+
+    static final String PHOTO = String.join("\n",
+            "EXTRA EASY",
+            "CHICKEN TIKKA MASALA",
+            "Serves 4",
+            "Ready in 45 minutes",
+            "Prep: 15 mins   Cook: 30 mins",
+            "Syns per serving: 1.5",
+            "Ingredients",
+            "Low calorie cooking spray",
+            "1 large onion, finely",
+            "chopped",
+            "3 garlic cloves, crushed",
+            "500g skinless chicken breasts,",
+            "cut into chunks",
+            "2 tbsp tikka curry powder",
+            "400g tin chopped tomatoes",
+            "4 tbsp fat free natural yogurt",
+            "Salt and pepper",
+            "Method",
+            "1. Spray a large pan with low calorie cooking",
+            "spray and fry the onion for 5 mins until soft.",
+            "2. Add the garlic and chicken and cook for 10",
+            "mins.",
+            "3. Stir in the curry powder and tomatoes, then",
+            "simmer for 15 mins. Stir through the yogurt",
+            "and season to serve.");
+
+    static void recipeFromPhotoText() {
+        Recipe r = RecipeTextParser.parse(PHOTO, new Settings());
+        eq("Chicken Tikka Masala", r.name, "title");
+        eq(4, r.serves, "serves");
+        eq(15, r.prepMinutes, "prep");
+        eq(30, r.cookMinutes, "cook");
+        eq(1.5, r.syns, "syns");
+        eq(8, r.ingredients.size(), "ingredient count");
+        eq("large onion", r.ingredients.get(1).name, "continuation joined");
+        eq("finely chopped", r.ingredients.get(1).note, "continuation note");
+        eq("skinless chicken breasts", r.ingredients.get(3).name, "chicken");
+        eq(400.0, r.ingredients.get(5).quantity, "tin weight");
+        eq("chopped tomatoes", r.ingredients.get(5).name, "tin dropped");
+        eq(3, r.method.size(), "steps");
+        yes(r.method.get(0).startsWith("Spray a large pan") && r.method.get(0).endsWith("until soft."), "step 1 joined");
+        eq("Chicken", r.protein, "protein guess");
+        eq("Indian", r.cuisine, "cuisine guess");
+    }
+
+    static void recipeWithoutHeadings() {
+        String text = String.join("\n",
+                "Speedy Beef Chilli",
+                "500g lean beef mince",
+                "1 red pepper, diced",
+                "400g tin kidney beans",
+                "Brown the mince in a pan with cooking spray. Add the pepper and cook for 5 minutes.",
+                "Stir in the beans, simmer for 20 minutes and serve with rice.");
+        Recipe r = RecipeTextParser.parse(text, new Settings());
+        eq("Speedy Beef Chilli", r.name, "title without headings");
+        eq(3, r.ingredients.size(), "ingredients without headings");
+        eq(2, r.method.size(), "method without headings");
+        eq("Beef", r.protein, "beef guess");
+        eq(0, r.cookMinutes, "'cook for 5 minutes' in method isn't the cook time");
+    }
+
+    static KitchenData sampleData() {
+        KitchenData d = new KitchenData();
+        Recipe a = RecipeTextParser.parse(PHOTO, d.settings);
+        a.id = "tikka";
+        Recipe b = new Recipe();
+        b.id = "bolognese"; b.name = "Spag Bol"; b.cuisine = "Italian"; b.protein = "Beef";
+        b.prepMinutes = 10; b.cookMinutes = 40; b.favourite = true; b.rating = 5;
+        b.ingredients.add(Ingredient.of("1 onion, chopped"));
+        b.ingredients.add(Ingredient.of("1kg chopped tomatoes"));
+        b.ingredients.add(Ingredient.of("500g beef mince"));
+        b.ingredients.add(Ingredient.of("salt and pepper"));
+        Recipe c = new Recipe();
+        c.id = "salmon"; c.name = "Lemon Salmon"; c.cuisine = "British"; c.protein = "Fish";
+        c.prepMinutes = 5; c.cookMinutes = 15;
+        c.ingredients.add(Ingredient.of("2 salmon fillets"));
+        c.ingredients.add(Ingredient.of("1 lemon"));
+        d.recipes.add(a); d.recipes.add(b); d.recipes.add(c);
+        return d;
+    }
+
+    static void shoppingList() {
+        KitchenData d = sampleData();
+        d.plan = new WeekPlan();
+        d.plan.meals.add(new PlannedMeal("tikka"));
+        d.plan.meals.add(new PlannedMeal("bolognese"));
+        PantryItem mince = new PantryItem(); mince.name = "beef mince"; mince.location = "Freezer";
+        d.pantry.add(mince);
+        List<ShoppingItem> items = ShoppingList.build(d);
+        ShoppingItem tomatoes = find(items, "tomato");
+        yes(tomatoes != null, "tomatoes listed");
+        if (tomatoes != null) eq("1.4kg", tomatoes.amount, "400g + 1kg added up");
+        ShoppingItem onion = find(items, "onion");
+        if (onion != null) eq("2", onion.amount, "onions counted");
+        no(find(items, "salt pepper") != null, "staples left off");
+        ShoppingItem m = find(items, "beef mince");
+        yes(m != null && m.owned, "mince marked as owned");
+        String text = ShoppingList.toText(items, new java.util.HashSet<>(), "List");
+        no(text.contains("mince"), "owned items left off the text");
+    }
+
+    static void whatCanIMake() {
+        KitchenData d = sampleData();
+        PantryItem s = new PantryItem(); s.name = "Salmon fillets"; d.pantry.add(s);
+        PantryItem l = new PantryItem(); l.name = "lemons"; d.pantry.add(l);
+        List<Kitchen.Suggestion> list = Kitchen.whatCanIMake(d);
+        yes(!list.isEmpty(), "has suggestions");
+        eq("salmon", list.get(0).recipe.id, "salmon first");
+        eq(0, list.get(0).missing.size(), "nothing missing");
+        eq(100, list.get(0).percent(), "100%");
+    }
+
+    static void planner() {
+        KitchenData d = sampleData();
+        HistoryEntry h = new HistoryEntry(); h.recipeId = "salmon"; h.date = "2026-12-01"; d.history.add(h);
+        LocalDate today = LocalDate.parse("2026-12-06");
+
+        WizardChoices c = new WizardChoices();
+        eq(2, Planner.matches(d, c, today).size(), "salmon skipped as cooked recently");
+        c.allowRecent = true;
+        eq(3, Planner.matches(d, c, today).size(), "allow recent");
+        c.novelty = WizardChoices.Novelty.NEW_ONLY;
+        eq(2, Planner.matches(d, c, today).size(), "new only");
+        c.novelty = WizardChoices.Novelty.COOKED_BEFORE;
+        eq(1, Planner.matches(d, c, today).size(), "cooked before");
+        c.novelty = WizardChoices.Novelty.EITHER;
+        c.proteins.add("beef");
+        eq(1, Planner.matches(d, c, today).size(), "protein filter, any case");
+        c.proteins.clear();
+        c.maxMinutes = 30;
+        eq(1, Planner.matches(d, c, today).size(), "time filter");
+
+        List<Recipe> picks = Planner.suggest(d.recipes, 5, new Random(1));
+        eq(3, picks.size(), "can't pick more than there are");
+        eq(null, Planner.swap(d.recipes, picks, new Random(1)), "nothing left to swap");
+    }
+
+    static void jsonRoundTrip() {
+        KitchenData d = sampleData();
+        d.plan = new WeekPlan(); d.plan.createdOn = "2026-12-06";
+        d.plan.meals.add(new PlannedMeal("salmon"));
+        d.settings.cuisines.add("Caribbean \"jerk\"");
+        d.shoppingTicked.add("onion");
+        String json = Codec.toJson(d);
+        KitchenData back = Codec.fromJson(json);
+        eq(json, Codec.toJson(back), "round trip is lossless");
+        eq("everything", Codec.kindOf(json), "kind");
+        KitchenData s = Codec.fromJson(Codec.settingsToJson(d.settings));
+        eq(0, s.recipes.size(), "settings file has no recipes");
+        yes(s.settings.cuisines.contains("Caribbean \"jerk\""), "settings survive");
+
+        KitchenData phone = new KitchenData();
+        phone.recipes.add(back.recipes.get(0));
+        Codec.merge(phone, back);
+        eq(3, phone.recipes.size(), "merge adds missing recipes only");
+
+        boolean threw = false;
+        try { Codec.fromJson("{\"app\":\"other\"}"); } catch (IllegalArgumentException e) { threw = true; }
+        yes(threw, "foreign file rejected");
+    }
+
+    static void qrTransfer() {
+        Settings s = new Settings();
+        String json = Codec.settingsToJson(s);
+        String code = Transfer.pack(json);
+        yes(code.length() < Transfer.QR_LIMIT, "settings fit in a QR code (" + code.length() + ")");
+        eq(json, Transfer.unpack(code), "QR round trip");
+    }
+
+    // ---------- tiny assert helpers ----------
+
+    static ShoppingItem find(List<ShoppingItem> items, String key) {
+        for (ShoppingItem i : items) if (i.key.equals(key)) return i;
+        return null;
+    }
+
+    static void eq(Object expected, Object actual, String what) {
+        boolean ok = expected == null ? actual == null : expected.equals(actual);
+        if (ok) passed++; else { failed++; System.out.println("FAIL " + what + ": expected <" + expected + "> got <" + actual + ">"); }
+    }
+
+    static void yes(boolean b, String what) { eq(true, b, what); }
+
+    static void no(boolean b, String what) { eq(false, b, what); }
+}

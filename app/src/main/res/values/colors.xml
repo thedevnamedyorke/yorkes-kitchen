@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="leaf">#2F7D4F</color>
+    <color name="leaf_dark">#1E5A37</color>
+    <color name="leaf_light">#CDEBD7</color>
+    <color name="tomato">#D9534F</color>
+    <color name="cream">#FFF8EE</color>
+    <color name="icon_background">#2F7D4F</color>
+</resources>
