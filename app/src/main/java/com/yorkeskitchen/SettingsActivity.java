@@ -139,6 +139,17 @@ public class SettingsActivity extends ListActivity {
                             })));
         }
 
+        rows.add(Row.header("Start again"));
+        rows.add(Row.item("Reset the app", "Removes everything on this phone and leaves the household", "", () ->
+                Ui.confirm(this, "Reset the app?",
+                        "Every recipe, photo, plan, kitchen item and bit of history on this phone is removed, "
+                                + "and it leaves the household first, so the other phones keep theirs. "
+                                + "This can't be undone.", "Reset", () -> {
+                            Reset.everything(this);
+                            Ui.toast(this, "Reset. You can make a new household or join one above.");
+                            refresh();
+                        })));
+
         rows.add(Row.header("Move to another phone without syncing"));
         rows.add(Row.item("Show settings as a QR code",
                 "Scan it with Yorke's Kitchen on the other phone", "", this::showQr));

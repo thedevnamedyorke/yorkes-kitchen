@@ -118,6 +118,14 @@ public class MainActivity extends BaseActivity {
             startActivity(new Intent(this, StatsActivity.class));
             return true;
         }
+        if (item.getItemId() == R.id.menu_delete_recipes) {
+            MassDelete.recipes(this);
+            return true;
+        }
+        if (item.getItemId() == R.id.menu_clear_kitchen) {
+            MassDelete.kitchen(this);
+            return true;
+        }
         if (item.getItemId() == R.id.menu_settings) {
             startActivity(new Intent(this, SettingsActivity.class));
             return true;

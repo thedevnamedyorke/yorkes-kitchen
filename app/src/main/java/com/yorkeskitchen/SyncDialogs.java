@@ -1,5 +1,7 @@
 package com.yorkeskitchen;
 
+import com.yorkeskitchen.core.KitchenData;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -52,6 +54,31 @@ public final class SyncDialogs {
     }
 
     private static void confirmCreate(Activity a) {
+        KitchenData d = Store.get(a);
+        if (d.recipes.isEmpty() && d.pantry.isEmpty() && d.history.isEmpty()) {
+            confirmCreateCode(a);
+            return;
+        }
+        // there's something on this phone already: take it into the new household, or start again?
+        Sheet.of(a, "What should the new household start with?",
+                        "You have " + d.recipes.size() + (d.recipes.size() == 1 ? " recipe" : " recipes")
+                                + " and other things on this phone.")
+                .action("📦", "Everything on this phone", "Recipes, photos, kitchen and history come too",
+                        () -> confirmCreateCode(a))
+                .action("🧹", "Nothing: start again", "Resets the app on this phone first", () ->
+                        Ui.confirm(a, "Reset the app and start a new household?",
+                                "Every recipe, photo, plan, kitchen item and bit of history on this phone is removed. "
+                                        + "If this phone was in a household, it leaves it first, so other phones keep theirs.",
+                                "Reset and start", () -> {
+                                    Reset.everything(a);
+                                    String code = HouseholdCode.newCode();
+                                    Sync.get(a).join(code);
+                                    showCode(a, code);
+                                }))
+                .show();
+    }
+
+    private static void confirmCreateCode(Activity a) {
         Ui.confirm(a, "Make a new household code?",
                 "Only do this on the first phone. Every other phone should choose \"Join with a code\" "
                         + "and use the code this phone shows.", "Make the code", () -> {

@@ -2,5 +2,7 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/menu_history" android:title="What we had" />
     <item android:id="@+id/menu_stats" android:title="Stats" />
+    <item android:id="@+id/menu_delete_recipes" android:title="Delete recipes…" />
+    <item android:id="@+id/menu_clear_kitchen" android:title="Clear kitchen items…" />
     <item android:id="@+id/menu_settings" android:title="Settings" />
 </menu>
