@@ -542,6 +542,15 @@ public final class CoreTests {
         eq("2 tsp ground cumin", n.ingredients.get(3).text, "first column only");
         eq("Smokin' Spanish Chicken", RecipeTextParser.tidyTitle("SMokin' spanish chicken"), "misread capitals");
         eq("Bombay Potatoes", RecipeTextParser.tidyTitle("Bombay Potatoes"), "a proper title is left alone");
+        eq("1 onions", RecipeTextParser.amountFirst("onions 1 2"), "first column, amount first");
+        eq("140g basmati rice", RecipeTextParser.amountFirst("basmati rice 140g 280g"), "first column, amount first");
+        eq("2 tsp ground cumin", RecipeTextParser.amountFirst("ground cumin 2 tsp 1 tbsp"), "different units");
+        eq("150g peas", RecipeTextParser.amountFirst("peas 150g"), "one column");
+        eq("400g chopped tomatoes", RecipeTextParser.amountFirst("400g chopped tomatoes"), "already right");
+        // only two lines of table, so it doesn't look like a table: still the first column
+        Recipe few = RecipeTextParser.parse("Ingredients\nleeks 1 2\npeas 150g 300g\nMethod\n• Cook.", new Settings());
+        eq("1 leeks", few.ingredients.get(0).text, "first column always");
+        eq("150g peas", few.ingredients.get(1).text, "first column always");
         java.util.List<PageLayout.Piece> two = java.util.List.of(
                 new PageLayout.Piece("SMokin' spanish", 700, 40, 1250, 110),
                 new PageLayout.Piece("chicken", 900, 115, 1150, 180),

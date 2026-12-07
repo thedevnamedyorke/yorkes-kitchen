@@ -165,6 +165,8 @@ public final class RecipeTextParser {
             }
         }
         ingLines = portionTable(ingLines, r, settings);
+        // always amount first, and only the first column: "basmati rice 140g 280g" -> "140g basmati rice"
+        for (int i = 0; i < ingLines.size(); i++) ingLines.set(i, amountFirst(ingLines.get(i)));
         String current = null;
         for (String l : ingLines) {
             String c = IngredientParser.cleanLine(l);
@@ -344,6 +346,25 @@ public final class RecipeTextParser {
     }
 
     /** Pairs up names read separately from their amounts (a whole column at a time, or row by row). */
+    /**
+     * "onions 1 2" -> "1 onions", "basmati rice 140g" -> "140g basmati rice". A line that
+     * already starts with an amount is left alone, so the 2-portion column is always used.
+     */
+    static String amountFirst(String line) {
+        String l = line.trim();
+        if (STARTS_WITH_AMOUNT.matcher(l).find()) return l;
+        Matcher last = TRAILING_AMOUNT.matcher(l);
+        if (!last.matches()) return l;
+        String rest = last.group(1).trim(), amount = last.group(2).trim();
+        Matcher first = TRAILING_AMOUNT.matcher(rest);
+        if (first.matches() && first.group(1).matches(".*[A-Za-z].*")) {
+            amount = first.group(2).trim(); // two columns: keep the first (2 portions)
+            rest = first.group(1).trim();
+        }
+        if (!rest.matches(".*[A-Za-z]{2,}.*")) return l;
+        return amount + " " + rest;
+    }
+
     /** 2 if most ingredient lines are "name amount amount", like a recipe card table; else 0. */
     static int amountColumns(List<String> lines) {
         int rows = 0, all = 0;
