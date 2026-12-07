@@ -45,7 +45,6 @@
 
         <!-- Opening a recipe file someone sent you adds it -->
         <activity
-            android:screenOrientation="portrait"
             android:name=".OpenRecipeFile"
             android:exported="true"
             android:label="Add to Yorke's Kitchen">
@@ -65,7 +64,6 @@
 
         <!-- "Share → Yorke's Kitchen" from the browser adds the recipe on that page -->
         <activity
-            android:screenOrientation="portrait"
             android:name=".ShareReceiver"
             android:exported="true"
             android:label="Add to Yorke's Kitchen">
@@ -77,8 +75,7 @@
         </activity>
 
         <!-- One home-screen icon per theme. Themes.java turns on the chosen one. -->
-        <activity
-            android:screenOrientation="portrait"-alias
+        <activity-alias
             android:name=".LauncherRaspberry"
             android:enabled="true"
             android:exported="true"
@@ -90,8 +87,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity
-            android:screenOrientation="portrait"-alias
+        <activity-alias
             android:name=".LauncherOcean"
             android:enabled="false"
             android:exported="true"
@@ -103,8 +99,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity
-            android:screenOrientation="portrait"-alias
+        <activity-alias
             android:name=".LauncherForest"
             android:enabled="false"
             android:exported="true"
@@ -116,8 +111,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity
-            android:screenOrientation="portrait"-alias
+        <activity-alias
             android:name=".LauncherSunset"
             android:enabled="false"
             android:exported="true"
@@ -129,8 +123,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity
-            android:screenOrientation="portrait"-alias
+        <activity-alias
             android:name=".LauncherMidnight"
             android:enabled="false"
             android:exported="true"
