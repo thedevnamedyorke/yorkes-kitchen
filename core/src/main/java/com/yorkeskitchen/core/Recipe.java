@@ -24,6 +24,8 @@ public class Recipe {
     /** 0 = not rated, otherwise 1..5 stars. */
     public int rating;
     public boolean favourite;
+    /** False for a recipe added in a batch that nobody has looked over yet. */
+    public boolean checked = true;
     public long createdAt = System.currentTimeMillis();
     /** Your own groups, e.g. "Fakeaways", "Sunday dinners". */
     public List<String> collections = new ArrayList<>();
@@ -46,7 +48,7 @@ public class Recipe {
         r.prepMinutes = prepMinutes; r.cookMinutes = cookMinutes; r.serves = serves;
         for (Ingredient i : ingredients) r.ingredients.add(i.copy());
         r.method.addAll(method);
-        r.notes = notes; r.photoPath = photoPath; r.extraPhotos.addAll(extraPhotos); r.dishPhotoPath = dishPhotoPath; r.rating = rating; r.favourite = favourite;
+        r.notes = notes; r.photoPath = photoPath; r.extraPhotos.addAll(extraPhotos); r.dishPhotoPath = dishPhotoPath; r.rating = rating; r.favourite = favourite; r.checked = checked;
         r.createdAt = createdAt;
         r.collections.addAll(collections);
         r.sourceUrl = sourceUrl;

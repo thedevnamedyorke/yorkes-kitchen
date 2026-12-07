@@ -39,6 +39,7 @@ public final class CoreTests {
         recipeBoxCard();
         cardPhotoLayout();
         jumbledTable();
+        ingredientBook();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -506,6 +507,57 @@ public final class CoreTests {
     static PageLayout.Piece at(String text, int x, int y, int w) {
         int tilt = x * 3 / 100;
         return new PageLayout.Piece(text, x, y - tilt, x + w, y - tilt + 25);
+    }
+
+    static void ingredientBook() {
+        eq("onions|chopped", String.join("|", IngredientBook.splitPrep("onions chopped", "")), "prep at the end");
+        eq("red onion|finely sliced", String.join("|", IngredientBook.splitPrep("finely sliced red onion", "")), "prep at the start");
+        eq("chopped tomatoes|", String.join("|", IngredientBook.splitPrep("chopped tomatoes", "")), "a tin, not prep");
+        eq("peppers|deseeded and sliced", String.join("|", IngredientBook.splitPrep("peppers deseeded and sliced", "")), "two prep words");
+        eq("salt and pepper|", String.join("|", IngredientBook.splitPrep("salt and pepper", "")), "'and' in a name");
+
+        KitchenData d = new KitchenData();
+        Recipe a = new Recipe(); a.name = "A";
+        a.ingredients.add(Ingredient.of("1 onion, chopped"));
+        a.ingredients.add(Ingredient.of("1 tsp turmeric"));
+        a.ingredients.add(Ingredient.of("2 onions"));
+        Recipe b = new Recipe(); b.name = "B";
+        b.ingredients.add(Ingredient.of("1 onion"));
+        b.ingredients.add(Ingredient.of("400g chopped tomatoes"));
+        d.recipes.add(a); d.recipes.add(b);
+        java.util.List<String> known = IngredientBook.known(d);
+        eq("onion", known.get(0), "most used, written the usual way " + known);
+        yes(!known.contains("onions"), "one onion, not two spellings " + known);
+
+        eq("onion", IngredientBook.tidy("Onions", known), "plural and capitals");
+        eq("turmeric", IngredientBook.tidy("tumeric", known), "typo");
+        eq("potato", IngredientBook.tidy("potato", java.util.List.of("tomato")), "not a typo of tomato");
+        eq("courgette", IngredientBook.tidy("Courgette ", known), "new one, tidied");
+
+        Recipe scanned = new Recipe();
+        scanned.ingredients.add(Ingredient.of("2 Onions chopped"));
+        scanned.ingredients.add(Ingredient.of("1 tsp Tumeric"));
+        IngredientBook.tidy(scanned, known);
+        eq("2 onions, chopped", scanned.ingredients.get(0).text, "scan tidied, shown as a plural");
+        eq("onion", scanned.ingredients.get(0).name, "but still the one ingredient");
+        eq("chopped", scanned.ingredients.get(0).note, "prep kept");
+        eq("1 tsp turmeric", scanned.ingredients.get(1).text, "spelling fixed");
+
+        Ingredient typed = IngredientBook.of("140g", "Basmati Rice", "", known);
+        eq("140g basmati rice", typed.text, "typed in boxes");
+        eq(140.0, typed.quantity, "amount read");
+        Ingredient handful = IngredientBook.of("a handful", "coriander", "", known);
+        eq("coriander, a handful", handful.text, "words in the amount box kept");
+        eq("140g", IngredientBook.amountText(typed), "amount box");
+
+        java.util.List<java.util.List<String>> groups = IngredientBook.lookAlikes(d);
+        eq(1, groups.size(), "onion and onions " + groups);
+        eq(1, IngredientBook.rename(d, groups.get(0), "onion"), "the one \"onions\" renamed");
+        eq(0, IngredientBook.lookAlikes(d).size(), "tidy now");
+
+        Recipe unchecked = new Recipe(); unchecked.name = "New"; unchecked.checked = false;
+        eq(false, Codec.recipeFromJson(Json.write(Codec.recipeJson(unchecked))).checked, "not checked survives saving");
+        eq(true, Codec.recipeFromJson(Json.write(Codec.recipeJson(a))).checked, "checked by default");
     }
 
     static void jumbledTable() {
