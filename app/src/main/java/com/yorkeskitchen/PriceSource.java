@@ -89,7 +89,7 @@ public final class PriceSource {
     private static final java.util.Map<String, Object[]> costs = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static String costKey(com.yorkeskitchen.core.KitchenData d, Recipe r) {
-        return com.yorkeskitchen.core.Json.write(com.yorkeskitchen.core.Codec.recipe(r)) + "|" + cache.size()
+        return com.yorkeskitchen.core.Json.write(com.yorkeskitchen.core.Codec.recipeJson(r)) + "|" + cache.size()
                 + "|" + com.yorkeskitchen.core.Json.write(com.yorkeskitchen.core.Codec.overrides(d.priceOverrides))
                 + "|" + d.settings.staples;
     }
