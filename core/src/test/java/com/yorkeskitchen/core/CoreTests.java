@@ -36,6 +36,7 @@ public final class CoreTests {
         batchTwo();
         slimmingCheck();
         pageText();
+        recipeBoxCard();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -458,6 +459,55 @@ public final class CoreTests {
         KitchenData other = new KitchenData();
         SyncParts.apply(other, SyncParts.STATE, SyncParts.STATE_ID, SyncParts.split(d).get(SyncParts.STATE).get(SyncParts.STATE_ID));
         eq(true, other.priceOverrides.get(lemon.ingredient).ignore, "fixes sync to the other phone");
+    }
+
+    static void recipeBoxCard() {
+        // Invented card laid out like a recipe box card: a badge, a handwritten title, a
+        // 2 / 4 portion table, "you'll also need" and a bulleted method with sub-headings.
+        String card = String.join("\n",
+                "recipe 7",
+                "speedy chicken stir fry",
+                "a wok-ing good dinner...",
+                "ready in 25 mins",
+                "you'll also need: low-calorie cooking spray, and salt and black pepper (optional)",
+                "ingredients",
+                "(allergens in bold)",
+                "2 portions",
+                "4 portions",
+                "chicken strips 250g 500g",
+                "soy sauce 1 tbsp 2 tbsp",
+                "carrots",
+                "spring onions",
+                "2",
+                "4",
+                "4",
+                "8",
+                "let's cook",
+                "Get it going",
+                "• Spray a wok and fry the chicken for 4 mins.",
+                "• Add the soy sauce and stir.",
+                "Veg time!",
+                "• Slice the carrots and spring onions, add them",
+                "and cook for 3 mins.",
+                "Free P High protein F Source of fibre");
+        Settings s = new Settings(); // household of 2
+        Recipe r = RecipeTextParser.parse(card, s, "speedy chicken stir fry");
+        eq("Speedy Chicken Stir Fry", r.name, "title from the biggest text, not the badge");
+        eq(2, r.serves, "2 portions chosen");
+        yes(r.notes.contains("Amounts are for 2 portions"), "and said so");
+        eq(250.0, r.ingredients.get(0).quantity, "2-portion amount from a row");
+        eq("chicken strips", r.ingredients.get(0).name, "name");
+        eq(2.0, r.ingredients.get(2).quantity, "names and columns read separately, paired up");
+        eq("carrots", r.ingredients.get(2).name, "carrots");
+        eq(4.0, r.ingredients.get(3).quantity, "spring onions for 2");
+        yes(r.ingredients.size() == 6, "plus the two 'also need' items (" + r.ingredients.size() + ")");
+        eq(3, r.method.size(), "one step per bullet, sub-headings left out");
+        eq("Slice the carrots and spring onions, add them and cook for 3 mins.", r.method.get(2), "wrapped bullet joined");
+        eq(25, r.cookMinutes, "ready in");
+
+        s.householdSize = 4;
+        eq(500.0, RecipeTextParser.parse(card, s, "").ingredients.get(0).quantity, "household of 4 takes the 4 column");
+        eq("Speedy Chicken Stir Fry", RecipeTextParser.parse(card, s, "").name, "badge skipped even without a hint");
     }
 
     static void pageText() {

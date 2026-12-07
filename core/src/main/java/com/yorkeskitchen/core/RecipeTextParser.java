@@ -20,7 +20,7 @@ public final class RecipeTextParser {
             "^(ingredients?|you('|’)?ll need|you will need|what you need|shopping list)\\b\\s*:?\\s*(.*)$",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern METHOD_HEADER = Pattern.compile(
-            "^(method|directions|instructions|preparation|how to make( it)?|steps|to make)\\b\\s*:?\\s*(.*)$",
+            "^(method|directions|instructions|preparation|how to make( it)?|steps|to make|let[’']?s cook|cook it|how to cook)\\b\\s*:?\\s*(.*)$",
             Pattern.CASE_INSENSITIVE);
 
     private static final String TIME =
@@ -44,14 +44,47 @@ public final class RecipeTextParser {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern NOISE = Pattern.compile(
             "^(extra easy|slimming world|syn free|vegetarian|vegan|gluten free|dairy free|freezable|"
-                    + "suitable for freezing|page \\d+|\\d+)$", Pattern.CASE_INSENSITIVE);
+                    + "suitable for freezing|page \\d+|\\d+|recipe\\s*(no\\.?\\s*)?\\d+|\\(?allergens.*|free|"
+                    + ".*\\b(high protein|source of fibre|plant varieties)\\b.*)$", Pattern.CASE_INSENSITIVE);
+    /** "2 portions", "4 portions", or "2 portions 4 portions" on one line (recipe box tables). */
+    private static final Pattern PORTIONS = Pattern.compile("(\\d+)\\s*portions?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PORTIONS_LINE = Pattern.compile(
+            "^(\\(?allergens in bold\\)?\\s*)?(\\d+\\s*portions?\\s*)+$", Pattern.CASE_INSENSITIVE);
+    /** One amount in a table cell: "300g", "1 tbsp", "1 handful", "½". */
+    private static final String AMOUNT = "(?:\\d+(?:[./]\\d+)?|½|¼|¾)\\s*(?:g|kg|ml|l|tsp|tbsp|handfuls?|tins?|cans?|cloves?|pinch(?:es)?|bunch(?:es)?|x)?";
+    private static final Pattern AMOUNT_ONLY = Pattern.compile("^" + AMOUNT + "$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TRAILING_AMOUNT = Pattern.compile("^(.*\\S)\\s+(" + AMOUNT + ")$", Pattern.CASE_INSENSITIVE);
+    /** "you'll also need: low-calorie cooking spray, and salt and pepper" */
+    private static final Pattern ALSO_NEED = Pattern.compile(
+            "^you[’']?ll also need\\s*:?\\s*(.*)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern BULLET_LINE = Pattern.compile("^[•·▪◦*\\-–]\\s*(.*)$");
 
     public static Recipe parse(String text, Settings settings) {
+        return parse(text, settings, "");
+    }
+
+    /**
+     * {@code titleHint}: the name if the photo reader could tell (the biggest text on the
+     * page), so a badge like "recipe 18" isn't taken for it.
+     */
+    public static Recipe parse(String text, Settings settings, String titleHint) {
         Recipe r = new Recipe();
         List<String> lines = new ArrayList<>();
+        List<String> alsoNeed = new ArrayList<>();
+        String hint = titleHint == null ? "" : titleHint.trim();
         for (String l : text.split("\\r?\\n")) {
             String t = l.trim();
-            if (!t.isEmpty()) lines.add(t);
+            if (t.isEmpty()) continue;
+            Matcher also = ALSO_NEED.matcher(t);
+            if (also.matches()) { // "you'll also need: spray, and salt and pepper" -> ingredients
+                for (String item : also.group(1).split(",")) {
+                    String x = item.trim().replaceFirst("(?i)^and\\s+", "");
+                    if (!x.isEmpty()) alsoNeed.add(x);
+                }
+                continue;
+            }
+            if (!hint.isEmpty() && t.equalsIgnoreCase(hint)) continue; // the name, handled below
+            lines.add(t);
         }
 
         int ingStart = -1, methodStart = -1;
@@ -86,8 +119,13 @@ public final class RecipeTextParser {
         }
         if (r.prepMinutes == 0 && r.cookMinutes == 0 && totalMinutes > 0) r.cookMinutes = totalMinutes;
 
-        // Name: first line before the ingredients that isn't metadata or a badge like "Extra Easy".
+        // Name: the biggest text if we know it, else the first line before the ingredients
+        // that isn't metadata or a badge like "Extra Easy" or "recipe 18".
         int nameLimit = ingStart >= 0 ? ingStart : (methodStart >= 0 ? methodStart : lines.size());
+        if (!hint.isEmpty() && hint.matches(".*[A-Za-z]{3,}.*") && !NOISE.matcher(hint).matches()) {
+            r.name = tidyTitle(hint);
+            nameLimit = 0;
+        }
         for (int i = 0; i < nameLimit; i++) {
             String l = lines.get(i);
             if (used[i] || NOISE.matcher(l).matches() || !l.matches(".*[A-Za-z]{3,}.*")) continue;
@@ -111,6 +149,7 @@ public final class RecipeTextParser {
                 }
             }
         }
+        ingLines = portionTable(ingLines, r, settings);
         String current = null;
         for (String l : ingLines) {
             String c = IngredientParser.cleanLine(l);
@@ -126,6 +165,7 @@ public final class RecipeTextParser {
             }
         }
         if (current != null) r.ingredients.add(IngredientParser.parse(current));
+        for (String x : alsoNeed) r.ingredients.add(IngredientParser.parse(x));
 
         // Method
         List<String> methodLines = new ArrayList<>();
@@ -184,7 +224,105 @@ public final class RecipeTextParser {
         return r;
     }
 
+    /**
+     * Recipe box cards list amounts in columns: "pork strips | 300g | 600g" under
+     * "2 portions | 4 portions". Picks the column for the household size (2 by default),
+     * sets "serves", and notes which column was used. Handles a row read as one line, or
+     * the photo reader giving the names, then each column's amounts, separately.
+     */
+    static List<String> portionTable(List<String> lines, Recipe r, Settings settings) {
+        List<Integer> portions = new ArrayList<>();
+        for (String l : lines) {
+            if (!PORTIONS_LINE.matcher(l.trim()).matches()) continue;
+            Matcher m = PORTIONS.matcher(l);
+            while (m.find()) portions.add(Integer.parseInt(m.group(1)));
+        }
+        if (portions.size() < 2) return lines;
+        int col = portions.indexOf(settings.householdSize);
+        if (col < 0) col = 0;
+        int cols = portions.size();
+        r.serves = portions.get(col);
+        List<String> others = new ArrayList<>();
+        for (int i = 0; i < cols; i++) if (i != col) others.add(String.valueOf(portions.get(i)));
+        r.notes = (r.notes.isEmpty() ? "" : r.notes + "\n") + "Amounts are for " + portions.get(col)
+                + " portions (the card also gives " + String.join(" and ", others) + ").";
+
+        List<String> out = new ArrayList<>();
+        List<String> names = new ArrayList<>(), amounts = new ArrayList<>();
+        for (String raw : lines) {
+            String l = IngredientParser.cleanLine(raw);
+            if (l.isEmpty() || PORTIONS_LINE.matcher(l).matches()) continue;
+            // a bare "2" is an amount here, not page noise
+            if (AMOUNT_ONLY.matcher(l).matches()) { amounts.add(l); continue; }
+            if (NOISE.matcher(l).matches()) continue;
+            // a whole row on one line: name then one amount per column
+            List<String> row = new ArrayList<>();
+            String rest = l;
+            Matcher t;
+            while (row.size() < cols && (t = TRAILING_AMOUNT.matcher(rest)).matches()) {
+                row.add(0, t.group(2).trim());
+                rest = t.group(1).trim();
+            }
+            if (row.size() == cols) {
+                flush(names, amounts, cols, col, out);
+                out.add(row.get(col) + " " + rest);
+                continue;
+            }
+            if (!amounts.isEmpty()) flush(names, amounts, cols, col, out);
+            names.add(l);
+        }
+        flush(names, amounts, cols, col, out);
+        return out;
+    }
+
+    /** Pairs up names read separately from their amounts (a whole column at a time, or row by row). */
+    private static void flush(List<String> names, List<String> amounts, int cols, int col, List<String> out) {
+        if (names.isEmpty()) {
+            amounts.clear();
+            return;
+        }
+        int n = names.size();
+        for (int i = 0; i < n; i++) {
+            String amount = "";
+            if (amounts.size() == n * cols) amount = amounts.get(col * n + i);      // column by column
+            else if (amounts.size() == n) amount = amounts.get(i);                // only one column read
+            out.add(amount.isEmpty() ? names.get(i) : amount + " " + names.get(i));
+        }
+        names.clear();
+        amounts.clear();
+    }
+
     static List<String> steps(List<String> lines) {
+        // Bulleted method (recipe cards): each bullet is a step; short lines without a full
+        // stop just before a bullet are sub-headings ("Prep time!") and are left out.
+        boolean bullets = false;
+        for (String l : lines) if (BULLET_LINE.matcher(l.trim()).matches() && l.trim().length() > 3) { bullets = true; break; }
+        if (bullets) {
+            List<String> out = new ArrayList<>();
+            StringBuilder cur = null;
+            for (int i = 0; i < lines.size(); i++) {
+                String l = lines.get(i).trim();
+                if (l.isEmpty() || NOISE.matcher(l).matches()) continue;
+                Matcher b = BULLET_LINE.matcher(l);
+                if (b.matches()) {
+                    if (cur != null) out.add(cur.toString().trim());
+                    cur = new StringBuilder(b.group(1).trim());
+                    continue;
+                }
+                boolean nextIsBullet = i + 1 < lines.size() && BULLET_LINE.matcher(lines.get(i + 1).trim()).matches();
+                boolean heading = l.length() < 45 && !l.endsWith(".") && (nextIsBullet || cur == null
+                        || Character.isUpperCase(l.charAt(0)) && endsSentence(cur));
+                if (heading) continue;
+                if (cur == null) cur = new StringBuilder(l);
+                else {
+                    if (cur.length() > 0 && cur.charAt(cur.length() - 1) == '-') cur.setLength(cur.length() - 1);
+                    else cur.append(' ');
+                    cur.append(l);
+                }
+            }
+            if (cur != null && cur.length() > 0) out.add(cur.toString().trim());
+            return out;
+        }
         boolean numbered = false;
         for (String l : lines) if (STEP_NUMBER.matcher(l).matches()) { numbered = true; break; }
 
@@ -233,7 +371,8 @@ public final class RecipeTextParser {
     /** "CHICKEN TIKKA MASALA" -> "Chicken Tikka Masala"; other text is left alone. */
     static String tidyTitle(String s) {
         s = s.replaceAll("\\s+", " ").trim();
-        if (!s.equals(s.toUpperCase(Locale.ROOT))) return s;
+        // ALL CAPS or all lower case (handwriting fonts on recipe cards) get Title Case
+        if (!s.equals(s.toUpperCase(Locale.ROOT)) && !s.equals(s.toLowerCase(Locale.ROOT))) return s;
         StringBuilder sb = new StringBuilder();
         for (String w : s.toLowerCase(Locale.ROOT).split(" ")) {
             if (sb.length() > 0) sb.append(' ');
