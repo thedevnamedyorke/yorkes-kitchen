@@ -228,57 +228,7 @@ public class RecipeEditActivity extends BaseActivity {
         takePicture.launch(cameraUri);
     }
 
-    /** Reads a photo of the recipe: with Claude if it's set up (Settings), else on the phone. */
     private void read(Uri uri) {
-        if (ClaudeReader.on(this)) readWithClaude(uri);
-        else readOnPhone(uri);
-    }
-
-    /**
-     * Claude reads every page photographed so far together, so a second page adds to the
-     * first. If it can't (no internet, no credit), the phone's own reader takes over.
-     */
-    private void readWithClaude(Uri uri) {
-        String path;
-        try {
-            path = Photos.keepCopyAs(this, uri, recipe.id + "-page" + (pages + 1));
-        } catch (IOException e) {
-            readOnPhone(uri);
-            return;
-        }
-        pendingPages.add(path);
-        progress.setVisibility(View.VISIBLE);
-        Ui.toast(this, "Reading it with Claude: this takes a few seconds");
-        ClaudeReader.read(this, pendingPages, new ClaudeReader.Done() {
-            @Override
-            public void read(Recipe parsed) {
-                if (isFinishing()) return;
-                progress.setVisibility(View.GONE);
-                pages++;
-                for (String c : Ui.text(collections).split(",")) if (!c.trim().isEmpty()) parsed.collections.add(c.trim());
-                String typed = Ui.text(notes);
-                if (!typed.isEmpty()) parsed.notes = parsed.notes.isEmpty() ? typed : typed + "\n" + parsed.notes;
-                fill(parsed);
-                checkNote.setText("Read by Claude from your photo. Give it a quick look against the card, then save.");
-                checkNote.setVisibility(View.VISIBLE);
-                updateScanButtons();
-                Ui.toast(RecipeEditActivity.this,
-                        (pages == 1 ? "Done." : "Page " + pages + " added.") + " Check the details below before saving.");
-            }
-
-            @Override
-            public void failed(String why) {
-                if (isFinishing()) return;
-                progress.setVisibility(View.GONE);
-                pendingPages.remove(path);
-                Photos.delete(path);
-                Ui.toast(RecipeEditActivity.this, "Claude couldn't read it: " + why + ". Using the phone's reader instead.");
-                readOnPhone(uri);
-            }
-        });
-    }
-
-    private void readOnPhone(Uri uri) {
         InputImage image;
         try {
             image = InputImage.fromFilePath(this, uri);
@@ -353,9 +303,9 @@ public class RecipeEditActivity extends BaseActivity {
     }
 
     private void updateScanButtons() {
-        // "Fix the scanned text" is for the phone's reader; Claude's result is fixed in the boxes
-        fixText.setVisibility(scanned.length() > 0 ? View.VISIBLE : View.GONE);
-        takePhoto.setText(pages > 0 ? "Add a page" : "Take photo");
+        boolean any = scanned.length() > 0;
+        fixText.setVisibility(any ? View.VISIBLE : View.GONE);
+        takePhoto.setText(any ? "Add a page" : "Take photo");
     }
 
     private void editScannedText() {

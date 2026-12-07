@@ -110,75 +110,40 @@ public class BatchImportActivity extends BaseActivity {
         line.setText("⏳ Photo " + number + "…");
         list.addView(line);
 
-        // keep a copy of the photo first: it's the recipe's picture, and what gets read
-        String id = com.yorkeskitchen.core.Ids.newId();
-        String path;
-        try {
-            path = Photos.keepCopyAs(this, uri, id + "-page1");
-        } catch (Exception e) {
-            failed(line, number, "couldn't open it");
-            return;
-        }
-        if (ClaudeReader.on(this)) {
-            line.setText("⏳ Photo " + number + ": Claude is reading it…");
-            ClaudeReader.read(this, java.util.List.of(path), new ClaudeReader.Done() {
-                @Override public void read(Recipe r) {
-                    if (isFinishing()) return;
-                    added(line, r, id, path);
-                }
-
-                @Override public void failed(String why) {
-                    if (isFinishing()) return;
-                    line.setText("⏳ Photo " + number + ": Claude couldn't (" + why + "), using the phone's reader…");
-                    readOnPhone(line, number, id, path);
-                }
-            });
-        } else {
-            readOnPhone(line, number, id, path);
-        }
-    }
-
-    private void readOnPhone(TextView line, int number, String id, String path) {
         InputImage image;
         try {
-            image = InputImage.fromFilePath(this, Uri.fromFile(new java.io.File(path)));
+            image = InputImage.fromFilePath(this, uri);
         } catch (Exception e) {
-            Photos.delete(path);
             failed(line, number, "couldn't open it");
             return;
         }
         recognizer.process(image)
                 .addOnSuccessListener(text -> {
                     String[] read = CardReader.read(text);
-                    Recipe r = RecipeTextParser.parse(read[0], Store.get(this).settings, read[1]);
+                    KitchenData d = Store.get(this);
+                    Recipe r = RecipeTextParser.parse(read[0], d.settings, read[1]);
                     if (r.name.isEmpty() || r.ingredients.isEmpty() && r.method.isEmpty()) {
-                        Photos.delete(path);
                         failed(line, number, "couldn't find a recipe on it");
                         return;
                     }
                     IngredientBook.tidy(r, known);
-                    added(line, r, id, path);
+                    r.checked = false;
+                    r.cuisine = Guesser.cuisine(r, d.settings.cuisines);
+                    r.protein = Guesser.protein(r, d.settings.proteins);
+                    try {
+                        r.photoPath = Photos.keepCopyAs(this, uri, r.id + "-page1");
+                    } catch (Exception ignored) {
+                        // the recipe still saves without its photo
+                    }
+                    d.recipes.add(r);
+                    Store.save(this);
+                    known = IngredientBook.known(d); // later cards use names from earlier ones
+                    added++;
+                    line.setText("✓ " + r.name + " · " + r.ingredients.size() + " ingredients, "
+                            + r.method.size() + " steps");
+                    readNext();
                 })
-                .addOnFailureListener(e -> {
-                    Photos.delete(path);
-                    failed(line, number, "couldn't read it");
-                });
-    }
-
-    /** Saves a recipe read from a photo, marked as not checked yet, then moves on. */
-    private void added(TextView line, Recipe r, String id, String path) {
-        KitchenData d = Store.get(this);
-        r.id = id;
-        r.checked = false;
-        r.photoPath = path;
-        if (r.cuisine.isEmpty()) r.cuisine = Guesser.cuisine(r, d.settings.cuisines);
-        if (r.protein.isEmpty()) r.protein = Guesser.protein(r, d.settings.proteins);
-        d.recipes.add(r);
-        Store.save(this);
-        known = IngredientBook.known(d); // later cards use names from earlier ones
-        added++;
-        line.setText("✓ " + r.name + " · " + r.ingredients.size() + " ingredients, " + r.method.size() + " steps");
-        readNext();
+                .addOnFailureListener(e -> failed(line, number, "couldn't read it"));
     }
 
     private void failed(TextView line, int number, String why) {

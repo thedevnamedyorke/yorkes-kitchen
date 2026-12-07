@@ -40,7 +40,6 @@ public final class CoreTests {
         cardPhotoLayout();
         jumbledTable();
         ingredientBook();
-        claudeRecipe();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -508,41 +507,6 @@ public final class CoreTests {
     static PageLayout.Piece at(String text, int x, int y, int w) {
         int tilt = x * 3 / 100;
         return new PageLayout.Piece(text, x, y - tilt, x + w, y - tilt + 25);
-    }
-
-    static void claudeRecipe() {
-        // an invented reply, in the shape the Messages API sends back
-        String recipe = "{\"name\": \"lemony chicken traybake\", \"serves\": 2, \"prepMinutes\": 10, \"cookMinutes\": 40,"
-                + " \"ingredients\": [{\"amount\": \"2\", \"name\": \"Onions\", \"prep\": \"cut into wedges\"},"
-                + " {\"amount\": \"400g\", \"name\": \"chicken thighs\", \"prep\": \"\"},"
-                + " {\"amount\": \"\", \"name\": \"low-calorie cooking spray\", \"prep\": \"\"}],"
-                + " \"method\": [\"Heat the oven to 200C.\", \"Roast for 40 mins.\"], \"notes\": \"\"}";
-        java.util.Map<String, Object> block = new java.util.LinkedHashMap<>();
-        block.put("type", "text");
-        block.put("text", "```json\n" + recipe + "\n```");
-        java.util.Map<String, Object> resp = new java.util.LinkedHashMap<>();
-        resp.put("content", java.util.List.of(block));
-        Recipe r = ClaudeRecipe.fromReply(Json.write(resp), java.util.List.of("onion"));
-        eq("Lemony Chicken Traybake", r.name, "name tidied");
-        eq(2, r.serves, "serves");
-        eq(40, r.cookMinutes, "cook");
-        eq(3, r.ingredients.size(), "ingredients");
-        eq("onion", r.ingredients.get(0).name, "household spelling");
-        eq("2 onions, cut into wedges", r.ingredients.get(0).text, "amount, name and prep");
-        eq("low-calorie cooking spray", r.ingredients.get(2).text, "no amount");
-        eq(2, r.method.size(), "steps");
-
-        String req = ClaudeRecipe.request(java.util.List.of("AAAA"), 2);
-        yes(req.contains("\"model\":\"" + ClaudeRecipe.MODEL + "\"") || req.contains(ClaudeRecipe.MODEL), "model in request");
-        yes(req.contains("image/jpeg") && req.contains("2 portions"), "photo and portions in request");
-        yes(ClaudeRecipe.problem(401, "").contains("key"), "bad key explained");
-        yes(ClaudeRecipe.problem(400, "{\"error\":{\"message\":\"Your credit balance is too low\"}}").contains("credit"), "credit explained");
-        yes(ClaudeRecipe.looksLikeKey("sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123"), "a key");
-        yes(!ClaudeRecipe.looksLikeKey("hello"), "not a key");
-        boolean threw = false;
-        try { ClaudeRecipe.fromReply("{\"content\":[{\"type\":\"text\",\"text\":\"Sorry, no recipe here\"}]}", java.util.List.of()); }
-        catch (IllegalArgumentException e) { threw = true; }
-        yes(threw, "no recipe in the reply");
     }
 
     static void ingredientBook() {

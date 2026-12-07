@@ -1,6 +1,5 @@
 package com.yorkeskitchen;
 
-import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.text.InputType;
@@ -12,7 +11,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.textfield.TextInputEditText;
 import com.google.zxing.BarcodeFormat;
 import com.journeyapps.barcodescanner.BarcodeEncoder;
 import com.journeyapps.barcodescanner.ScanContract;
@@ -43,10 +41,6 @@ public class SettingsActivity extends ListActivity {
     private final ActivityResultLauncher<ScanOptions> scanQr = registerForActivityResult(
             new ScanContract(), result -> {
                 if (result.getContents() == null) return;
-                if (result.getContents().startsWith(com.yorkeskitchen.core.ClaudeRecipe.QR_PREFIX)) {
-                    useClaudeKey(result.getContents().substring(com.yorkeskitchen.core.ClaudeRecipe.QR_PREFIX.length()));
-                    return;
-                }
                 if (result.getContents().startsWith(SyncDialogs.QR_PREFIX)) {
                     SyncDialogs.joinCode(this, result.getContents());
                     return;
@@ -76,10 +70,6 @@ public class SettingsActivity extends ListActivity {
         rows.add(Row.item("Products & prices", "See every price, and your own fixes", "",
                 () -> startActivity(new android.content.Intent(this, PricesActivity.class))));
 
-        rows.add(Row.header("Reading recipe photos"));
-        rows.add(Row.item("Read recipe cards with Claude", ClaudeReader.on(this)
-                ? "On · photos are read by Claude, which is more accurate (uses your Claude API credit)"
-                : "Off · photos are read on the phone. Tap to set up", "", this::claudeSettings));
         rows.add(Row.header("Cooking"));
         Row hands = Row.item("Hands-free cooking", "Step by step reads each step aloud; say \"next\", \"back\", "
                 + "\"repeat\" or \"timer\"", "", null);
@@ -516,89 +506,5 @@ public class SettingsActivity extends ListActivity {
                 })
                 .setNegativeButton("Close", null)
                 .show();
-    }
-
-    // ---------- reading photos with Claude ----------
-
-    private void claudeSettings() {
-        if (ClaudeReader.on(this)) {
-            Sheet.of(this, "Read recipe cards with Claude",
-                            "Photos of recipes are sent to Claude to read. The key is kept on this phone only.")
-                    .action("📱", "Share with another phone", "Shows the key as a QR code to scan", this::showClaudeQr)
-                    .action("🔑", "Change the key", this::askForClaudeKey)
-                    .action("⏹", "Turn off", "Removes the key: photos are read on the phone again", () -> {
-                        ClaudeReader.setKey(this, "");
-                        refresh();
-                        Ui.toast(this, "Turned off");
-                    })
-                    .show();
-        } else {
-            Sheet.of(this, "Read recipe cards with Claude",
-                            "More accurate than the phone's reader, especially for tables and tilted photos. "
-                                    + "Needs a Claude API key (pay as you go: a few pence a card). "
-                                    + "Photos are sent to Anthropic to be read.")
-                    .action("📷", "Scan from another phone", "If it's set up on the other phone, show its QR code there",
-                            () -> scanQr.launch(SyncDialogs.scanOptions("Point at the Claude key QR code on the other phone")))
-                    .action("🔑", "Paste a key", "From console.anthropic.com → API keys", this::askForClaudeKey)
-                    .action("🌐", "Get a key", "Opens console.anthropic.com", () -> startActivity(new Intent(
-                            Intent.ACTION_VIEW, Uri.parse("https://console.anthropic.com/settings/keys"))))
-                    .show();
-        }
-    }
-
-    private void askForClaudeKey() {
-        LinearLayout form = Ui.form(this);
-        TextInputEditText key = Ui.textField(form, "Claude API key (starts sk-ant-)", "");
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Paste your Claude API key")
-                .setView(form)
-                .setPositiveButton("Check and save", (d, w) -> useClaudeKey(Ui.text(key)))
-                .setNegativeButton("Cancel", null)
-                .show();
-    }
-
-    /** Checks the key works before keeping it. */
-    private void useClaudeKey(String key) {
-        String k = key == null ? "" : key.trim();
-        if (!com.yorkeskitchen.core.ClaudeRecipe.looksLikeKey(k)) {
-            Ui.toast(this, "That doesn't look like a Claude API key: they start with sk-ant-");
-            return;
-        }
-        Ui.toast(this, "Checking the key…");
-        ClaudeReader.test(this, k, problem -> {
-            if (!problem.isEmpty()) {
-                new MaterialAlertDialogBuilder(this)
-                        .setTitle("The key didn't work")
-                        .setMessage("Claude said: " + problem + ".")
-                        .setPositiveButton("OK", null)
-                        .show();
-                return;
-            }
-            ClaudeReader.setKey(this, k);
-            refresh();
-            Ui.toast(this, "Done: recipe photos will be read by Claude");
-        });
-    }
-
-    private void showClaudeQr() {
-        try {
-            Bitmap bmp = new BarcodeEncoder().encodeBitmap(com.yorkeskitchen.core.ClaudeRecipe.QR_PREFIX
-                    + ClaudeReader.key(this), BarcodeFormat.QR_CODE, 900, 900);
-            ImageView iv = new ImageView(this);
-            iv.setImageBitmap(bmp);
-            iv.setAdjustViewBounds(true);
-            int p = Ui.dp(this, 16);
-            iv.setPadding(p, p, p, p);
-            iv.setBackgroundColor(0xFFFFFFFF);
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle("Scan on the other phone")
-                    .setMessage("There: Settings → Read recipe cards with Claude → Scan from another phone. "
-                            + "Only show this to your own phones: anyone who scans it can use your Claude credit.")
-                    .setView(iv)
-                    .setPositiveButton("Done", null)
-                    .show();
-        } catch (Exception e) {
-            Ui.toast(this, "Couldn't make the QR code: " + e.getMessage());
-        }
     }
 }
