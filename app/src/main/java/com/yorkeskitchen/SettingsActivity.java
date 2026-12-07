@@ -65,6 +65,10 @@ public class SettingsActivity extends ListActivity {
         rows.add(Row.item("Theme", Themes.name(this) + " · colours and home-screen icon", "", this::pickTheme)
                 .image(getDrawable(Themes.ICONS[Themes.index(this)])));
 
+        rows.add(Row.header("Reminders"));
+        rows.add(Row.item("Meal reminders", ReminderScheduler.describe(this)
+                + "\nFor meals with a day set on This week", "", this::editReminders));
+
         rows.add(Row.header("Your lists"));
         rows.add(Row.item("Cuisines", String.join(", ", s.cuisines), "", () ->
                 editList("Cuisines", s.cuisines)));
@@ -146,6 +150,49 @@ public class SettingsActivity extends ListActivity {
         } catch (Exception e) {
             return "?";
         }
+    }
+
+    // ---------- reminders ----------
+
+    private final ActivityResultLauncher<String> notifyPermission = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), granted -> {
+                if (!granted) Ui.toast(this, "Reminders need notifications. You can allow them in Android settings.");
+            });
+
+    private void editReminders() {
+        String[] labels = {"The night before", "The morning of", "Off"};
+        String[] modes = {com.yorkeskitchen.core.Reminders.NIGHT_BEFORE,
+                com.yorkeskitchen.core.Reminders.MORNING, com.yorkeskitchen.core.Reminders.OFF};
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Remind me about the day's meal")
+                .setItems(labels, (d, which) -> {
+                    String mode = modes[which];
+                    if (com.yorkeskitchen.core.Reminders.OFF.equals(mode)) {
+                        ReminderScheduler.set(this, mode, 0);
+                        refresh();
+                        return;
+                    }
+                    int current = mode.equals(ReminderScheduler.mode(this)) ? ReminderScheduler.minutes(this)
+                            : (com.yorkeskitchen.core.Reminders.MORNING.equals(mode) ? 8 * 60 : 20 * 60);
+                    com.google.android.material.timepicker.MaterialTimePicker picker =
+                            new com.google.android.material.timepicker.MaterialTimePicker.Builder()
+                                    .setTimeFormat(com.google.android.material.timepicker.TimeFormat.CLOCK_24H)
+                                    .setHour(current / 60)
+                                    .setMinute(current % 60)
+                                    .setTitleText("What time?")
+                                    .build();
+                    picker.addOnPositiveButtonClickListener(v -> {
+                        ReminderScheduler.set(this, mode, picker.getHour() * 60 + picker.getMinute());
+                        refresh();
+                        if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat
+                                .checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
+                                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS);
+                        }
+                    });
+                    picker.show(getSupportFragmentManager(), "time");
+                })
+                .show();
     }
 
     // ---------- theme ----------

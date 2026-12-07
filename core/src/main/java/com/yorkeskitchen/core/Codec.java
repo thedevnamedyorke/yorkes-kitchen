@@ -160,7 +160,6 @@ public final class Codec {
         m.put("prepMinutes", r.prepMinutes);
         m.put("cookMinutes", r.cookMinutes);
         m.put("serves", r.serves);
-        m.put("syns", r.syns);
         List<Object> ings = new ArrayList<>();
         for (Ingredient i : r.ingredients) {
             Map<String, Object> im = new LinkedHashMap<>();
@@ -169,6 +168,7 @@ public final class Codec {
             im.put("unit", i.unit);
             im.put("name", i.name);
             im.put("note", i.note);
+            im.put("foodType", i.foodType);
             ings.add(im);
         }
         m.put("ingredients", ings);
@@ -192,7 +192,6 @@ public final class Codec {
         r.prepMinutes = Json.integer(m, "prepMinutes", 0);
         r.cookMinutes = Json.integer(m, "cookMinutes", 0);
         r.serves = Json.integer(m, "serves", 0);
-        r.syns = Json.dbl(m, "syns");
         for (Object o : Json.arr(m.get("ingredients"))) {
             Map<String, Object> im = Json.obj(o);
             Ingredient i = new Ingredient();
@@ -202,10 +201,17 @@ public final class Codec {
             i.name = Json.str(im, "name", "");
             i.note = Json.str(im, "note", "");
             if (i.name.isEmpty() && !i.text.isEmpty()) i = IngredientParser.parse(i.text);
+            i.foodType = Json.str(im, "foodType", "");
             r.ingredients.add(i);
         }
         r.method = Json.strings(m, "method");
         r.notes = Json.str(m, "notes", "");
+        // Older versions had a syns field; it now lives in the notes
+        Double oldSyns = Json.dbl(m, "syns");
+        if (oldSyns != null && !r.notes.toLowerCase(java.util.Locale.ROOT).contains("syn")) {
+            String v = oldSyns == Math.rint(oldSyns) ? String.valueOf(oldSyns.intValue()) : String.valueOf(oldSyns);
+            r.notes = (r.notes.isEmpty() ? "" : r.notes + "\n") + "Syns: " + v;
+        }
         r.photoPath = Json.str(m, "photoPath", "");
         r.extraPhotos = Json.strings(m, "extraPhotos");
         r.dishPhotoPath = Json.str(m, "dishPhotoPath", "");
@@ -225,6 +231,7 @@ public final class Codec {
             Map<String, Object> mm = new LinkedHashMap<>();
             mm.put("recipeId", pm.recipeId);
             mm.put("cookedOn", pm.cookedOn);
+            mm.put("day", pm.day);
             meals.add(mm);
         }
         m.put("meals", meals);
@@ -238,6 +245,7 @@ public final class Codec {
             Map<String, Object> mm = Json.obj(o);
             PlannedMeal pm = new PlannedMeal(Json.str(mm, "recipeId", ""));
             pm.cookedOn = Json.str(mm, "cookedOn", "");
+            pm.day = Json.str(mm, "day", "");
             p.meals.add(pm);
         }
         return p;

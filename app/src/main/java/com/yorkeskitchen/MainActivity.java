@@ -98,6 +98,10 @@ public class MainActivity extends BaseActivity {
             startActivity(new Intent(this, HistoryActivity.class));
             return true;
         }
+        if (item.getItemId() == R.id.menu_stats) {
+            startActivity(new Intent(this, StatsActivity.class));
+            return true;
+        }
         if (item.getItemId() == R.id.menu_settings) {
             startActivity(new Intent(this, SettingsActivity.class));
             return true;

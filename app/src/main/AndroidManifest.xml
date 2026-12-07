@@ -5,6 +5,12 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Meal reminders: show them, and book them again after the phone restarts -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Start a kitchen timer in the phone's clock app from a recipe step -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -88,6 +94,16 @@
         <activity android:name=".HistoryActivity" android:label="What we had" />
         <activity android:name=".WhatCanIMakeActivity" android:label="What can I make?" />
         <activity android:name=".SettingsActivity" android:label="Settings" />
+        <activity android:name=".StatsActivity" android:label="Stats" />
+
+        <receiver
+            android:name=".ReminderScheduler"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

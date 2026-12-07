@@ -4,14 +4,20 @@ An Android app for planning the week's meals from our own recipes, built while
 losing weight the Slimming World way.
 
 - **Scan recipes**: photograph a recipe card or book page and the app reads the
-  name, ingredients, method, prep and cook time, servings and syns. Works on the
+  name, ingredients, method, prep and cook time, and servings. Works on the
   phone, offline, for free. Check the form, fix anything, save.
 - **Plan the week**: a wizard asks how many meals (1 to 5), what cuisine, how long
   it should take, meat/fish/veggie, and whether you want something new or an old
   favourite. Swap any suggestion you don't fancy.
 - **Shopping list**: everything the week's meals need, added up (400g + 1kg of
-  tomatoes = 1.4kg), minus what's already in the kitchen. Share or copy it into
-  your supermarket app.
+  tomatoes = 1.4kg), grouped by aisle, minus what's already in the kitchen. Share or
+  copy it into your supermarket app.
+- **Speed, Free and Healthy Extra**: each ingredient gets a type (guessed, and you can
+  change it), and each recipe shows how much of it is Speed food.
+- **Reminders**: give meals a day and get a reminder the night before or that
+  morning, at a time you choose, including what to take out of the freezer.
+- **Stats**: meals cooked, week streaks, most-cooked meals and favourite cuisines.
+- **Timers**: "simmer for 20 mins" in a step becomes a button that starts a timer.
 - **Cook**: pick a meal from this week and get just what you need and the method,
   in big text, with the screen kept on.
 - **Kitchen**: what's in the fridge, freezer and cupboard, plus ready meals and

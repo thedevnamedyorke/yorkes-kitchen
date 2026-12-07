@@ -9,7 +9,8 @@ import java.util.regex.Pattern;
 /**
  * Turns the text read from a photo of a recipe into a draft {@link Recipe}.
  * It looks for the usual headings ("Ingredients", "Method"), the prep and cook
- * times, servings and syns, and treats the first real line as the name.
+ * times and servings, and treats the first real line as the name. A syns line
+ * is copied into the notes as it was written.
  * The result is always shown to the user to check before saving.
  */
 public final class RecipeTextParser {
@@ -77,7 +78,10 @@ public final class RecipeTextParser {
             if ((m = COOK.matcher(l)).find() && !m.group(1).trim().isEmpty()) { r.cookMinutes = minutes(m.group(1)); meta = true; }
             if ((m = TOTAL.matcher(l)).find() && !m.group(1).trim().isEmpty()) { totalMinutes = minutes(m.group(1)); meta = true; }
             if ((m = SERVES.matcher(l)).find()) { r.serves = Integer.parseInt(m.group(1)); meta = true; }
-            if ((m = SYNS.matcher(l)).find()) { r.syns = syns(m); meta = true; }
+            if (SYNS.matcher(l).find()) {
+                r.notes = (r.notes.isEmpty() ? "" : r.notes + "\n") + l;
+                meta = true;
+            }
             if (meta && l.length() < 60) used[i] = true;
         }
         if (r.prepMinutes == 0 && r.cookMinutes == 0 && totalMinutes > 0) r.cookMinutes = totalMinutes;
@@ -184,17 +188,6 @@ public final class RecipeTextParser {
         Matcher m = MINUTES.matcher(s);
         if (m.find()) total += Integer.parseInt(m.group(1));
         return total;
-    }
-
-    private static Double syns(Matcher m) {
-        String v = m.group(1) != null ? m.group(1) : m.group(2);
-        if (v == null) return 0.0; // syn free
-        v = v.replace("½", "0.5");
-        if (v.contains("1/2")) {
-            String whole = v.replace("1/2", "").trim();
-            return (whole.isEmpty() ? 0 : Double.parseDouble(whole)) + 0.5;
-        }
-        return Double.parseDouble(v);
     }
 
     /** "CHICKEN TIKKA MASALA" -> "Chicken Tikka Masala"; other text is left alone. */

@@ -60,7 +60,8 @@ public class RecipeDetailActivity extends BaseActivity {
     private void bind(KitchenData d) {
         setTitle(recipe.name);
         ((TextView) findViewById(R.id.name)).setText(recipe.name);
-        ((TextView) findViewById(R.id.meta)).setText(Ui.summary(recipe));
+        String food = Ui.foodSummary(recipe, d.settings.staples);
+        ((TextView) findViewById(R.id.meta)).setText(Ui.summary(recipe) + (food.isEmpty() ? "" : "\n" + food));
 
         // Big picture at the top: your photo of the dish, or generated artwork
         com.google.android.material.imageview.ShapeableImageView hero = findViewById(R.id.hero);
@@ -130,9 +131,20 @@ public class RecipeDetailActivity extends BaseActivity {
         findViewById(R.id.cook).setOnClickListener(v ->
                 startActivity(new Intent(this, CookActivity.class).putExtra(CookActivity.EXTRA_ID, recipe.id)));
 
-        StringBuilder ing = new StringBuilder();
-        for (Ingredient i : recipe.ingredients) ing.append("•  ").append(i.text).append('\n');
-        ((TextView) findViewById(R.id.ingredients)).setText(ing.length() == 0 ? "None added" : ing.toString().trim());
+        // each ingredient with a coloured Speed / Free / HE badge
+        android.text.SpannableStringBuilder ing = new android.text.SpannableStringBuilder();
+        for (Ingredient i : recipe.ingredients) {
+            if (ing.length() > 0) ing.append('\n');
+            ing.append("•  ").append(i.text);
+            String type = com.yorkeskitchen.core.FoodTypes.of(i);
+            String name = i.name.isEmpty() ? i.text : i.name;
+            if (type.isEmpty() || com.yorkeskitchen.core.Names.isStaple(name, d.settings.staples)) continue;
+            int start = ing.length();
+            ing.append("  ").append(com.yorkeskitchen.core.FoodTypes.badge(type));
+            ing.setSpan(new android.text.style.ForegroundColorSpan(Ui.foodTypeColor(type)), start, ing.length(), 0);
+            ing.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, ing.length(), 0);
+        }
+        ((TextView) findViewById(R.id.ingredients)).setText(ing.length() == 0 ? "None added" : ing);
 
         StringBuilder method = new StringBuilder();
         for (int i = 0; i < recipe.method.size(); i++) {

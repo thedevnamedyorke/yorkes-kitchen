@@ -6,6 +6,8 @@ import java.util.List;
 public class ShoppingItem {
     /** Stable key used to remember ticks. */
     public String key = "";
+    /** Where it is in the shop, see Aisles. */
+    public String aisle = Aisles.OTHER;
     public String name = "";
     /** Added-up amount, e.g. "800g", or "" when the recipes don't say. */
     public String amount = "";

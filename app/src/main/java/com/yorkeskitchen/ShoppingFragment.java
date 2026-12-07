@@ -50,8 +50,15 @@ public class ShoppingFragment extends TabFragment {
         List<ShoppingItem> owned = new ArrayList<>();
         for (ShoppingItem i : items) (i.owned ? owned : toBuy).add(i);
 
-        if (!toBuy.isEmpty()) rows.add(Row.header("To buy (" + toBuy.size() + ")"));
-        for (ShoppingItem i : toBuy) rows.add(tickRow(d, i, "For " + String.join(", ", i.recipes)));
+        // grouped by aisle, in the order you walk round the shop
+        String aisle = null;
+        for (ShoppingItem i : toBuy) {
+            if (!i.aisle.equals(aisle)) {
+                aisle = i.aisle;
+                rows.add(Row.header(aisle));
+            }
+            rows.add(tickRow(d, i, "For " + String.join(", ", i.recipes)));
+        }
         if (!owned.isEmpty() && d.settings.showOwnedOnShoppingList) {
             rows.add(Row.header("Already in your kitchen"));
             for (ShoppingItem i : owned) {

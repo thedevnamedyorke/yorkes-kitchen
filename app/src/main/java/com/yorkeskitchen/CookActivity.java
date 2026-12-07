@@ -69,9 +69,34 @@ public class CookActivity extends BaseActivity {
                 step.setAlpha(done ? 1f : 0.45f);
             });
             method.addView(step);
+
+            // "simmer for 20 mins" -> a button that starts a timer in the phone's clock app
+            int mins = com.yorkeskitchen.core.StepTimers.minutes(recipe.method.get(n));
+            if (mins > 0) {
+                com.google.android.material.button.MaterialButton timer =
+                        new com.google.android.material.button.MaterialButton(this, null,
+                                com.google.android.material.R.attr.materialButtonOutlinedStyle);
+                timer.setText("⏱  Start " + Ui.minutes(mins) + " timer");
+                timer.setOnClickListener(v -> startTimer(mins));
+                method.addView(timer, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            }
         }
 
         findViewById(R.id.done).setOnClickListener(v -> markCooked());
+    }
+
+    private void startTimer(int minutes) {
+        android.content.Intent i = new android.content.Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60)
+                .putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, recipe.name)
+                .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true);
+        try {
+            startActivity(i);
+            Ui.toast(this, Ui.minutes(minutes) + " timer started");
+        } catch (android.content.ActivityNotFoundException e) {
+            Ui.toast(this, "Couldn't find a clock app for timers");
+        }
     }
 
     private void markCooked() {

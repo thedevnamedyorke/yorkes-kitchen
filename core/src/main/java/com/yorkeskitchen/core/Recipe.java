@@ -12,8 +12,6 @@ public class Recipe {
     public int prepMinutes;
     public int cookMinutes;
     public int serves;
-    /** Slimming World syns per serving, or null if not known. */
-    public Double syns;
     public List<Ingredient> ingredients = new ArrayList<>();
     public List<String> method = new ArrayList<>();
     public String notes = "";
@@ -41,7 +39,7 @@ public class Recipe {
     public Recipe copy() {
         Recipe r = new Recipe();
         r.id = id; r.name = name; r.cuisine = cuisine; r.protein = protein;
-        r.prepMinutes = prepMinutes; r.cookMinutes = cookMinutes; r.serves = serves; r.syns = syns;
+        r.prepMinutes = prepMinutes; r.cookMinutes = cookMinutes; r.serves = serves;
         for (Ingredient i : ingredients) r.ingredients.add(i.copy());
         r.method.addAll(method);
         r.notes = notes; r.photoPath = photoPath; r.extraPhotos.addAll(extraPhotos); r.dishPhotoPath = dishPhotoPath; r.rating = rating; r.favourite = favourite;

@@ -12,6 +12,8 @@ public class Ingredient {
     public String name = "";
     /** Preparation notes, e.g. "finely diced". */
     public String note = "";
+    /** Slimming World type chosen for it (see FoodTypes), or "" to use the guess. */
+    public String foodType = "";
 
     public Ingredient() {}
 
@@ -21,7 +23,7 @@ public class Ingredient {
 
     public Ingredient copy() {
         Ingredient i = new Ingredient();
-        i.text = text; i.quantity = quantity; i.unit = unit; i.name = name; i.note = note;
+        i.text = text; i.quantity = quantity; i.unit = unit; i.name = name; i.note = note; i.foodType = foodType;
         return i;
     }
 

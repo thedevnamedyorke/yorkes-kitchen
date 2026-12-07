@@ -61,12 +61,14 @@ public class RecipeEditActivity extends BaseActivity {
     /** Photos of each page scanned this time, kept as the recipe's reference pictures. */
     private ArrayList<String> pendingPages = new ArrayList<>();
 
-    private EditText name, prep, cook, serves, syns, ingredients, method, notes;
+    private EditText name, prep, cook, serves, ingredients, method, notes;
     private MaterialAutoCompleteTextView cuisine, protein;
     private View progress;
     private MaterialButton takePhoto, fromGallery, fixText;
 
     private TextRecognizer recognizer;
+    /** Food types you picked, by ingredient name (see core/FoodTypes). Others use the guess. */
+    private final java.util.HashMap<String, String> chosenTypes = new java.util.HashMap<>();
 
     private final ActivityResultLauncher<String> cameraPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> {
@@ -102,7 +104,6 @@ public class RecipeEditActivity extends BaseActivity {
         prep = findViewById(R.id.prep);
         cook = findViewById(R.id.cook);
         serves = findViewById(R.id.serves);
-        syns = findViewById(R.id.syns);
         ingredients = findViewById(R.id.ingredients);
         method = findViewById(R.id.method);
         notes = findViewById(R.id.notes);
@@ -118,6 +119,10 @@ public class RecipeEditActivity extends BaseActivity {
         fromGallery.setOnClickListener(v -> pickImage.launch("image/*"));
         fixText.setOnClickListener(v -> editScannedText());
         findViewById(R.id.save).setOnClickListener(v -> save());
+        findViewById(R.id.food_types).setOnClickListener(v -> editFoodTypes());
+        for (Ingredient i : recipe.ingredients) {
+            if (!i.foodType.isEmpty()) chosenTypes.put(com.yorkeskitchen.core.Names.normalise(i.name), i.foodType);
+        }
 
         recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
 
@@ -262,7 +267,13 @@ public class RecipeEditActivity extends BaseActivity {
 
     private void reparse() {
         Recipe parsed = RecipeTextParser.parse(scanned.toString(), Store.get(this).settings);
-        parsed.notes = Ui.text(notes);
+        // keep anything already typed in the notes, plus any note found in the scan
+        String typed = Ui.text(notes);
+        if (!typed.isEmpty() && !typed.contains(parsed.notes)) {
+            parsed.notes = parsed.notes.isEmpty() ? typed : typed + "\n" + parsed.notes;
+        } else if (!typed.isEmpty()) {
+            parsed.notes = typed;
+        }
         fill(parsed);
         updateScanButtons();
     }
@@ -291,6 +302,54 @@ public class RecipeEditActivity extends BaseActivity {
                 .show();
     }
 
+    // ---------- food types ----------
+
+    /** One row per ingredient with Speed / Free / HE / Not free to pick from, the guess already picked. */
+    private void editFoodTypes() {
+        LinearLayout form = Ui.form(this);
+        java.util.List<String> staples = Store.get(this).settings.staples;
+        int shown = 0;
+        for (String line : Ui.text(ingredients).split("\n")) {
+            if (line.trim().isEmpty()) continue;
+            Ingredient ing = IngredientParser.parse(line);
+            String name = ing.name.isEmpty() ? ing.text : ing.name;
+            if (com.yorkeskitchen.core.Names.isStaple(name, staples)) continue;
+            String key = com.yorkeskitchen.core.Names.normalise(ing.name);
+            String current = chosenTypes.containsKey(key) ? chosenTypes.get(key)
+                    : com.yorkeskitchen.core.FoodTypes.guess(name);
+
+            android.widget.TextView label = new android.widget.TextView(this);
+            label.setText(name);
+            label.setTextSize(16);
+            label.setPadding(0, Ui.dp(this, 12), 0, 0);
+            form.addView(label);
+            com.google.android.material.chip.ChipGroup group = Ui.chipGroup(this, true);
+            group.setSelectionRequired(false);
+            for (String type : com.yorkeskitchen.core.FoodTypes.ALL) {
+                com.google.android.material.chip.Chip chip =
+                        Ui.chip(group, com.yorkeskitchen.core.FoodTypes.label(type), type.equals(current));
+                chip.setOnCheckedChangeListener((b, checked) -> {
+                    if (checked) chosenTypes.put(key, type);
+                    else if (type.equals(chosenTypes.get(key))) chosenTypes.put(key, "");
+                });
+            }
+            form.addView(group);
+            shown++;
+        }
+        if (shown == 0) {
+            Ui.toast(this, "Add the ingredients first");
+            return;
+        }
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(form);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Speed, Free or Healthy Extra?")
+                .setMessage("Our best guess is ticked. Change any that are wrong.")
+                .setView(scroll)
+                .setPositiveButton("Done", null)
+                .show();
+    }
+
     // ---------- form ----------
 
     private void fill(Recipe r) {
@@ -300,7 +359,6 @@ public class RecipeEditActivity extends BaseActivity {
         prep.setText(r.prepMinutes > 0 ? String.valueOf(r.prepMinutes) : "");
         cook.setText(r.cookMinutes > 0 ? String.valueOf(r.cookMinutes) : "");
         serves.setText(r.serves > 0 ? String.valueOf(r.serves) : "");
-        syns.setText(r.syns == null ? "" : (r.syns == Math.rint(r.syns) ? String.valueOf(r.syns.intValue()) : String.valueOf(r.syns)));
         StringBuilder ing = new StringBuilder();
         for (Ingredient i : r.ingredients) ing.append(i.text).append('\n');
         ingredients.setText(ing.toString().trim());
@@ -320,15 +378,13 @@ public class RecipeEditActivity extends BaseActivity {
         recipe.prepMinutes = Ui.number(prep, 0);
         recipe.cookMinutes = Ui.number(cook, 0);
         recipe.serves = Ui.number(serves, 0);
-        String s = Ui.text(syns).replace(',', '.');
-        try {
-            recipe.syns = s.isEmpty() ? null : Double.parseDouble(s);
-        } catch (NumberFormatException e) {
-            recipe.syns = null;
-        }
         recipe.ingredients.clear();
         for (String line : Ui.text(ingredients).split("\n")) {
-            if (!line.trim().isEmpty()) recipe.ingredients.add(IngredientParser.parse(line));
+            if (line.trim().isEmpty()) continue;
+            Ingredient ing = IngredientParser.parse(line);
+            String chosen = chosenTypes.get(com.yorkeskitchen.core.Names.normalise(ing.name));
+            ing.foodType = chosen == null ? "" : chosen;
+            recipe.ingredients.add(ing);
         }
         recipe.method.clear();
         for (String line : Ui.text(method).split("\n")) {

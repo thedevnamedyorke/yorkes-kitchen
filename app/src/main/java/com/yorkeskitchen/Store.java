@@ -49,6 +49,8 @@ public final class Store {
         File dir = app.getFilesDir();
         File tmp = new File(dir, FILE + ".tmp");
         File file = new File(dir, FILE);
+        // the plan may have changed, so the next meal reminder may have too
+        ReminderScheduler.schedule(app);
         try {
             writeText(tmp, Codec.toJson(data));
             if (file.exists()) {

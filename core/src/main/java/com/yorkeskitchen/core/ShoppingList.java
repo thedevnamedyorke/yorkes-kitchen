@@ -35,6 +35,7 @@ public final class ShoppingList {
                     item = new ShoppingItem();
                     item.key = key;
                     item.name = name.trim();
+                    item.aisle = Aisles.of(name, ing.unit);
                     byKey.put(key, item);
                     totals.put(key, new LinkedHashMap<>());
                 }
@@ -65,15 +66,22 @@ public final class ShoppingList {
             }
             out.add(item);
         }
+        // follow the shop: fruit & veg first, frozen last
+        out.sort((a, b) -> Integer.compare(Aisles.ORDER.indexOf(a.aisle), Aisles.ORDER.indexOf(b.aisle)));
         return out;
     }
 
     /** Plain text for pasting into a supermarket app or a message. */
     public static String toText(List<ShoppingItem> items, java.util.Set<String> ticked, String header) {
         StringBuilder sb = new StringBuilder();
-        if (header != null && !header.isEmpty()) sb.append(header).append("\n\n");
+        if (header != null && !header.isEmpty()) sb.append(header).append("\n");
+        String aisle = null;
         for (ShoppingItem i : items) {
             if (i.owned || ticked.contains(i.key)) continue;
+            if (!i.aisle.equals(aisle)) {
+                aisle = i.aisle;
+                sb.append('\n').append(aisle).append('\n');
+            }
             sb.append("• ").append(i.display()).append('\n');
         }
         return sb.toString().trim();

@@ -25,6 +25,11 @@ public class WeekFragment extends TabFragment {
                 }
             });
 
+    private final ActivityResultLauncher<String> notifyPermission = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), granted -> {
+                if (!granted) Ui.toast(requireContext(), "Reminders need notifications. You can allow them in Android settings.");
+            });
+
     @Override
     protected void setUp() {
         MaterialButton plan = new MaterialButton(requireContext());
@@ -44,15 +49,19 @@ public class WeekFragment extends TabFragment {
         if (plan != null && !plan.meals.isEmpty()) {
             rows.add(Row.header("Planned " + Ui.prettyDate(plan.createdOn) + " · "
                     + plan.remaining() + " of " + plan.meals.size() + " still to cook"));
-            for (PlannedMeal m : plan.meals) {
-                if (m.isCooked()) continue;
+            List<PlannedMeal> toCook = new ArrayList<>();
+            for (PlannedMeal m : plan.meals) if (!m.isCooked()) toCook.add(m);
+            // meals with a day first, in order; the rest after
+            toCook.sort((a, b) -> a.day.isEmpty() == b.day.isEmpty() ? a.day.compareTo(b.day) : a.day.isEmpty() ? 1 : -1);
+            for (PlannedMeal m : toCook) {
                 Recipe r = d.recipe(m.recipeId);
                 if (r == null) continue;
-                rows.add(Row.item(r.name, Ui.summary(r), Ui.badges(r),
+                String when = m.day.isEmpty() ? "Hold to set a day" : dayLabel(m.day);
+                rows.add(Row.item(r.name, when + " · " + Ui.summary(r), Ui.badges(r),
                         () -> startActivity(new Intent(requireContext(), CookActivity.class)
                                 .putExtra(CookActivity.EXTRA_ID, r.id)))
                         .image(RecipeArt.forRecipe(requireContext(), r, Ui.dp(requireContext(), 104)))
-                        .longClick(() -> removeMeal(m, r)));
+                        .longClick(() -> mealOptions(m, r)));
             }
             boolean anyCooked = false;
             for (PlannedMeal m : plan.meals) {
@@ -71,6 +80,60 @@ public class WeekFragment extends TabFragment {
                 ? "Add some recipes first, then plan your week here."
                 : "Nothing planned yet.\nTap Plan this week to pick up to "
                 + d.settings.maxMealsPerWeek + " meals.");
+    }
+
+    /** "Today", "Tomorrow" or "Thu 10 Dec". */
+    private static String dayLabel(String iso) {
+        try {
+            java.time.LocalDate d = java.time.LocalDate.parse(iso);
+            java.time.LocalDate today = java.time.LocalDate.now();
+            if (d.equals(today)) return "Today";
+            if (d.equals(today.plusDays(1))) return "Tomorrow";
+            if (d.isBefore(today)) return Ui.prettyDate(iso) + " (missed)";
+        } catch (RuntimeException ignored) {
+            // fall through
+        }
+        return Ui.prettyDate(iso);
+    }
+
+    private void mealOptions(PlannedMeal m, Recipe r) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(r.name)
+                .setItems(new String[]{"Set the day", "Remove from this week"}, (d, which) -> {
+                    if (which == 0) pickDay(m, r); else removeMeal(m, r);
+                })
+                .show();
+    }
+
+    private void pickDay(PlannedMeal m, Recipe r) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        String[] labels = new String[8];
+        String[] values = new String[8];
+        for (int i = 0; i < 7; i++) {
+            java.time.LocalDate day = today.plusDays(i);
+            values[i] = day.toString();
+            labels[i] = (i == 0 ? "Today · " : i == 1 ? "Tomorrow · " : "") + Ui.prettyDate(values[i]);
+        }
+        labels[7] = "No set day";
+        values[7] = "";
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("When are you having " + r.name + "?")
+                .setItems(labels, (d, which) -> {
+                    m.day = values[which];
+                    save();
+                    refresh();
+                    if (!m.day.isEmpty()) askForNotifications();
+                })
+                .show();
+    }
+
+    private void askForNotifications() {
+        if (com.yorkeskitchen.core.Reminders.OFF.equals(ReminderScheduler.mode(requireContext()))) return;
+        if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                requireContext(), android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS);
+        }
     }
 
     private void removeMeal(PlannedMeal m, Recipe r) {

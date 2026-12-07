@@ -60,21 +60,35 @@ public final class Ui {
         return (m / 60) + " hr" + (m % 60 == 0 ? "" : " " + (m % 60) + " min");
     }
 
-    public static String syns(Double s) {
-        if (s == null) return "";
-        if (s == 0) return "Syn free";
-        String v = s == Math.rint(s) ? String.valueOf(s.intValue()) : String.valueOf(s);
-        return v + (s == 1 ? " syn" : " syns");
-    }
-
-    /** "Indian · Chicken · 45 min · 1.5 syns" */
+    /** "Indian · Chicken · 45 min · serves 4" */
     public static String summary(Recipe r) {
         List<String> parts = new ArrayList<>();
         if (!r.cuisine.isEmpty()) parts.add(r.cuisine);
         if (!r.protein.isEmpty()) parts.add(r.protein);
         if (r.totalMinutes() > 0) parts.add(minutes(r.totalMinutes()));
         if (r.serves > 0) parts.add("serves " + r.serves);
-        if (r.syns != null) parts.add(syns(r.syns));
+        return String.join(" · ", parts);
+    }
+
+    /** Colour for a Slimming World food type badge. */
+    public static int foodTypeColor(String type) {
+        switch (type) {
+            case com.yorkeskitchen.core.FoodTypes.SPEED: return 0xFF3FA65C;
+            case com.yorkeskitchen.core.FoodTypes.FREE: return 0xFF1E88C8;
+            case com.yorkeskitchen.core.FoodTypes.EXTRA: return 0xFFC98A12;
+            case com.yorkeskitchen.core.FoodTypes.NOT_FREE: return 0xFFD9534F;
+            default: return 0xFF888888;
+        }
+    }
+
+    /** "5 Speed · 3 Free · 1 Healthy Extra · 50% Speed" */
+    public static String foodSummary(Recipe r, List<String> staples) {
+        List<String> parts = new ArrayList<>();
+        for (java.util.Map.Entry<String, Integer> e : com.yorkeskitchen.core.FoodTypes.counts(r, staples).entrySet()) {
+            if (e.getValue() > 0) parts.add(e.getValue() + " " + com.yorkeskitchen.core.FoodTypes.label(e.getKey()));
+        }
+        if (parts.isEmpty()) return "";
+        parts.add(com.yorkeskitchen.core.FoodTypes.speedPercent(r, staples) + "% Speed");
         return String.join(" · ", parts);
     }
 

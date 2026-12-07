@@ -6,7 +6,7 @@ Two modules:
   can be tested with `tools/test.sh` in seconds.
   - `RecipeTextParser`: text from a photo → draft `Recipe`. Looks for headings
     ("Ingredients", "Method", "Directions"...), prep/cook/total times, servings and
-    syns, joins lines that the photo split, and numbers the steps.
+    joins lines that the photo split, and numbers the steps.
   - `IngredientParser`: "2 x 400g tins chopped tomatoes" → 800, g, "chopped tomatoes".
   - `Guesser`: suggests cuisine and protein from keywords, picked from your own lists.
   - `Names`: makes names comparable ("Chopped Tomatoes" ≈ "tomato") for adding up

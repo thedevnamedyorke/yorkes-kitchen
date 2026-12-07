@@ -22,6 +22,11 @@ public final class CoreTests {
         syncParts();
         householdCodes();
         recipeLook();
+        oldSynsMoveToNotes();
+        foodTypesAndAisles();
+        reminders();
+        stats();
+        timers();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -102,7 +107,7 @@ public final class CoreTests {
         eq(4, r.serves, "serves");
         eq(15, r.prepMinutes, "prep");
         eq(30, r.cookMinutes, "cook");
-        eq(1.5, r.syns, "syns");
+        eq("Syns per serving: 1.5", r.notes, "syns line kept in the notes as written");
         eq(8, r.ingredients.size(), "ingredient count");
         eq("large onion", r.ingredients.get(1).name, "continuation joined");
         eq("finely chopped", r.ingredients.get(1).note, "continuation note");
@@ -278,6 +283,90 @@ public final class CoreTests {
         yes(code.matches("YK-[2-9A-Z]{4}-[2-9A-Z]{4}"), "code format " + code);
         eq(code, HouseholdCode.normalise(code.toLowerCase().replace("-", " ")), "typed code tidied");
         eq(null, HouseholdCode.normalise("YK-123"), "too short rejected");
+    }
+
+    static void foodTypesAndAisles() {
+        eq(FoodTypes.SPEED, FoodTypes.guess("red peppers"), "peppers are Speed");
+        eq(FoodTypes.FREE, FoodTypes.guess("butter beans"), "butter beans aren't butter");
+        eq(FoodTypes.FREE, FoodTypes.guess("fat free natural yogurt"), "fat free yogurt is Free");
+        eq(FoodTypes.EXTRA, FoodTypes.guess("reduced fat cheddar"), "cheese is a Healthy Extra");
+        eq(FoodTypes.NOT_FREE, FoodTypes.guess("olive oil"), "oil isn't free");
+        eq(FoodTypes.SPEED, FoodTypes.guess("chopped tomatoes"), "chopped tomatoes are Speed");
+        eq("", FoodTypes.guess("xanthan gum"), "unknown stays unset");
+        Ingredient chosen = Ingredient.of("1 onion");
+        chosen.foodType = FoodTypes.FREE;
+        eq(FoodTypes.FREE, FoodTypes.of(chosen), "your choice beats the guess");
+
+        Recipe tikka = RecipeTextParser.parse(PHOTO, new Settings());
+        yes(FoodTypes.speedPercent(tikka, new Settings().staples) > 0, "tikka has some Speed");
+
+        eq(Aisles.VEG, Aisles.of("red onion", ""), "onion in veg");
+        eq(Aisles.TINS, Aisles.of("chopped tomatoes", "g"), "chopped tomatoes in tins");
+        eq(Aisles.SAUCES, Aisles.of("chicken stock", ""), "stock with sauces, not meat");
+        eq(Aisles.FROZEN, Aisles.of("frozen peas", ""), "frozen");
+        eq(Aisles.TINS, Aisles.of("sweetcorn", "tin"), "unit tin");
+
+        KitchenData d = sampleData();
+        d.plan = new WeekPlan();
+        d.plan.meals.add(new PlannedMeal("tikka"));
+        d.plan.meals.get(0).day = "2026-12-08";
+        List<ShoppingItem> items = ShoppingList.build(d);
+        eq(Aisles.VEG, items.get(0).aisle, "list starts with fruit & veg");
+        yes(ShoppingList.toText(items, new java.util.HashSet<>(), "").contains("Meat & fish"), "shared text has aisle headings");
+        eq("2026-12-08", Codec.fromJson(Codec.toJson(d)).plan.meals.get(0).day, "meal day saved");
+    }
+
+    static void reminders() {
+        KitchenData d = sampleData();
+        d.plan = new WeekPlan();
+        PlannedMeal tikka = new PlannedMeal("tikka"); tikka.day = "2026-12-09"; d.plan.meals.add(tikka);
+        PlannedMeal bol = new PlannedMeal("bolognese"); bol.day = "2026-12-08"; d.plan.meals.add(bol);
+        PantryItem mince = new PantryItem(); mince.name = "beef mince"; mince.location = "Freezer"; d.pantry.add(mince);
+        java.time.LocalDateTime now = java.time.LocalDateTime.parse("2026-12-07T12:00");
+
+        Reminders.Due due = Reminders.next(d, Reminders.NIGHT_BEFORE, 20 * 60, now);
+        eq("2026-12-07T20:00", due.when.toString(), "night before at 8pm");
+        eq("Tomorrow: Spag Bol", due.title, "earliest meal first");
+        eq("Take out of the freezer: beef mince.", due.text, "freezer reminder");
+
+        due = Reminders.next(d, Reminders.MORNING, 8 * 60, now);
+        eq("2026-12-08T08:00", due.when.toString(), "morning of");
+        eq("Tonight: Spag Bol", due.title, "tonight wording");
+
+        bol.cookedOn = "2026-12-07";
+        eq("Tomorrow: Chicken Tikka Masala", Reminders.next(d, Reminders.NIGHT_BEFORE, 20 * 60, now).title, "cooked meals skipped");
+        eq(null, Reminders.next(d, Reminders.OFF, 20 * 60, now), "off");
+    }
+
+    static void stats() {
+        KitchenData d = sampleData();
+        String[][] cooked = {{"salmon", "2026-12-01", "4"}, {"salmon", "2026-11-24", "5"}, {"bolognese", "2026-11-17", "0"},
+                {"bolognese", "2026-10-01", "3"}};
+        for (String[] c : cooked) {
+            HistoryEntry h = new HistoryEntry();
+            h.recipeId = c[0]; h.recipeName = d.recipe(c[0]).name; h.date = c[1]; h.rating = Integer.parseInt(c[2]);
+            d.history.add(h);
+        }
+        Stats s = Stats.of(d, LocalDate.parse("2026-12-07"));
+        eq(4, s.totalCooked, "total cooked");
+        eq(1, s.cookedThisMonth, "this month");
+        eq(2, s.differentRecipes, "different recipes");
+        eq(1, s.neverTried, "never tried");
+        eq(4.0, s.averageRating, "average of rated only");
+        eq("Lemon Salmon", s.topMeals.keySet().iterator().next(), "top meal");
+        eq(3, s.weekStreak, "three weeks in a row");
+        eq(3, s.bestWeekStreak, "best streak");
+    }
+
+    static void timers() {
+        eq(20, StepTimers.minutes("Simmer for 15-20 mins until thick."), "range takes the top");
+        eq(90, StepTimers.minutes("Cook on low for 1 hour 30, then 90 minutes more"), "longest time");
+        eq(0, StepTimers.minutes("Season to taste."), "no time");
+    }
+
+    static void oldSynsMoveToNotes() {
+        Recipe r = Codec.recipeFrom(Json.obj(Json.parse("{\"id\":\"x\",\"name\":\"Old\",\"syns\":2.5}")));
+        eq("Syns: 2.5", r.notes, "old syns field moved to notes");
     }
 
     static void recipeLook() {
