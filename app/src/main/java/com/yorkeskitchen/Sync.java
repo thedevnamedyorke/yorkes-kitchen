@@ -48,6 +48,7 @@ public final class Sync {
     /** What we last sent or received, per collection and id, so we only send real changes. */
     private final Map<String, Map<String, String>> known = new HashMap<>();
     private final Set<String> firstSnapshotSeen = new HashSet<>();
+    private final Set<String> serverConfirmed = new HashSet<>();
     private final List<Runnable> onChange = new CopyOnWriteArrayList<>();
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean ready;
@@ -180,6 +181,7 @@ public final class Sync {
         registrations.clear();
         known.clear();
         firstSnapshotSeen.clear();
+        serverConfirmed.clear();
         ready = false;
     }
 
@@ -191,7 +193,9 @@ public final class Sync {
     private void listen() {
         if (!registrations.isEmpty()) return;
         for (String name : SyncParts.COLLECTIONS) {
-            registrations.add(collection(name).addSnapshotListener((snap, error) -> {
+            // INCLUDE: also hear when the server confirms, so the status can say "Up to date"
+            registrations.add(collection(name).addSnapshotListener(
+                    com.google.firebase.firestore.MetadataChanges.INCLUDE, (snap, error) -> {
                 if (error != null) {
                     status = "Sync problem: " + explain(error);
                     Log.w(TAG, "Listen failed for " + name, error);
@@ -232,7 +236,9 @@ public final class Sync {
         if (changed) Store.saveLocal(app);
         if (changed && SyncParts.RECIPES.equals(name)) photos.recipesArrived();
 
-        if (!ready) {
+        // Only start sending once the server has answered for everything, so a phone
+        // that's been offline can't overwrite newer changes with its old copy.
+        if (!ready && !snap.getMetadata().isFromCache()) {
             firstSnapshotSeen.add(name);
             if (firstSnapshotSeen.containsAll(SyncParts.COLLECTIONS)) {
                 // Everything from the household is here. Now send anything only this phone had.
@@ -240,8 +246,11 @@ public final class Sync {
                 push(d);
             }
         }
-        status = snap.getMetadata().isFromCache() ? "Offline: changes will send when you're back online"
-                : "Up to date";
+        boolean fromServer = !snap.getMetadata().isFromCache();
+        if (fromServer) serverConfirmed.add(name);
+        status = serverConfirmed.containsAll(SyncParts.COLLECTIONS)
+                ? (snap.getMetadata().hasPendingWrites() ? "Sending changes…" : "Up to date")
+                : "Waiting for a connection…";
         notifyChanged();
     }
 

@@ -30,6 +30,7 @@ public final class CoreTests {
         pricing();
         priceFixes();
         dishArt();
+        bothShopping();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -451,6 +452,24 @@ public final class CoreTests {
         KitchenData other = new KitchenData();
         SyncParts.apply(other, SyncParts.STATE, SyncParts.STATE_ID, SyncParts.split(d).get(SyncParts.STATE).get(SyncParts.STATE_ID));
         eq(true, other.priceOverrides.get(lemon.ingredient).ignore, "fixes sync to the other phone");
+    }
+
+    static void bothShopping() {
+        // Lewis ticks onions while Emily ticks mince: both ticks survive
+        KitchenData lewis = new KitchenData(), emily = new KitchenData();
+        lewis.shoppingTicked.add("onion");
+        emily.shoppingTicked.add("beef mince");
+        for (Map.Entry<String, String> e : SyncParts.split(lewis).get(SyncParts.STATE).entrySet()) {
+            if (e.getKey().startsWith(SyncParts.TICK)) SyncParts.apply(emily, SyncParts.STATE, e.getKey(), e.getValue());
+        }
+        yes(emily.shoppingTicked.contains("onion") && emily.shoppingTicked.contains("beef mince"), "both ticks kept");
+        SyncParts.apply(emily, SyncParts.STATE, SyncParts.TICK + "onion", null);
+        no(emily.shoppingTicked.contains("onion"), "untick syncs");
+
+        KitchenData old = new KitchenData();
+        SyncParts.apply(old, SyncParts.STATE, SyncParts.STATE_ID,
+                "{\"settings\":{},\"plan\":{\"createdOn\":\"2026-12-01\",\"meals\":[]},\"shoppingTicked\":[\"milk\"]}");
+        yes(old.plan != null && old.shoppingTicked.contains("milk"), "older phones' state still understood");
     }
 
     static void dishArt() {

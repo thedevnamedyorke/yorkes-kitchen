@@ -9,6 +9,8 @@ public class Row {
     public boolean checkable;
     public boolean checked;
     public boolean dimmed;
+    /** Cross the title out when ticked (shopping list). */
+    public boolean strikeWhenChecked;
     /** Picture on the left, e.g. the recipe's artwork. */
     public android.graphics.drawable.Drawable image;
     public Runnable onClick;

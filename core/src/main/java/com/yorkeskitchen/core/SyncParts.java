@@ -9,9 +9,11 @@ import java.util.Map;
 
 /**
  * Splits {@link KitchenData} into small pieces for syncing, one per recipe,
- * history entry, kitchen item and ready meal, plus one "state" piece for the
- * plan, settings and shopping ticks. Only pieces that changed are sent, so two
- * people editing different recipes at the same time don't overwrite each other.
+ * history entry, kitchen item and ready meal. In "state": "main" holds settings and
+ * price fixes, "plan" the week's plan, and each ticked shopping item is its own
+ * "tick-..." piece. Only pieces that changed are sent, so two people editing
+ * different things at once (or both ticking the shopping list) don't overwrite
+ * each other. If both change the same piece, the last save wins.
  */
 public final class SyncParts {
     public static final String RECIPES = "recipes";
@@ -20,6 +22,8 @@ public final class SyncParts {
     public static final String PREPARED = "prepared";
     public static final String STATE = "state";
     public static final String STATE_ID = "main";
+    public static final String PLAN_ID = "plan";
+    public static final String TICK = "tick-";
     public static final List<String> COLLECTIONS =
             Arrays.asList(RECIPES, HISTORY, PANTRY, PREPARED, STATE);
 
@@ -49,6 +53,8 @@ public final class SyncParts {
         out.put(PREPARED, prepared);
         Map<String, String> state = new LinkedHashMap<>();
         state.put(STATE_ID, stateJson(d));
+        if (d.plan != null) state.put(PLAN_ID, Json.write(Codec.plan(d.plan)));
+        for (String key : d.shoppingTicked) state.put(TICK + key, "true");
         out.put(STATE, state);
         return out;
     }
@@ -56,8 +62,6 @@ public final class SyncParts {
     static String stateJson(KitchenData d) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("settings", Codec.settings(d.settings));
-        if (d.plan != null) m.put("plan", Codec.plan(d.plan));
-        m.put("shoppingTicked", new ArrayList<>(d.shoppingTicked));
         m.put("priceOverrides", Codec.overrides(d.priceOverrides));
         return Json.write(m);
     }
@@ -108,12 +112,22 @@ public final class SyncParts {
                 break;
             }
             case STATE: {
+                if (id.startsWith(TICK)) {
+                    String key = id.substring(TICK.length());
+                    if (json == null) d.shoppingTicked.remove(key); else d.shoppingTicked.add(key);
+                    break;
+                }
+                if (PLAN_ID.equals(id)) {
+                    d.plan = json == null ? null : Codec.planFrom(Json.obj(Json.parse(json)));
+                    break;
+                }
                 if (json == null) break;
                 Map<String, Object> m = Json.obj(Json.parse(json));
                 d.settings = Codec.settingsFrom(Json.obj(m.get("settings")));
-                d.plan = m.get("plan") == null ? null : Codec.planFrom(Json.obj(m.get("plan")));
-                d.shoppingTicked = new LinkedHashSet<>(Json.strings(m, "shoppingTicked"));
                 d.priceOverrides = Codec.overridesFrom(m.get("priceOverrides"));
+                // older versions kept the plan and ticks in here
+                if (m.containsKey("plan")) d.plan = Codec.planFrom(Json.obj(m.get("plan")));
+                if (m.containsKey("shoppingTicked")) d.shoppingTicked = new LinkedHashSet<>(Json.strings(m, "shoppingTicked"));
                 break;
             }
             default:

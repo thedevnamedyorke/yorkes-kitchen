@@ -97,6 +97,7 @@ public class ShoppingFragment extends TabFragment {
     private Row tickRow(KitchenData d, ShoppingItem i, String subtitle) {
         Row r = Row.item(i.display(), subtitle, "", null);
         r.checkable = true;
+        r.strikeWhenChecked = true;
         r.checked = d.shoppingTicked.contains(i.key);
         r.onCheck = checked -> {
             if (checked) d.shoppingTicked.add(i.key); else d.shoppingTicked.remove(i.key);

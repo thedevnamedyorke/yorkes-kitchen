@@ -67,7 +67,7 @@ public class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
             h.itemView.setMinimumHeight(Ui.dp(h.itemView.getContext(), 56));
         }
 
-        boolean strike = r.checkable && r.checked;
+        boolean strike = r.checkable && r.checked && r.strikeWhenChecked;
         h.title.setPaintFlags(strike ? h.title.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG
                 : h.title.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
         h.itemView.setAlpha(r.dimmed || strike ? 0.55f : 1f);
