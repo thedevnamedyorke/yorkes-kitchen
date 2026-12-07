@@ -1,0 +1,215 @@
+package com.yorkeskitchen.core;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Rough cost of a recipe from the prices you've paid (shared by Trolley Trends).
+ * Each ingredient is matched to a product you've bought, and costed by how much of
+ * the pack the recipe uses. Ingredients with no match are left out and the result
+ * says how many were priced, so it's always "about".
+ */
+public final class Pricing {
+    private Pricing() {}
+
+    /** A product you've bought and its average price per item. */
+    public static class Price {
+        public String product = "";
+        public int pence;
+        public int times;
+        public String lastBought = "";
+
+        public Price() {}
+
+        public Price(String product, int pence, int times) {
+            this.product = product;
+            this.pence = pence;
+            this.times = times;
+        }
+    }
+
+    public static class Cost {
+        public int pence;
+        public int priced;
+        public int total;
+        public int serves;
+
+        public boolean any() { return priced > 0; }
+
+        public int perServing() { return serves > 0 ? Math.round((float) pence / serves) : 0; }
+
+        /** "About £3.40 · 85p a portion" plus "(6 of 8 priced)" when some are missing. */
+        public String describe() {
+            if (!any()) return "";
+            StringBuilder sb = new StringBuilder("About ").append(money(pence));
+            if (serves > 0) sb.append(" · ").append(money(perServing())).append(" a portion");
+            if (priced < total) sb.append(" (").append(priced).append(" of ").append(total).append(" priced)");
+            return sb.toString();
+        }
+    }
+
+    /** 340 -> "£3.40", 85 -> "85p" */
+    public static String money(int pence) {
+        if (pence < 100) return pence + "p";
+        return String.format(Locale.UK, "£%d.%02d", pence / 100, pence % 100);
+    }
+
+    // ---------- pack sizes ----------
+
+    private static final Pattern MULTI = Pattern.compile("(\\d+)\\s*x\\s*(\\d+(?:\\.\\d+)?)\\s*(kg|g|ml|l|ltr|litre)\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern SIZE = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(kg|g|ml|cl|l|ltr|litre|litres)\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern COUNT = Pattern.compile("(\\d+)\\s*(?:pack|pk|x)\\b|\\bx\\s*(\\d+)\\b",
+            Pattern.CASE_INSENSITIVE);
+
+    /** Grams or millilitres in a pack ("Chopped Tomatoes 4 x 400G" -> 1600), or 0 if not given. */
+    public static double packAmount(String product) {
+        Matcher m = MULTI.matcher(product);
+        if (m.find()) return Integer.parseInt(m.group(1)) * toBase(Double.parseDouble(m.group(2)), m.group(3));
+        m = SIZE.matcher(product);
+        if (m.find()) return toBase(Double.parseDouble(m.group(1)), m.group(2));
+        return 0;
+    }
+
+    /** Items in a pack ("Free Range Eggs 6 Pack" -> 6), or 0 if not given. */
+    public static int packCount(String product) {
+        Matcher m = COUNT.matcher(product);
+        if (m.find()) return Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(2));
+        return 0;
+    }
+
+    private static double toBase(double v, String unit) {
+        switch (unit.toLowerCase(Locale.ROOT)) {
+            case "kg": case "l": case "ltr": case "litre": case "litres": return v * 1000;
+            case "cl": return v * 10;
+            default: return v;
+        }
+    }
+
+    /** Grams/ml for an ingredient amount, or 0 if it isn't a weight or volume. */
+    static double needed(Ingredient i) {
+        if (i.quantity == null) return 0;
+        switch (i.unit) {
+            case "g": case "ml": return i.quantity;
+            case "kg": case "l": return i.quantity * 1000;
+            case "tsp": return i.quantity * 5;
+            case "tbsp": return i.quantity * 15;
+            case "cup": return i.quantity * 240;
+            case "oz": return i.quantity * 28;
+            case "lb": return i.quantity * 454;
+            case "clove": return i.quantity * 5;
+            case "pinch": return i.quantity * 0.5;
+            case "handful": return i.quantity * 30;
+            case "slice": return i.quantity * 35;
+            case "rasher": return i.quantity * 25;
+            default: return 0;
+        }
+    }
+
+    /** Rough weight of one of something, for "2 onions" against "Onions 1kg". */
+    private static final Map<String, Integer> EACH_GRAMS = new HashMap<>();
+
+    static {
+        String[] pairs = {"onion:150", "red onion:150", "garlic:5", "pepper:160", "carrot:80", "potato:200",
+                "sweet potato:250", "tomato:90", "courgette:200", "aubergine:250", "lemon:100", "lime:70",
+                "egg:60", "chicken breast:150", "chicken thigh:100", "salmon fillet:120", "cod fillet:130",
+                "mushroom:20", "leek:200", "apple:150", "banana:120", "avocado:170", "chilli:15",
+                "spring onion:15", "cucumber:300", "broccoli:350", "cauliflower:600", "sausage:60",
+                "steak:225", "pork chop:180", "tortilla:60", "wrap:60", "pitta:60", "bread roll:70"};
+        for (String p : pairs) {
+            String[] kv = p.split(":");
+            EACH_GRAMS.put(kv[0], Integer.parseInt(kv[1]));
+        }
+    }
+
+    static int eachGrams(String ingredientName) {
+        String n = Names.normalise(ingredientName);
+        int best = 100, bestLen = 0;
+        for (Map.Entry<String, Integer> e : EACH_GRAMS.entrySet()) {
+            if (n.contains(e.getKey()) && e.getKey().length() > bestLen) {
+                best = e.getValue();
+                bestLen = e.getKey().length();
+            }
+        }
+        return best;
+    }
+
+    // ---------- matching ----------
+
+    /** Shop and range names that say nothing about what the product is. */
+    private static final List<String> SHOP_WORDS = java.util.Arrays.asList(
+            "tesco", "sainsbury", "sainsburys", "asda", "morrison", "morrisons", "waitrose", "aldi", "lidl",
+            "iceland", "ocado", "co", "op", "m", "s", "by", "finest", "taste", "difference", "extra", "special",
+            "essential", "stockwell", "hubbard", "everyday", "value", "british", "organic", "premium", "loose",
+            "pack", "pk", "multipack", "approx");
+
+    /** The product that best matches the ingredient, or null. Every word of the ingredient must be in it. */
+    public static Price match(String ingredientName, List<Price> prices) {
+        List<String> want = Names.tokens(ingredientName);
+        if (want.isEmpty()) return null;
+        Price best = null;
+        double bestScore = 0;
+        for (Price p : prices) {
+            List<String> have = new java.util.ArrayList<>(Names.tokens(p.product));
+            have.removeAll(SHOP_WORDS);
+            if (have.isEmpty() || !have.containsAll(want)) continue;
+            // fewer extra words is a closer match ("chopped tomatoes" over "tomato & basil soup")
+            double score = (double) want.size() / have.size() + Math.min(p.times, 20) / 1000.0;
+            if (score > bestScore) {
+                bestScore = score;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    /** What the ingredient costs out of the pack it matched. */
+    static double costOf(Ingredient i, Price p) {
+        double pack = packAmount(p.product);
+        int count = packCount(p.product);
+        double need = needed(i);
+        String name = i.name.isEmpty() ? i.text : i.name;
+
+        if (isPackUnit(i.unit)) return (i.quantity == null ? 1 : i.quantity) * p.pence;
+        if (need > 0 && pack > 0) return p.pence * Math.min(need / pack, 50);
+        if (i.quantity != null && i.unit.isEmpty()) {
+            if (count > 0) return p.pence * i.quantity / count;
+            if (pack > 0) return p.pence * Math.min(i.quantity * eachGrams(name) / pack, 50);
+            return p.pence * i.quantity; // sold loose, priced each
+        }
+        // "salt to taste", "a splash of milk": a small share of the pack
+        return p.pence * 0.1;
+    }
+
+    private static boolean isPackUnit(String unit) {
+        switch (unit) {
+            case "tin": case "pack": case "jar": case "bag": case "pot": case "bottle": case "sachet": case "bunch":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    public static Cost cost(Recipe r, List<Price> prices, List<String> staples) {
+        Cost c = new Cost();
+        c.serves = r.serves;
+        if (prices == null || prices.isEmpty()) return c;
+        double total = 0;
+        for (Ingredient i : r.ingredients) {
+            String name = i.name.isEmpty() ? i.text : i.name;
+            if (Names.isStaple(name, staples)) continue;
+            c.total++;
+            Price p = match(name, prices);
+            if (p == null) continue;
+            c.priced++;
+            total += costOf(i, p);
+        }
+        c.pence = (int) Math.round(total);
+        return c;
+    }
+}

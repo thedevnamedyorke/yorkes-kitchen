@@ -65,6 +65,9 @@ public class SettingsActivity extends ListActivity {
         rows.add(Row.item("Theme", Themes.name(this) + " · colours and home-screen icon", "", this::pickTheme)
                 .image(getDrawable(Themes.ICONS[Themes.index(this)])));
 
+        rows.add(Row.header("Prices"));
+        rows.add(Row.item("Prices from Trolley Trends", priceStatus(), "", this::connectPrices));
+
         rows.add(Row.header("Reminders"));
         rows.add(Row.item("Meal reminders", ReminderScheduler.describe(this)
                 + "\nFor meals with a day set on This week", "", this::editReminders));
@@ -140,7 +143,8 @@ public class SettingsActivity extends ListActivity {
                 openFile.launch(new String[]{"application/json", "application/octet-stream", "text/plain", "*/*"})));
 
         rows.add(Row.header("About"));
-        rows.add(Row.item("Yorke's Kitchen", "Version " + versionName(), "", null));
+        rows.add(Row.item("Yorke's Kitchen", "Version " + versionName() + " · tap to check for updates", "",
+                () -> Updates.check(this, true)));
         show(rows, "");
     }
 
@@ -149,6 +153,35 @@ public class SettingsActivity extends ListActivity {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception e) {
             return "?";
+        }
+    }
+
+    // ---------- prices ----------
+
+    private final ActivityResultLauncher<String> pricePermission = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), granted -> {
+                PriceSource.reload();
+                refresh();
+                if (!granted) Ui.toast(this, "No problem: meals just won't show a price.");
+            });
+
+    private String priceStatus() {
+        if (!PriceSource.installed(this)) return "Install Trolley Trends to see roughly what each meal costs";
+        if (!PriceSource.allowed(this)) return "Tap to allow Yorke's Kitchen to read your average prices";
+        int n = PriceSource.get(this).size();
+        return n == 0 ? "Connected. Read some orders in Trolley Trends to get prices."
+                : "Connected · " + n + " products priced";
+    }
+
+    private void connectPrices() {
+        if (!PriceSource.installed(this)) {
+            Ui.toast(this, "Trolley Trends isn't on this phone");
+        } else if (!PriceSource.allowed(this)) {
+            pricePermission.launch(PriceSource.PERMISSION);
+        } else {
+            PriceSource.reload();
+            refresh();
+            Ui.toast(this, "Prices refreshed");
         }
     }
 

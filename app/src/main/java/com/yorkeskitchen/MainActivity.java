@@ -33,6 +33,8 @@ public class MainActivity extends BaseActivity {
         });
         Sync sync = Sync.get(this);
         sync.start();
+        Updates.cleanUp(this);
+        if (savedInstanceState == null) Updates.check(this, false);
         if (savedInstanceState == null) {
             showTab(R.id.nav_recipes);
             // First time only: say hello, then offer to link phones. After that it lives in Settings.

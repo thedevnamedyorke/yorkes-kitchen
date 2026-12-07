@@ -17,6 +17,10 @@ losing weight the Slimming World way.
 - **Reminders**: give meals a day and get a reminder the night before or that
   morning, at a time you choose, including what to take out of the freezer.
 - **Stats**: meals cooked, week streaks, most-cooked meals and favourite cuisines.
+- **What a meal costs**: with Trolley Trends on the phone (optional), recipes show
+  roughly what they cost from the prices you've paid. No Trolley Trends, no prices shown.
+- **Updates**: the app tells you when there's a new version and installs it; the
+  download is deleted afterwards.
 - **Timers**: "simmer for 20 mins" in a step becomes a button that starts a timer.
 - **Cook**: pick a meal from this week and get just what you need and the method,
   in big text, with the screen kept on.

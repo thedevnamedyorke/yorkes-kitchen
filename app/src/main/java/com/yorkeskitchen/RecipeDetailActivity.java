@@ -61,7 +61,9 @@ public class RecipeDetailActivity extends BaseActivity {
         setTitle(recipe.name);
         ((TextView) findViewById(R.id.name)).setText(recipe.name);
         String food = Ui.foodSummary(recipe, d.settings.staples);
-        ((TextView) findViewById(R.id.meta)).setText(Ui.summary(recipe) + (food.isEmpty() ? "" : "\n" + food));
+        String cost = PriceSource.costText(this, recipe);
+        ((TextView) findViewById(R.id.meta)).setText(Ui.summary(recipe) + (food.isEmpty() ? "" : "\n" + food)
+                + (cost.isEmpty() ? "" : "\n💷 " + cost));
 
         // Big picture at the top: your photo of the dish, or generated artwork
         com.google.android.material.imageview.ShapeableImageView hero = findViewById(R.id.hero);

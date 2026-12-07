@@ -27,6 +27,7 @@ public final class CoreTests {
         reminders();
         stats();
         timers();
+        pricing();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -362,6 +363,42 @@ public final class CoreTests {
         eq(20, StepTimers.minutes("Simmer for 15-20 mins until thick."), "range takes the top");
         eq(90, StepTimers.minutes("Cook on low for 1 hour 30, then 90 minutes more"), "longest time");
         eq(0, StepTimers.minutes("Season to taste."), "no time");
+    }
+
+    static void pricing() {
+        eq(1600.0, Pricing.packAmount("Tesco Chopped Tomatoes 4 x 400G"), "multipack size");
+        eq(1000.0, Pricing.packAmount("Brown Onions 1KG"), "kg");
+        eq(6, Pricing.packCount("Free Range Eggs 6 Pack"), "pack count");
+        eq("£3.40", Pricing.money(340), "pounds");
+        eq("85p", Pricing.money(85), "pence");
+
+        java.util.List<Pricing.Price> prices = new java.util.ArrayList<>();
+        prices.add(new Pricing.Price("Tesco Chopped Tomatoes 400G", 55, 12));
+        prices.add(new Pricing.Price("Heinz Tomato Ketchup 460G", 250, 2));
+        prices.add(new Pricing.Price("Tesco British Chicken Breast Fillets 650G", 520, 8));
+        prices.add(new Pricing.Price("Brown Onions 1KG", 100, 5));
+        prices.add(new Pricing.Price("Free Range Eggs 6 Pack", 210, 4));
+        prices.add(new Pricing.Price("Loose Lemon", 30, 2));
+
+        eq("Tesco Chopped Tomatoes 400G", Pricing.match("chopped tomatoes", prices).product, "closest product");
+        eq("Tesco British Chicken Breast Fillets 650G", Pricing.match("skinless chicken breasts", prices).product, "chicken");
+        eq(null, Pricing.match("basmati rice", prices), "no match");
+
+        Recipe r = new Recipe();
+        r.serves = 4;
+        r.ingredients.add(Ingredient.of("400g tin chopped tomatoes")); // 55p
+        r.ingredients.add(Ingredient.of("325g chicken breast"));      // half a pack: 260p
+        r.ingredients.add(Ingredient.of("2 onions"));                 // 300g of 1kg: 30p
+        r.ingredients.add(Ingredient.of("3 eggs"));                   // half a pack: 105p
+        r.ingredients.add(Ingredient.of("1 lemon"));                  // 30p
+        r.ingredients.add(Ingredient.of("200g basmati rice"));        // not priced
+        r.ingredients.add(Ingredient.of("salt and pepper"));          // staple, ignored
+        Pricing.Cost c = Pricing.cost(r, prices, new Settings().staples);
+        eq(480, c.pence, "recipe cost");
+        eq(5, c.priced, "priced");
+        eq(6, c.total, "staples not counted");
+        eq("About £4.80 · £1.20 a portion (5 of 6 priced)", c.describe(), "description");
+        eq("", Pricing.cost(r, new java.util.ArrayList<>(), new Settings().staples).describe(), "no prices, nothing shown");
     }
 
     static void oldSynsMoveToNotes() {

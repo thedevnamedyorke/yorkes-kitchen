@@ -48,7 +48,7 @@ public class WeekFragment extends TabFragment {
         WeekPlan plan = d.plan;
         if (plan != null && !plan.meals.isEmpty()) {
             rows.add(Row.header("Planned " + Ui.prettyDate(plan.createdOn) + " · "
-                    + plan.remaining() + " of " + plan.meals.size() + " still to cook"));
+                    + plan.remaining() + " of " + plan.meals.size() + " still to cook" + weekCost(d)));
             List<PlannedMeal> toCook = new ArrayList<>();
             for (PlannedMeal m : plan.meals) if (!m.isCooked()) toCook.add(m);
             // meals with a day first, in order; the rest after
@@ -80,6 +80,21 @@ public class WeekFragment extends TabFragment {
                 ? "Add some recipes first, then plan your week here."
                 : "Nothing planned yet.\nTap Plan this week to pick up to "
                 + d.settings.maxMealsPerWeek + " meals.");
+    }
+
+    /** " · about £18.40" for the meals still to cook, or "" with no prices. */
+    private String weekCost(KitchenData d) {
+        java.util.List<com.yorkeskitchen.core.Pricing.Price> prices = PriceSource.get(requireContext());
+        if (prices.isEmpty()) return "";
+        int pence = 0;
+        boolean any = false;
+        for (PlannedMeal m : d.plan.meals) {
+            Recipe r = d.recipe(m.recipeId);
+            if (r == null || m.isCooked()) continue;
+            com.yorkeskitchen.core.Pricing.Cost c = com.yorkeskitchen.core.Pricing.cost(r, prices, d.settings.staples);
+            if (c.any()) { pence += c.pence; any = true; }
+        }
+        return any ? " · about " + com.yorkeskitchen.core.Pricing.money(pence) : "";
     }
 
     /** "Today", "Tomorrow" or "Thu 10 Dec". */
