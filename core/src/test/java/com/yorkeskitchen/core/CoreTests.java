@@ -29,6 +29,7 @@ public final class CoreTests {
         timers();
         pricing();
         priceFixes();
+        dishArt();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -450,6 +451,31 @@ public final class CoreTests {
         KitchenData other = new KitchenData();
         SyncParts.apply(other, SyncParts.STATE, SyncParts.STATE_ID, SyncParts.split(d).get(SyncParts.STATE).get(SyncParts.STATE_ID));
         eq(true, other.priceOverrides.get(lemon.ingredient).ignore, "fixes sync to the other phone");
+    }
+
+    static void dishArt() {
+        String[] names = {"Chicken Tikka Masala", "Spaghetti Bolognese", "Tomato Soup", "Greek Salad",
+                "Chicken Chow Mein", "Beef Chilli", "Cottage Pie", "Lemon Salmon", "Pizza", "Fajitas",
+                "Full English Breakfast", "Roast Chicken", "Cheesecake", "Burger", "Paella"};
+        for (String n : names) {
+            Recipe r = new Recipe();
+            r.name = n;
+            DishArt.Art a = DishArt.compose(r);
+            yes(a.dish.size() > 5, "picture for " + n);
+            String svg = DishArt.toSvg(a, 300, 200);
+            yes(svg.startsWith("<svg") && svg.endsWith("</svg>"), "svg for " + n);
+        }
+        eq("curry", DishArt.kind(withName("Chicken Tikka Masala")), "curry kind");
+        eq("pasta", DishArt.kind(withName("Spag Bol with spaghetti")), "pasta kind");
+        eq("plate", DishArt.kind(withName("Mum's Sunday Special")), "plate by default");
+        Recipe r = withName("Chilli");
+        eq(DishArt.toSvg(DishArt.compose(r), 100, 100), DishArt.toSvg(DishArt.compose(r), 100, 100), "same recipe, same picture");
+    }
+
+    static Recipe withName(String n) {
+        Recipe r = new Recipe();
+        r.name = n;
+        return r;
     }
 
     static void oldSynsMoveToNotes() {

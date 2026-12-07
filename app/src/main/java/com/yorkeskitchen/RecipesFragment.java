@@ -26,6 +26,7 @@ public class RecipesFragment extends TabFragment {
 
     @Override
     protected void setUp() {
+        Ui.pageTitle(header, Ui.greeting(), "What's cooking?");
         View bar = android.view.LayoutInflater.from(requireContext()).inflate(R.layout.search_field, header, false);
         header.addView(bar);
         android.widget.EditText search = bar.findViewById(R.id.search);
@@ -58,15 +59,11 @@ public class RecipesFragment extends TabFragment {
         header.addView(scroll);
         useCards(2, 120);
 
-        showFab("Add recipe", v -> new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Add a recipe")
-                .setItems(new String[]{"Take a photo of it", "Choose a photo from the gallery", "Type it in"},
-                        (d, which) -> {
-                            Intent i = new Intent(requireContext(), RecipeEditActivity.class);
-                            i.putExtra(RecipeEditActivity.EXTRA_START,
-                                    which == 0 ? "camera" : which == 1 ? "gallery" : "");
-                            startActivity(i);
-                        })
+        showFab("Add recipe", v -> Sheet.of(requireContext(), "Add a recipe",
+                        "Photograph it and the app fills in the details for you to check.")
+                .action("📷", "Take a photo of it", () -> addRecipe("camera"))
+                .action("🖼", "Choose a photo from the gallery", () -> addRecipe("gallery"))
+                .action("⌨", "Type it in", () -> addRecipe(""))
                 .show());
     }
 
@@ -100,6 +97,11 @@ public class RecipesFragment extends TabFragment {
         showCards(items, d.recipes.isEmpty()
                 ? "🍳\n\nNo recipes yet.\nTap Add recipe and take a photo of your first one."
                 : "🔍\n\nNothing matches.");
+    }
+
+    private void addRecipe(String start) {
+        startActivity(new Intent(requireContext(), RecipeEditActivity.class)
+                .putExtra(RecipeEditActivity.EXTRA_START, start));
     }
 
     /** "Indian · 45 min" for under a card. */

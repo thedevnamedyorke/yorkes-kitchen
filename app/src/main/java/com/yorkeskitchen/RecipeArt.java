@@ -6,41 +6,43 @@ import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
-import android.graphics.RadialGradient;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.PathParser;
 
+import com.yorkeskitchen.core.DishArt;
 import com.yorkeskitchen.core.Recipe;
-import com.yorkeskitchen.core.RecipeLook;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
- * The picture for a recipe: the photo of the finished dish if there is one,
- * otherwise a colourful card with a big food emoji (see core/RecipeLook).
+ * The picture for a recipe: your photo of the dish if there is one, otherwise an
+ * illustration of it from above (drawn from core/DishArt), on a table in the
+ * recipe's colours. It scales to any size, so cards and the big header share it.
  */
 public class RecipeArt extends Drawable {
-    private final int from, to;
-    private final String emoji;
-    private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final DishArt.Art art;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bg = new Paint();
+    private final Map<DishArt.Shape, Path> paths = new HashMap<>();
+    private final RectF rect = new RectF();
 
     public RecipeArt(Recipe r) {
-        int[] p = RecipeLook.palette(r);
-        from = 0xFF000000 | p[0];
-        to = 0xFF000000 | p[1];
-        emoji = RecipeLook.emoji(r);
-        ring.setStyle(Paint.Style.STROKE);
-        ring.setColor(0x33FFFFFF);
-        text.setTextAlign(Paint.Align.CENTER);
+        art = DishArt.compose(r);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeJoin(Paint.Join.ROUND);
     }
 
-    /** Dish photo (sized for {@code maxPx}) or the generated card. */
+    /** Dish photo (sized for {@code maxPx}) or the illustration. */
     public static Drawable forRecipe(Context c, Recipe r, int maxPx) {
         Bitmap b = Photos.cached(r.dishPhotoPath, maxPx);
         if (b != null) return new BitmapDrawable(c.getResources(), b);
@@ -52,29 +54,64 @@ public class RecipeArt extends Drawable {
         Rect b = getBounds();
         float w = b.width(), h = b.height();
         if (w <= 0 || h <= 0) return;
-        bg.setShader(new LinearGradient(b.left, b.top, b.right, b.bottom, from, to, Shader.TileMode.CLAMP));
+        bg.setShader(new LinearGradient(b.left, b.top, b.right, b.bottom,
+                0xFF000000 | art.backgroundTop, 0xFF000000 | art.backgroundBottom, Shader.TileMode.CLAMP));
         canvas.drawRect(b, bg);
 
-        float size = Math.min(w, h);
-        glow.setShader(new RadialGradient(b.left + w * 0.3f, b.top + h * 0.2f, Math.max(w, h) * 0.8f,
-                0x40FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-        canvas.drawRect(b, glow);
-
-        // plate rings behind the emoji
-        float cx = b.exactCenterX(), cy = b.exactCenterY();
-        ring.setStrokeWidth(Math.max(1f, size * 0.015f));
-        canvas.drawCircle(cx, cy, size * 0.36f, ring);
-        canvas.drawCircle(cx, cy, size * 0.46f, ring);
-
-        text.setTextSize(size * 0.42f);
-        text.setShadowLayer(size * 0.04f, 0, size * 0.02f, 0x55000000);
-        Paint.FontMetrics fm = text.getFontMetrics();
-        canvas.drawText(emoji, cx, cy - (fm.ascent + fm.descent) / 2f, text);
+        // the dish fills the height (or the width, if the space is tall), centred
+        float side = Math.min(w, h) * 0.94f;
+        float scale = side / 100f;
+        canvas.save();
+        canvas.clipRect(b);
+        canvas.translate(b.left + (w - side) / 2f, b.top + (h - side) / 2f);
+        canvas.scale(scale, scale);
+        drawAll(canvas, art.decor);
+        drawAll(canvas, art.dish);
+        canvas.restore();
     }
 
-    @Override public void setAlpha(int alpha) { bg.setAlpha(alpha); text.setAlpha(alpha); }
+    private void drawAll(Canvas canvas, List<DishArt.Shape> shapes) {
+        for (DishArt.Shape s : shapes) {
+            paint.setColor(0xFF000000 | s.color);
+            paint.setAlpha(Math.round(255 * s.alpha));
+            paint.setStyle(s.stroke > 0 ? Paint.Style.STROKE : Paint.Style.FILL);
+            paint.setStrokeWidth(s.stroke);
+            switch (s.kind) {
+                case DishArt.Shape.CIRCLE:
+                    canvas.drawCircle(s.x, s.y, s.w, paint);
+                    break;
+                case DishArt.Shape.ELLIPSE:
+                    canvas.save();
+                    canvas.rotate(s.rotation, s.x, s.y);
+                    rect.set(s.x - s.w, s.y - s.h, s.x + s.w, s.y + s.h);
+                    canvas.drawOval(rect, paint);
+                    canvas.restore();
+                    break;
+                case DishArt.Shape.RECT:
+                    canvas.save();
+                    canvas.rotate(s.rotation, s.x, s.y);
+                    rect.set(s.x - s.w / 2, s.y - s.h / 2, s.x + s.w / 2, s.y + s.h / 2);
+                    canvas.drawRoundRect(rect, s.corner, s.corner, paint);
+                    canvas.restore();
+                    break;
+                default:
+                    Path p = paths.get(s);
+                    if (p == null) {
+                        try {
+                            p = PathParser.createPathFromPathData(s.path);
+                        } catch (RuntimeException e) {
+                            p = new Path();
+                        }
+                        paths.put(s, p);
+                    }
+                    canvas.drawPath(p, paint);
+            }
+        }
+    }
 
-    @Override public void setColorFilter(ColorFilter cf) { bg.setColorFilter(cf); }
+    @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+
+    @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
 
     @Override public int getOpacity() { return PixelFormat.OPAQUE; }
 }

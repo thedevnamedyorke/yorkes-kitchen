@@ -16,14 +16,28 @@ import java.util.List;
 
 public class ShoppingFragment extends TabFragment {
     private List<ShoppingItem> items = new ArrayList<>();
+    private android.widget.TextView progressText;
+    private com.google.android.material.progressindicator.LinearProgressIndicator progress;
 
     @Override
     protected void setUp() {
+        Ui.pageTitle(header, "For this week's meals", "Shopping");
+        progressText = new android.widget.TextView(requireContext());
+        progressText.setAlpha(0.75f);
+        header.addView(progressText);
+        progress = new com.google.android.material.progressindicator.LinearProgressIndicator(requireContext());
+        progress.setTrackCornerRadius(Ui.dp(requireContext(), 4));
+        progress.setTrackThickness(Ui.dp(requireContext(), 8));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        plp.topMargin = Ui.dp(requireContext(), 6);
+        plp.bottomMargin = Ui.dp(requireContext(), 10);
+        header.addView(progress, plp);
         LinearLayout buttons = new LinearLayout(requireContext());
         buttons.setOrientation(LinearLayout.HORIZONTAL);
-        addButton(buttons, "Share", v -> share());
-        addButton(buttons, "Copy", v -> copy());
-        addButton(buttons, "Untick all", v -> {
+        addButton(buttons, "📤 Share", v -> share());
+        addButton(buttons, "📋 Copy", v -> copy());
+        addButton(buttons, "↺ Untick", v -> {
             data().shoppingTicked.clear();
             save();
             refresh();
@@ -32,9 +46,7 @@ public class ShoppingFragment extends TabFragment {
     }
 
     private void addButton(LinearLayout row, String label, android.view.View.OnClickListener click) {
-        MaterialButton b = new MaterialButton(requireContext(), null,
-                com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        b.setText(label);
+        MaterialButton b = Ui.tonalButton(row, label);
         b.setOnClickListener(click);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMarginEnd(Ui.dp(requireContext(), 6));
@@ -45,6 +57,15 @@ public class ShoppingFragment extends TabFragment {
     protected void refresh() {
         KitchenData d = data();
         items = ShoppingList.build(d);
+        int toBuyCount = 0, tickedCount = 0;
+        for (ShoppingItem i : items) {
+            if (i.owned) continue;
+            toBuyCount++;
+            if (d.shoppingTicked.contains(i.key)) tickedCount++;
+        }
+        progressText.setText(toBuyCount == 0 ? "Nothing to buy" : tickedCount + " of " + toBuyCount + " in the trolley");
+        progress.setMax(Math.max(1, toBuyCount));
+        progress.setProgressCompat(tickedCount, true);
         List<Row> rows = new ArrayList<>();
         List<ShoppingItem> toBuy = new ArrayList<>();
         List<ShoppingItem> owned = new ArrayList<>();
@@ -80,6 +101,7 @@ public class ShoppingFragment extends TabFragment {
         r.onCheck = checked -> {
             if (checked) d.shoppingTicked.add(i.key); else d.shoppingTicked.remove(i.key);
             save();
+            refresh();
         };
         return r;
     }

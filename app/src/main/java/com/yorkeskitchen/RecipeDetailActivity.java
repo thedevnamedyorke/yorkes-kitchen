@@ -58,32 +58,43 @@ public class RecipeDetailActivity extends BaseActivity {
     }
 
     private void bind(KitchenData d) {
-        setTitle(recipe.name);
+        setTitle("");
         ((TextView) findViewById(R.id.name)).setText(recipe.name);
+
+        // little facts under the picture
+        com.google.android.material.chip.ChipGroup facts = findViewById(R.id.facts);
+        facts.removeAllViews();
+        java.util.List<String> chips = new java.util.ArrayList<>();
+        if (!recipe.cuisine.isEmpty()) chips.add("🌍 " + recipe.cuisine);
+        if (!recipe.protein.isEmpty()) chips.add(com.yorkeskitchen.core.RecipeLook.emoji(recipe) + " " + recipe.protein);
+        if (recipe.totalMinutes() > 0) chips.add("⏱ " + Ui.minutes(recipe.totalMinutes()));
+        if (recipe.serves > 0) chips.add("🍽 Serves " + recipe.serves);
+        for (String label : chips) {
+            com.google.android.material.chip.Chip chip = new com.google.android.material.chip.Chip(this);
+            chip.setText(label);
+            chip.setClickable(false);
+            facts.addView(chip);
+        }
         String food = Ui.foodSummary(recipe, d.settings.staples);
         String cost = PriceSource.costText(this, recipe);
-        ((TextView) findViewById(R.id.meta)).setText(Ui.summary(recipe) + (food.isEmpty() ? "" : "\n" + food)
-                + (cost.isEmpty() ? "" : "\n💷 " + cost));
+        String meta = (food.isEmpty() ? "" : "🥗 " + food) + (cost.isEmpty() ? "" : (food.isEmpty() ? "" : "\n") + "💷 " + cost);
+        TextView metaView = findViewById(R.id.meta);
+        metaView.setText(meta);
+        metaView.setVisibility(meta.isEmpty() ? View.GONE : View.VISIBLE);
 
         // Big picture at the top: your photo of the dish, or generated artwork
-        com.google.android.material.imageview.ShapeableImageView hero = findViewById(R.id.hero);
-        hero.setShapeAppearanceModel(com.google.android.material.shape.ShapeAppearanceModel.builder()
-                .setAllCornerSizes(Ui.dp(this, 24)).build());
+        ImageView hero = findViewById(R.id.hero);
         hero.setImageDrawable(RecipeArt.forRecipe(this, recipe, 1400));
         hero.setOnClickListener(recipe.dishPhotoPath.isEmpty() ? null : v -> showBig(recipe.dishPhotoPath));
         MaterialButton dish = findViewById(R.id.dish_photo);
         dish.setText(recipe.dishPhotoPath.isEmpty() ? "📷  Add dish photo" : "📷  Change");
-        dish.setOnClickListener(v -> new MaterialAlertDialogBuilder(this)
-                .setTitle("Photo of the dish")
-                .setItems(recipe.dishPhotoPath.isEmpty()
-                                ? new String[]{"Take a photo", "Choose from gallery"}
-                                : new String[]{"Take a photo", "Choose from gallery", "Remove it"},
-                        (dlg, which) -> {
-                            if (which == 0) startDishCamera();
-                            else if (which == 1) pickDish.launch("image/*");
-                            else setDishPhoto("");
-                        })
-                .show());
+        dish.setOnClickListener(v -> {
+            Sheet s = Sheet.of(this, "Photo of the dish", "Shows on the recipe and syncs to the family.")
+                    .action("📷", "Take a photo", this::startDishCamera)
+                    .action("🖼", "Choose from gallery", () -> pickDish.launch("image/*"));
+            if (!recipe.dishPhotoPath.isEmpty()) s.action("🗑", "Remove it", () -> setDishPhoto(""));
+            s.show();
+        });
 
         // The photographed pages of the original recipe, to check against
         LinearLayout pages = findViewById(R.id.pages);
@@ -135,11 +146,19 @@ public class RecipeDetailActivity extends BaseActivity {
 
         showIngredients(d);
 
-        StringBuilder method = new StringBuilder();
+        LinearLayout method = findViewById(R.id.method);
+        method.removeAllViews();
         for (int i = 0; i < recipe.method.size(); i++) {
-            method.append(i + 1).append(".  ").append(recipe.method.get(i)).append("\n\n");
+            View step = getLayoutInflater().inflate(R.layout.step, method, false);
+            ((TextView) step.findViewById(R.id.number)).setText(String.valueOf(i + 1));
+            ((TextView) step.findViewById(R.id.text)).setText(recipe.method.get(i));
+            method.addView(step);
         }
-        ((TextView) findViewById(R.id.method)).setText(method.length() == 0 ? "None added" : method.toString().trim());
+        if (recipe.method.isEmpty()) {
+            TextView none = new TextView(this);
+            none.setText("None added");
+            method.addView(none);
+        }
 
         TextView notes = findViewById(R.id.notes);
         notes.setVisibility(recipe.notes.isEmpty() ? View.GONE : View.VISIBLE);

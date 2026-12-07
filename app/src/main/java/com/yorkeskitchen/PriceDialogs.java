@@ -39,30 +39,23 @@ public final class PriceDialogs {
         } else if (current != null) now = "Now: " + current.describe() + ".";
         else now = "Not priced yet.";
 
-        List<String> choices = new ArrayList<>();
-        List<Runnable> actions = new ArrayList<>();
+        Sheet sheet = Sheet.of(a, ingredientName, now);
         if (!PriceSource.get(a).isEmpty()) {
-            choices.add("Pick a product you've bought");
-            actions.add(() -> pickProduct(a, ingredientName, done));
+            sheet.action("🛒", "Pick a product you've bought", "From your Trolley Trends shopping",
+                    () -> pickProduct(a, ingredientName, done));
         }
-        choices.add("Type my own price");
-        actions.add(() -> ownPrice(a, ingredientName, current, done));
-        choices.add("Don't price this");
-        actions.add(() -> save(a, key, o -> o.ignore = true, done));
+        sheet.action("✎", "Type my own price", "e.g. £1.20 for 500g, or 80p for 4",
+                () -> ownPrice(a, ingredientName, current, done));
+        sheet.action("🚫", "Don't price this", "Leave it out of the meal's cost",
+                () -> save(a, key, o -> o.ignore = true, done));
         if (current != null) {
-            choices.add("Go back to automatic");
-            actions.add(() -> {
+            sheet.action("↺", "Go back to automatic", null, () -> {
                 d.priceOverrides.remove(key);
                 Store.save(a);
                 done.run();
             });
         }
-        new MaterialAlertDialogBuilder(a)
-                .setTitle(ingredientName)
-                .setMessage(now)
-                .setPositiveButton("Close", null)
-                .setItems(choices.toArray(new String[0]), (dlg, which) -> actions.get(which).run())
-                .show();
+        sheet.show();
     }
 
     private interface Change { void apply(PriceOverride o); }

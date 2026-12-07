@@ -323,15 +323,14 @@ public class WizardActivity extends BaseActivity {
             Ui.toast(this, "They're all on the list already");
             return;
         }
-        String[] names = new String[all.size()];
-        for (int i = 0; i < names.length; i++) names[i] = all.get(i).name;
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Add a recipe")
-                .setItems(names, (d, which) -> {
-                    picks.add(all.get(which));
-                    renderResults();
-                })
-                .show();
+        Sheet sheet = Sheet.of(this, "Add a recipe");
+        for (Recipe r : all) {
+            sheet.action(com.yorkeskitchen.core.RecipeLook.emoji(r), r.name, Ui.summary(r), () -> {
+                picks.add(r);
+                renderResults();
+            });
+        }
+        sheet.show();
     }
 
     private void savePlan() {

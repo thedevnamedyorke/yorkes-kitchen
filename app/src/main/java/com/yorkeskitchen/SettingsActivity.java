@@ -199,13 +199,16 @@ public class SettingsActivity extends ListActivity {
             });
 
     private void editReminders() {
-        String[] labels = {"The night before", "The morning of", "Off"};
-        String[] modes = {com.yorkeskitchen.core.Reminders.NIGHT_BEFORE,
-                com.yorkeskitchen.core.Reminders.MORNING, com.yorkeskitchen.core.Reminders.OFF};
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Remind me about the day's meal")
-                .setItems(labels, (d, which) -> {
-                    String mode = modes[which];
+        Sheet.of(this, "Meal reminders", "For meals with a day set on This week. Now: " + ReminderScheduler.describe(this))
+                .action("🌙", "The night before", "Time to take things out of the freezer",
+                        () -> reminderMode(com.yorkeskitchen.core.Reminders.NIGHT_BEFORE))
+                .action("☀️", "The morning of", null, () -> reminderMode(com.yorkeskitchen.core.Reminders.MORNING))
+                .action("🔕", "Off", null, () -> reminderMode(com.yorkeskitchen.core.Reminders.OFF))
+                .show();
+    }
+
+    private void reminderMode(String mode) {
+                {
                     if (com.yorkeskitchen.core.Reminders.OFF.equals(mode)) {
                         ReminderScheduler.set(this, mode, 0);
                         refresh();
@@ -230,8 +233,7 @@ public class SettingsActivity extends ListActivity {
                         }
                     });
                     picker.show(getSupportFragmentManager(), "time");
-                })
-                .show();
+                }
     }
 
     // ---------- theme ----------

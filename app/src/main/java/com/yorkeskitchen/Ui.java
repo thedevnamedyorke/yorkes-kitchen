@@ -99,6 +99,26 @@ public final class Ui {
         return s;
     }
 
+    /**
+     * Background for a row in a grouped panel: big rounded corners on the outside of the
+     * group, small ones between rows, with a ripple when tapped.
+     */
+    public static android.graphics.drawable.Drawable groupBackground(Context c, boolean first, boolean last) {
+        float big = dp(c, 20), small = dp(c, 5);
+        float top = first ? big : small, bottom = last ? big : small;
+        float[] radii = {top, top, top, top, bottom, bottom, bottom, bottom};
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setCornerRadii(radii);
+        int surface = MaterialColors.getColor(c, com.google.android.material.R.attr.colorSurfaceVariant, 0xFFE7E0EC);
+        shape.setColor((surface & 0x00FFFFFF) | 0x8C000000);
+        android.graphics.drawable.GradientDrawable mask = new android.graphics.drawable.GradientDrawable();
+        mask.setCornerRadii(radii);
+        mask.setColor(0xFFFFFFFF);
+        int ripple = MaterialColors.getColor(c, com.google.android.material.R.attr.colorControlHighlight, 0x22000000);
+        return new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(ripple), shape, mask);
+    }
+
     public static void toast(Context c, String msg) {
         Toast.makeText(c, msg, Toast.LENGTH_SHORT).show();
     }
@@ -173,6 +193,27 @@ public final class Ui {
         } catch (NumberFormatException e) {
             return def;
         }
+    }
+
+    /** A soft filled button (Material 3 "tonal"). */
+    public static com.google.android.material.button.MaterialButton tonalButton(android.view.ViewGroup parent, String label) {
+        com.google.android.material.button.MaterialButton b = (com.google.android.material.button.MaterialButton)
+                android.view.LayoutInflater.from(parent.getContext()).inflate(R.layout.button_tonal, parent, false);
+        b.setText(label);
+        return b;
+    }
+
+    /** Big heading at the top of a tab: a small line above ("Good evening") and a title. */
+    public static void pageTitle(android.view.ViewGroup parent, String kicker, String headline) {
+        android.view.View v = android.view.LayoutInflater.from(parent.getContext()).inflate(R.layout.page_title, parent, false);
+        ((android.widget.TextView) v.findViewById(R.id.kicker)).setText(kicker);
+        ((android.widget.TextView) v.findViewById(R.id.headline)).setText(headline);
+        parent.addView(v);
+    }
+
+    public static String greeting() {
+        int h = java.time.LocalTime.now().getHour();
+        return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
     }
 
     // ---------- chips ----------

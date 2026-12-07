@@ -43,12 +43,11 @@ public final class SyncDialogs {
             return;
         }
         sync.setAskedOnce();
-        new MaterialAlertDialogBuilder(a)
-                .setTitle("Share your kitchen?")
-                .setMessage("Link your phones so recipes, the week's plan, shopping list, kitchen and history stay the same on all of them.")
-                .setPositiveButton("Join with a code", (d, w) -> join(a, scan))
-                .setNegativeButton("Not now", null)
-                .setNeutralButton("This is our first phone", (d, w) -> confirmCreate(a))
+        Sheet.of(a, "Share your kitchen?", "Link your phones so recipes, photos, the week's plan, "
+                        + "shopping list, kitchen and history stay the same on all of them.")
+                .action("✨", "This is our first phone", "Makes your household code, once", () -> confirmCreate(a))
+                .action("🔗", "Join with a code", "From the phone that made it", () -> join(a, scan))
+                .action("⏭", "Not now", "You can do it later in Settings", null)
                 .show();
     }
 

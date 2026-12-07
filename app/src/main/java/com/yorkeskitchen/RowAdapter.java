@@ -43,16 +43,24 @@ public class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
         h.meta.setText(r.meta);
         h.meta.setVisibility(r.meta.isEmpty() ? View.GONE : View.VISIBLE);
 
+        android.content.Context c = h.itemView.getContext();
+        android.view.ViewGroup.MarginLayoutParams lp =
+                (android.view.ViewGroup.MarginLayoutParams) h.itemView.getLayoutParams();
         if (r.header) {
             h.title.setTypeface(Typeface.DEFAULT_BOLD);
             h.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            h.title.setTextColor(Ui.primaryColor(h.itemView.getContext()));
+            h.title.setTextColor(Ui.primaryColor(c));
             h.itemView.setMinimumHeight(0);
-            h.itemView.setPadding(Ui.dp(h.itemView.getContext(), 20), Ui.dp(h.itemView.getContext(), 22),
-                    Ui.dp(h.itemView.getContext(), 20), Ui.dp(h.itemView.getContext(), 6));
+            h.itemView.setBackground(null);
+            h.itemView.setPadding(Ui.dp(c, 28), Ui.dp(c, 22), Ui.dp(c, 28), Ui.dp(c, 8));
+            lp.setMargins(0, 0, 0, 0);
         } else {
-            h.itemView.setPadding(Ui.dp(h.itemView.getContext(), 20), Ui.dp(h.itemView.getContext(), 10),
-                    Ui.dp(h.itemView.getContext(), 20), Ui.dp(h.itemView.getContext(), 10));
+            // rows between headers sit together in one rounded panel, with small gaps
+            boolean first = position == 0 || rows.get(position - 1).header;
+            boolean last = position == rows.size() - 1 || rows.get(position + 1).header;
+            h.itemView.setBackground(Ui.groupBackground(c, first, last));
+            h.itemView.setPadding(Ui.dp(c, 16), Ui.dp(c, 12), Ui.dp(c, 16), Ui.dp(c, 12));
+            lp.setMargins(Ui.dp(c, 12), 0, Ui.dp(c, 12), last ? 0 : Ui.dp(c, 2));
             h.title.setTypeface(Typeface.DEFAULT);
             h.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             h.title.setTextColor(h.defaultColor);
@@ -64,6 +72,7 @@ public class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
                 : h.title.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
         h.itemView.setAlpha(r.dimmed || strike ? 0.55f : 1f);
 
+        h.itemView.setLayoutParams(lp);
         h.check.setOnCheckedChangeListener(null);
         h.check.setVisibility(r.checkable && !r.header ? View.VISIBLE : View.GONE);
         h.check.setChecked(r.checked);

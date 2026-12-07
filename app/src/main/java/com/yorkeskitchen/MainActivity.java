@@ -82,9 +82,7 @@ public class MainActivity extends BaseActivity {
     }
 
     private String titleFor(int id) {
-        if (id == R.id.nav_week) return "This week";
-        if (id == R.id.nav_shopping) return "Shopping list";
-        if (id == R.id.nav_kitchen) return "Fridge, freezer & cupboard";
+        // each tab has its own big heading, so the bar just carries the app name
         return getString(R.string.app_name);
     }
 

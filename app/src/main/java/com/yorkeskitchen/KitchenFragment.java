@@ -23,17 +23,16 @@ public class KitchenFragment extends TabFragment {
 
     @Override
     protected void setUp() {
+        Ui.pageTitle(header, "Fridge, freezer & cupboard", "Kitchen");
         MaterialButton what = new MaterialButton(requireContext());
-        what.setText("What can I make?");
+        what.setText("🍳  What can I make?");
         what.setOnClickListener(v -> startActivity(new Intent(requireContext(), WhatCanIMakeActivity.class)));
         header.addView(what, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        showFab("Add", v -> new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Add to the kitchen")
-                .setItems(new String[]{"Ingredients", "A ready meal (already cooked)"}, (d, which) -> {
-                    if (which == 0) editItem(null); else editPrepared(null);
-                })
+        showFab("Add", v -> Sheet.of(requireContext(), "Add to the kitchen")
+                .action("🥕", "Ingredients", "Fridge, freezer or cupboard", () -> editItem(null))
+                .action("🍲", "A ready meal", "Already cooked: leftovers, batch cooking", () -> editPrepared(null))
                 .show());
     }
 
@@ -43,7 +42,7 @@ public class KitchenFragment extends TabFragment {
         List<Row> rows = new ArrayList<>();
 
         if (!d.prepared.isEmpty()) {
-            rows.add(Row.header("Ready meals"));
+            rows.add(Row.header("🍲  Ready meals"));
             for (PreparedMeal p : d.prepared) {
                 String sub = p.location + (p.madeOn.isEmpty() ? "" : " · made " + Ui.prettyDate(p.madeOn));
                 rows.add(Row.item(p.name, sub, p.portions + (p.portions == 1 ? " portion" : " portions"),
@@ -58,7 +57,7 @@ public class KitchenFragment extends TabFragment {
             for (PantryItem p : d.pantry) if (p.location.equals(loc)) here.add(p);
             if (here.isEmpty()) continue;
             here.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
-            rows.add(Row.header(loc + " (" + here.size() + ")"));
+            rows.add(Row.header(placeEmoji(loc) + "  " + loc + " (" + here.size() + ")"));
             for (PantryItem p : here) {
                 rows.add(Row.item(p.name, p.amount, "", () -> itemActions(p)));
             }
@@ -67,20 +66,24 @@ public class KitchenFragment extends TabFragment {
                 + "It takes those off your shopping list and suggests meals you can make.");
     }
 
+    private static String placeEmoji(String place) {
+        String p = place.toLowerCase(java.util.Locale.UK);
+        if (p.contains("freez")) return "🧊";
+        if (p.contains("fridge")) return "❄️";
+        if (p.contains("cupboard") || p.contains("pantry")) return "🥫";
+        return "📦";
+    }
+
     // ---------- ingredients ----------
 
     private void itemActions(PantryItem p) {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(p.name)
-                .setItems(new String[]{"Used it up", "Edit"}, (d, which) -> {
-                    if (which == 0) {
-                        data().pantry.remove(p);
-                        save();
-                        refresh();
-                    } else {
-                        editItem(p);
-                    }
+        Sheet.of(requireContext(), p.name, p.location + (p.amount.isEmpty() ? "" : " · " + p.amount))
+                .action("✓", "Used it up", () -> {
+                    data().pantry.remove(p);
+                    save();
+                    refresh();
                 })
+                .action("✎", "Edit", () -> editItem(p))
                 .show();
     }
 
@@ -125,9 +128,16 @@ public class KitchenFragment extends TabFragment {
     // ---------- ready meals ----------
 
     private void preparedActions(PreparedMeal p) {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(p.name)
-                .setItems(new String[]{"We've eaten a portion", "Edit", "Throw it away"}, (d, which) -> {
+        Sheet.of(requireContext(), p.name, p.portions + (p.portions == 1 ? " portion" : " portions") + " in the "
+                        + p.location.toLowerCase(java.util.Locale.UK))
+                .action("🍽️", "We've eaten a portion", () -> preparedAction(p, 0))
+                .action("✎", "Edit", () -> preparedAction(p, 1))
+                .action("🗑", "Throw it away", () -> preparedAction(p, 2))
+                .show();
+    }
+
+    private void preparedAction(PreparedMeal p, int which) {
+                {
                     KitchenData data = data();
                     if (which == 0) {
                         p.portions--;
@@ -146,8 +156,7 @@ public class KitchenFragment extends TabFragment {
                         save();
                         refresh();
                     }
-                })
-                .show();
+                }
     }
 
     private void editPrepared(PreparedMeal existing) {

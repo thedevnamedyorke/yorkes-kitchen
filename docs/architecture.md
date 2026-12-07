@@ -27,9 +27,9 @@ Two modules:
   - Themes: `tools/make_themes.py` generates each theme's colours and launcher icon;
     `Themes.java` switches the colours and enables that theme's `activity-alias`
     (Android's way of changing a home-screen icon). The theme is per phone.
-  - Recipe pictures: your photo of the dish, or `RecipeArt` (an emoji on a colour
-    gradient chosen by `core/RecipeLook`). Every scanned page is kept so you can check
-    the original. Photos stay on the phone that took them; sync skips their paths.
+  - Recipe pictures: your photo of the dish, or `RecipeArt` (an illustration of the dish from
+    above, drawn by `core/DishArt` from its name and ingredients). Every scanned page is kept so you can check
+    the original. Photos sync through Firestore (app/PhotoSync.java); recipe documents never carry file paths.
 
 ## Why not NFC?
 

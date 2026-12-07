@@ -32,8 +32,10 @@ public class WeekFragment extends TabFragment {
 
     @Override
     protected void setUp() {
+        Ui.pageTitle(header, "Week of " + Ui.prettyDate(java.time.LocalDate.now()
+                .with(java.time.DayOfWeek.MONDAY).toString()), "This week");
         MaterialButton plan = new MaterialButton(requireContext());
-        plan.setText("Plan this week");
+        plan.setText("✨  Plan this week");
         plan.setOnClickListener(v -> wizard.launch(new Intent(requireContext(), WizardActivity.class)));
         header.addView(plan, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -123,34 +125,32 @@ public class WeekFragment extends TabFragment {
     }
 
     private void mealOptions(PlannedMeal m, Recipe r) {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(r.name)
-                .setItems(new String[]{"Set the day", "Remove from this week"}, (d, which) -> {
-                    if (which == 0) pickDay(m, r); else removeMeal(m, r);
-                })
+        Sheet.of(requireContext(), r.name, m.day.isEmpty() ? "No day set yet" : dayLabel(m.day))
+                .action("📅", "Set the day", "Get a reminder the night before or that morning", () -> pickDay(m, r))
+                .action("👩‍🍳", "Cook it now", () -> startActivity(new Intent(requireContext(), CookActivity.class)
+                        .putExtra(CookActivity.EXTRA_ID, r.id)))
+                .action("✕", "Remove from this week", () -> removeMeal(m, r))
                 .show();
     }
 
     private void pickDay(PlannedMeal m, Recipe r) {
         java.time.LocalDate today = java.time.LocalDate.now();
-        String[] labels = new String[8];
-        String[] values = new String[8];
+        Sheet sheet = Sheet.of(requireContext(), "When are you having it?", r.name);
         for (int i = 0; i < 7; i++) {
-            java.time.LocalDate day = today.plusDays(i);
-            values[i] = day.toString();
-            labels[i] = (i == 0 ? "Today · " : i == 1 ? "Tomorrow · " : "") + Ui.prettyDate(values[i]);
+            String value = today.plusDays(i).toString();
+            String label = i == 0 ? "Today" : i == 1 ? "Tomorrow" : Ui.prettyDate(value).split(" ")[0];
+            String num = String.valueOf(today.plusDays(i).getDayOfMonth());
+            sheet.action(num, label, i <= 1 ? Ui.prettyDate(value) : Ui.prettyDate(value), () -> setDay(m, value));
         }
-        labels[7] = "No set day";
-        values[7] = "";
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("When are you having " + r.name + "?")
-                .setItems(labels, (d, which) -> {
-                    m.day = values[which];
-                    save();
-                    refresh();
-                    if (!m.day.isEmpty()) askForNotifications();
-                })
-                .show();
+        sheet.action("–", "No set day", () -> setDay(m, ""));
+        sheet.show();
+    }
+
+    private void setDay(PlannedMeal m, String day) {
+        m.day = day;
+        save();
+        refresh();
+        if (!m.day.isEmpty()) askForNotifications();
     }
 
     private void askForNotifications() {
@@ -179,16 +179,15 @@ public class WeekFragment extends TabFragment {
             Ui.toast(requireContext(), "Add a recipe first");
             return;
         }
-        String[] names = new String[recipes.size()];
-        for (int i = 0; i < names.length; i++) names[i] = recipes.get(i).name;
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Add to this week")
-                .setItems(names, (dlg, which) -> {
-                    addToPlan(d, recipes.get(which));
-                    save();
-                    refresh();
-                })
-                .show();
+        Sheet sheet = Sheet.of(requireContext(), "Add to this week");
+        for (Recipe r : recipes) {
+            sheet.action(com.yorkeskitchen.core.RecipeLook.emoji(r), r.name, Ui.summary(r), () -> {
+                addToPlan(d, r);
+                save();
+                refresh();
+            });
+        }
+        sheet.show();
     }
 
     /** Shared with the recipe screen. Returns false if it was already planned. */

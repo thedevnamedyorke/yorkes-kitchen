@@ -36,4 +36,5 @@ Each recipe, history entry, kitchen item and ready meal is its own document unde
 `households/{code}/...`; the plan, settings and shopping ticks share one `state`
 document. Only changed pieces are sent, so two people editing different things at
 once don't overwrite each other. If both edit the same recipe, the last save wins.
-Photos of recipes stay on the phone that took them.
+Photos of dishes and scanned pages sync too: each is shrunk to a few hundred KB and stored in
+`photos` (a small index) and `photodata` (the picture), so it stays within the free plan.

@@ -8,12 +8,12 @@ service cloud.firestore {
       function allowed() {
         return request.auth != null
           && code.matches('YK-[2-9A-Z]{4}-[2-9A-Z]{4}')
-          && collection in ['recipes', 'history', 'pantry', 'prepared', 'state'];
+          && collection in ['recipes', 'history', 'pantry', 'prepared', 'state', 'photos', 'photodata'];
       }
       allow read, delete: if allowed();
       allow create, update: if allowed()
         && request.resource.data.json is string
-        && request.resource.data.json.size() < 500000;
+        && request.resource.data.json.size() < 950000;
     }
   }
 }

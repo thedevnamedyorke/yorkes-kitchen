@@ -56,16 +56,15 @@ public class CookActivity extends BaseActivity {
 
         LinearLayout method = findViewById(R.id.method);
         for (int n = 0; n < recipe.method.size(); n++) {
-            TextView step = new TextView(this);
-            step.setText((n + 1) + ".  " + recipe.method.get(n));
-            step.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
-            step.setLineSpacing(0, 1.2f);
-            int pad = Ui.dp(this, 10);
-            step.setPadding(0, pad, 0, pad);
+            android.view.View step = getLayoutInflater().inflate(R.layout.step, method, false);
+            ((TextView) step.findViewById(R.id.number)).setText(String.valueOf(n + 1));
+            TextView text = step.findViewById(R.id.text);
+            text.setText(recipe.method.get(n));
+            text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
             step.setOnClickListener(v -> {
-                boolean done = (step.getPaintFlags() & Paint.STRIKE_THRU_TEXT_FLAG) != 0;
-                step.setPaintFlags(done ? step.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG
-                        : step.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+                boolean done = (text.getPaintFlags() & Paint.STRIKE_THRU_TEXT_FLAG) != 0;
+                text.setPaintFlags(done ? text.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG
+                        : text.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
                 step.setAlpha(done ? 1f : 0.45f);
             });
             method.addView(step);

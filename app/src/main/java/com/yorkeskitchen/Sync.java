@@ -53,8 +53,20 @@ public final class Sync {
     private boolean ready;
     private String status = "";
 
+    private final PhotoSync photos;
+
     private Sync(Context context) {
         app = context.getApplicationContext();
+        photos = new PhotoSync(app, this);
+    }
+
+    static void runOnMain(Runnable r) {
+        new Handler(Looper.getMainLooper()).post(r);
+    }
+
+    /** Tells open screens something changed. */
+    void changed() {
+        notifyChanged();
     }
 
     public static synchronized Sync get(Context context) {
@@ -171,7 +183,7 @@ public final class Sync {
         ready = false;
     }
 
-    private CollectionReference collection(String name) {
+    CollectionReference collection(String name) {
         return FirebaseFirestore.getInstance()
                 .collection("households").document(code()).collection(name);
     }
@@ -189,6 +201,9 @@ public final class Sync {
                 if (snap != null) received(name, snap);
             }));
         }
+        registrations.add(collection("photos").addSnapshotListener((snap, error) -> {
+            if (error == null && snap != null) photos.received(snap);
+        }));
     }
 
     private void received(String name, QuerySnapshot snap) {
@@ -215,6 +230,7 @@ public final class Sync {
             }
         }
         if (changed) Store.saveLocal(app);
+        if (changed && SyncParts.RECIPES.equals(name)) photos.recipesArrived();
 
         if (!ready) {
             firstSnapshotSeen.add(name);
@@ -256,6 +272,7 @@ public final class Sync {
                 if (++ops % 400 == 0) { batches.add(batch); batch = db.batch(); }
             }
         }
+        photos.push(d);
         if (ops == 0) return;
         batches.add(batch);
         for (WriteBatch b : batches) {
