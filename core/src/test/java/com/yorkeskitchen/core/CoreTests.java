@@ -37,6 +37,7 @@ public final class CoreTests {
         slimmingCheck();
         pageText();
         recipeBoxCard();
+        tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -459,6 +460,27 @@ public final class CoreTests {
         KitchenData other = new KitchenData();
         SyncParts.apply(other, SyncParts.STATE, SyncParts.STATE_ID, SyncParts.split(d).get(SyncParts.STATE).get(SyncParts.STATE_ID));
         eq(true, other.priceOverrides.get(lemon.ingredient).ignore, "fixes sync to the other phone");
+    }
+
+    static void tabbedPage() {
+        // invented page with Ingredients / Method as tabs side by side, then both lists
+        String page = String.join("\n",
+                "Sign in", "Speedy veg pasta", "Serves 4", "This recipe will take you 35 minutes",
+                "Ingredients", "Method",
+                "300g dried pasta",
+                "1 onion, chopped",
+                "400g can chopped tomatoes",
+                "1 level tsp dried oregano",
+                "Cook the pasta in a large pan of boiling water following the pack instructions.",
+                "Meanwhile fry the onion in a pan sprayed with low-calorie cooking spray for 5 minutes.",
+                "Add the tomatoes and oregano, simmer, then stir in the pasta.",
+                "You might also like");
+        Recipe r = RecipeTextParser.fromPageText(page, "Speedy veg pasta | Example", new Settings());
+        yes(r != null, "tabbed page read");
+        eq(4, r.ingredients.size(), "ingredients from the first list");
+        eq(3, r.method.size(), "method from the sentences");
+        eq(35, r.cookMinutes, "'take you 35 minutes'");
+        eq(4, r.serves, "serves");
     }
 
     static void recipeBoxCard() {

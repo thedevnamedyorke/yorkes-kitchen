@@ -53,7 +53,13 @@ public class BrowseFragment extends Fragment {
                     + "var o=[];for(var i=0;i<s.length;i++)o.push(s[i].textContent);"
                     + "var main=document.querySelector('main')||document.querySelector('article')||document.body;"
                     + "var img=document.querySelector('meta[property=\"og:image\"]');"
-                    + "return JSON.stringify({ld:o,text:main?main.innerText:'',title:document.title,"
+                    // the page's blocks in order, including hidden tabs (like a Method tab not open yet)
+                    + "var b=[];main.querySelectorAll('h1,h2,h3,h4,h5,h6,li,p,dt,dd,td,th,button,[role=tab]').forEach(function(e){"
+                    + "if(e.querySelector('li,p,h1,h2,h3,h4,h5,h6'))return;"
+                    + "var t=(e.textContent||'').replace(/\\s+/g,' ').trim();if(t&&t.length<800)b.push(t);});"
+                    + "var h1=document.querySelector('h1');"
+                    + "return JSON.stringify({ld:o,text:main?main.innerText:'',blocks:b.join('\\n'),"
+                    + "title:h1&&h1.textContent.trim()?h1.textContent.trim():document.title,"
                     + "image:img?img.getAttribute('content'):''});})()";
 
     private WebView web;
@@ -61,6 +67,8 @@ public class BrowseFragment extends Fragment {
     private TextView foundName, foundCheck;
     private RecipeWebParser.Imported current;
     private SlimmingCheck currentCheck;
+    /** True when we only got the name and picture, and the rest needs typing in. */
+    private boolean manual;
     private final Handler main = new Handler(Looper.getMainLooper());
     private OnBackPressedCallback back;
 
@@ -101,6 +109,7 @@ public class BrowseFragment extends Fragment {
                 lookForRecipe();
                 // some sites add the recipe a moment after loading
                 main.postDelayed(BrowseFragment.this::lookForRecipe, 1500);
+                main.postDelayed(BrowseFragment.this::lookForRecipe, 4000);
             }
         });
 
@@ -149,11 +158,23 @@ public class BrowseFragment extends Fragment {
                 }
                 com.yorkeskitchen.core.Settings settings = Store.get(requireContext()).settings;
                 RecipeWebParser.Imported im = RecipeWebParser.fromHtml(html.toString(), url, settings);
+                manual = false;
                 if (im == null || im.recipe.ingredients.isEmpty()) {
-                    // no hidden description: read the "Ingredients" and "Method" sections on the page
+                    // no hidden description: read the "Ingredients" and "Method" sections on the page,
+                    // first as shown, then including hidden tabs
+                    String title = Json.str(page, "title", "");
                     com.yorkeskitchen.core.Recipe r = com.yorkeskitchen.core.RecipeTextParser.fromPageText(
-                            Json.str(page, "text", ""), Json.str(page, "title", ""), settings);
-                    if (r == null) return;
+                            Json.str(page, "text", ""), title, settings);
+                    if (r == null) {
+                        r = com.yorkeskitchen.core.RecipeTextParser.fromPageText(Json.str(page, "blocks", ""), title, settings);
+                    }
+                    if (r == null) {
+                        // a recipe page we can't read well: still offer to add it, to fill in by hand
+                        if (!Json.str(page, "text", "").toLowerCase(java.util.Locale.ROOT).contains("ingredient")) return;
+                        r = new com.yorkeskitchen.core.Recipe();
+                        r.name = title.split("\\s+[|–—-]\\s+")[0].trim();
+                        manual = true;
+                    }
                     r.sourceUrl = url == null ? "" : url;
                     im = new RecipeWebParser.Imported();
                     im.recipe = r;
@@ -163,7 +184,8 @@ public class BrowseFragment extends Fragment {
                 List<String> staples = Store.get(requireContext()).settings.staples;
                 currentCheck = SlimmingCheck.of(im.recipe, staples);
                 foundName.setText(im.recipe.name);
-                foundCheck.setText(currentCheck.headline() + (currentCheck.swaps.isEmpty() ? "" : " · tap to see"));
+                foundCheck.setText(manual ? "Couldn't read it all: add it and fill in the rest"
+                        : currentCheck.headline() + (currentCheck.swaps.isEmpty() ? "" : " · tap to see"));
                 found.setVisibility(View.VISIBLE);
             } catch (RuntimeException ignored) {
                 // not a page we can read: no Add bar
@@ -172,7 +194,7 @@ public class BrowseFragment extends Fragment {
     }
 
     private void showSwaps() {
-        if (currentCheck == null || current == null) return;
+        if (currentCheck == null || current == null || manual) return;
         StringBuilder msg = new StringBuilder();
         if (currentCheck.notFree.isEmpty()) {
             msg.append("Every ingredient is Free, Speed or a Healthy Extra (by our rough guide).");

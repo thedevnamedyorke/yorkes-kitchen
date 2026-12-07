@@ -30,7 +30,7 @@ public final class RecipeTextParser {
     private static final Pattern COOK = Pattern.compile(
             "\\bcook(?:ing)?(?:\\s*time)?\\s*[:\\-]?\\s*" + TIME, Pattern.CASE_INSENSITIVE);
     private static final Pattern TOTAL = Pattern.compile(
-            "\\b(?:ready in|total(?:\\s*time)?|takes)\\s*[:\\-]?\\s*" + TIME, Pattern.CASE_INSENSITIVE);
+            "\\b(?:ready in|total(?:\\s*time)?|takes|take you)\\s*[:\\-]?\\s*" + TIME, Pattern.CASE_INSENSITIVE);
     private static final Pattern SERVES = Pattern.compile(
             "\\b(?:serves|servings|makes|portions)\\s*[:\\-]?\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern SYNS = Pattern.compile(
@@ -137,7 +137,15 @@ public final class RecipeTextParser {
 
         // Ingredients
         List<String> ingLines = new ArrayList<>();
-        if (ingStart >= 0) {
+        if (ingStart >= 0 && methodStart == ingStart + 1 && ingInline.isEmpty()) {
+            // Tabs on web pages: "Ingredients" and "Method" side by side, then both lists.
+            // The ingredients are the short lines; the method starts at the first sentence.
+            int split = methodStart + 1;
+            while (split < lines.size() && !looksLikeStep(lines.get(split))) split++;
+            for (int i = methodStart + 1; i < split; i++) if (!used[i]) ingLines.add(lines.get(i));
+            methodStart = split - 1;
+            methodInline = "";
+        } else if (ingStart >= 0) {
             if (!ingInline.isEmpty()) ingLines.add(ingInline);
             int end = methodStart > ingStart ? methodStart : lines.size();
             for (int i = ingStart + 1; i < end; i++) if (!used[i]) ingLines.add(lines.get(i));
@@ -222,6 +230,14 @@ public final class RecipeTextParser {
         r.protein = Guesser.protein(r, settings.proteins);
         r.cuisine = Guesser.cuisine(r, settings.cuisines);
         return r;
+    }
+
+    /** A method step rather than an ingredient: numbered, or a proper sentence. */
+    static boolean looksLikeStep(String l) {
+        String t = l.trim();
+        if (STEP_NUMBER.matcher(t).matches() && t.length() > 12) return true;
+        if (t.length() >= 60) return true;
+        return t.endsWith(".") && t.split("\\s+").length >= 7;
     }
 
     /**
