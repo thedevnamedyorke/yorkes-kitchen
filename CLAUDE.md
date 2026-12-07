@@ -13,8 +13,11 @@ README.md and docs/architecture.md.
   bump `KitchenData.FORMAT_VERSION` only for changes old versions can't read.
 - Keep the signing key (see docs/signing.md); a new key forces a reinstall.
 - Network use: household sync through Firestore (Sync, PhotoSync), update checks (Updates),
-  importing a recipe from a web link the user gives (WebImport) and barcode lookups (Barcodes).
-  Scanning stays on the phone. The app must keep working offline and with no google-services.json.
+  importing a recipe from a web link the user gives (WebImport), barcode lookups (Barcodes), and,
+  only if the user has added a Claude API key in Settings, reading recipe photos with Claude
+  (ClaudeReader). The key is kept on the phone only: never in code, the save file, exports or sync.
+  Without a key, scanning stays on the phone. The app must keep working offline and with no
+  google-services.json.
 
 ## Commands
 
