@@ -81,15 +81,23 @@ public class RecipesFragment extends TabFragment {
         recipes.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
         List<CardAdapter.Card> items = new ArrayList<>();
         boolean pricing = PriceSource.pricingOn(requireContext());
+        int picturePx = Ui.dp(requireContext(), 360);
+        // photos and prices not ready yet: show the drawn picture for now and fetch them
+        List<String> photosToLoad = new ArrayList<>();
+        List<Recipe> toPrice = new ArrayList<>();
         for (Recipe r : recipes) {
             if (!matchesFilter(d, r) || !matchesQuery(r)) continue;
             CardAdapter.Card c = new CardAdapter.Card();
             c.title = r.name.isEmpty() ? "(no name)" : r.name;
             c.subtitle = cardLine(r);
             c.badge = Ui.badges(r);
-            c.image = RecipeArt.forRecipe(requireContext(), r, Ui.dp(requireContext(), 360));
-            if (pricing) {
-                com.yorkeskitchen.core.Pricing.Cost cost = PriceSource.cost(requireContext(), r);
+            c.image = RecipeArt.forRecipe(requireContext(), r, picturePx, false);
+            if (!r.dishPhotoPath.isEmpty() && Photos.peek(r.dishPhotoPath, picturePx) == null) {
+                photosToLoad.add(r.dishPhotoPath);
+            }
+            com.yorkeskitchen.core.Pricing.Cost cost = pricing ? PriceSource.peekCost(requireContext(), r) : null;
+            if (pricing && cost == null) toPrice.add(r);
+            if (cost != null) {
                 if (cost.any() && cost.perServing() > 0) {
                     c.meta = "≈ " + com.yorkeskitchen.core.Pricing.money(cost.perServing()) + " a portion";
                 }
@@ -101,9 +109,16 @@ public class RecipesFragment extends TabFragment {
         if (!items.isEmpty()) {
             items.add(0, CardAdapter.Card.header(items.size() + (items.size() == 1 ? " recipe" : " recipes")));
         }
+        if (!photosToLoad.isEmpty()) Photos.warm(photosToLoad, picturePx, this::refreshIfShown);
+        if (!toPrice.isEmpty()) PriceSource.warmCosts(requireContext(), toPrice, this::refreshIfShown);
         showCards(items, d.recipes.isEmpty()
                 ? "🍳\n\nNo recipes yet.\nTap Add recipe and take a photo of your first one."
                 : "🔍\n\nNothing matches.");
+    }
+
+    /** Redraw once photos or prices have been fetched, if this tab is still showing. */
+    private void refreshIfShown() {
+        if (isAdded() && getView() != null) refresh();
     }
 
     private void addRecipe(String start) {

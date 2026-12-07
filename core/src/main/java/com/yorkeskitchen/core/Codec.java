@@ -40,7 +40,7 @@ public final class Codec {
         return Json.write(m);
     }
 
-    static List<Object> overrides(Map<String, PriceOverride> map) {
+    public static List<Object> overrides(Map<String, PriceOverride> map) {
         List<Object> out = new ArrayList<>();
         for (PriceOverride o : map.values()) {
             Map<String, Object> om = new LinkedHashMap<>();

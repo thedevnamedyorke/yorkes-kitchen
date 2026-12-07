@@ -36,10 +36,36 @@ public final class PriceSource {
         return c.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** The prices, read at most every 10 minutes. Empty if there aren't any. */
+    private static boolean loading;
+
+    /**
+     * The prices we have, without waiting. If they're more than 10 minutes old (or not read
+     * yet), they're read again in the background and open screens are redrawn after.
+     */
     public static synchronized List<Pricing.Price> get(Context c) {
-        if (System.currentTimeMillis() - loadedAt < KEEP_MS) return cache;
-        loadedAt = System.currentTimeMillis();
+        if (System.currentTimeMillis() - loadedAt >= KEEP_MS && !loading) {
+            loading = true;
+            Context app = c.getApplicationContext();
+            Background.run(() -> read(app), () -> {
+                synchronized (PriceSource.class) { loading = false; }
+                costs.clear();
+                Sync.get(app).changed(); // redraw with the prices
+            });
+        }
+        return cache;
+    }
+
+    /** The prices, reading them now if we never have. For screens about prices. */
+    public static List<Pricing.Price> getNow(Context c) {
+        synchronized (PriceSource.class) {
+            if (loadedAt != 0 || loading) return get(c);
+        }
+        read(c.getApplicationContext());
+        return cache;
+    }
+
+    private static List<Pricing.Price> read(Context c) {
+        synchronized (PriceSource.class) { loadedAt = System.currentTimeMillis(); }
         List<Pricing.Price> out = new ArrayList<>();
         if (installed(c) && allowed(c)) {
             try (Cursor cur = c.getContentResolver().query(URI, null, null, null, null)) {
@@ -55,13 +81,51 @@ public final class PriceSource {
                 // Trolley Trends changed or was removed: just no prices
             }
         }
-        cache = out;
-        return cache;
+        synchronized (PriceSource.class) { cache = out; }
+        return out;
+    }
+
+    /** Worked-out costs, by recipe, with what they were worked out from. */
+    private static final java.util.Map<String, Object[]> costs = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static String costKey(com.yorkeskitchen.core.KitchenData d, Recipe r) {
+        return com.yorkeskitchen.core.Json.write(com.yorkeskitchen.core.Codec.recipe(r)) + "|" + cache.size()
+                + "|" + com.yorkeskitchen.core.Json.write(com.yorkeskitchen.core.Codec.overrides(d.priceOverrides))
+                + "|" + d.settings.staples;
+    }
+
+    /** The cost if it's already worked out, else null; work them out with warmCosts. */
+    public static Pricing.Cost peekCost(Context c, Recipe r) {
+        Object[] hit = costs.get(r.id);
+        return hit != null && hit[0].equals(costKey(Store.get(c), r)) ? (Pricing.Cost) hit[1] : null;
+    }
+
+    /** Works out these recipes' costs in the background, then runs {@code done}. */
+    public static void warmCosts(Context c, List<Recipe> recipes, Runnable done) {
+        com.yorkeskitchen.core.KitchenData d = Store.get(c);
+        // copies, so the screen can carry on changing things meanwhile
+        List<Recipe> todo = new ArrayList<>();
+        List<String> keys = new ArrayList<>();
+        for (Recipe r : recipes) {
+            Recipe copy = r.copy();
+            copy.id = r.id;
+            todo.add(copy);
+            keys.add(costKey(d, r));
+        }
+        List<Pricing.Price> prices = new ArrayList<>(cache);
+        List<String> staples = new ArrayList<>(d.settings.staples);
+        java.util.Map<String, com.yorkeskitchen.core.PriceOverride> fixes = new java.util.HashMap<>(d.priceOverrides);
+        Background.run(() -> {
+            for (int i = 0; i < todo.size(); i++) {
+                costs.put(todo.get(i).id, new Object[]{keys.get(i), Pricing.cost(todo.get(i), prices, staples, fixes)});
+            }
+        }, done);
     }
 
     /** Forget the cached prices, e.g. after you allow access. */
     public static synchronized void reload() {
         loadedAt = 0;
+        costs.clear();
     }
 
     /** True if there's anything to price with: Trolley Trends or your own prices. */

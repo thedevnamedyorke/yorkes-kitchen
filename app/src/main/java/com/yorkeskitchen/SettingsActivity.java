@@ -184,7 +184,7 @@ public class SettingsActivity extends ListActivity {
     private String priceStatus() {
         if (!PriceSource.installed(this)) return "Install Trolley Trends to see roughly what each meal costs";
         if (!PriceSource.allowed(this)) return "Tap to allow Yorke's Kitchen to read your average prices";
-        int n = PriceSource.get(this).size();
+        int n = PriceSource.getNow(this).size();
         return n == 0 ? "Connected. Read some orders in Trolley Trends to get prices."
                 : "Connected · " + n + " products priced";
     }

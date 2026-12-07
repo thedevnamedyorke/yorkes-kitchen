@@ -154,9 +154,16 @@ public final class Sync {
 
     public void removeListener(Runnable r) { onChange.remove(r); }
 
+    /** Redraws open screens: once, a moment after a burst of changes, not once per change. */
     private void notifyChanged() {
-        main.post(() -> { for (Runnable r : onChange) r.run(); });
+        main.removeCallbacks(redraw);
+        main.postDelayed(redraw, 150);
     }
+
+    private final Runnable redraw = () -> { for (Runnable r : new ArrayList<>(onChange)) r.run(); };
+
+    /** Saves on this phone: once, a moment after a burst of changes from the other phone. */
+    private final Runnable saveSoon = () -> Store.saveLocal(app);
 
     /** Call when the app starts. Does nothing if not set up. */
     public void start() {
@@ -214,6 +221,7 @@ public final class Sync {
         KitchenData d = Store.get(app);
         Map<String, String> seen = known.computeIfAbsent(name, k -> new HashMap<>());
         boolean changed = false;
+        Map<String, String> local = null; // what this phone already has, worked out if needed
         for (DocumentChange change : snap.getDocumentChanges()) {
             String id = change.getDocument().getId();
             if (change.getType() == DocumentChange.Type.REMOVED) {
@@ -225,6 +233,14 @@ public final class Sync {
             }
             String json = change.getDocument().getString("json");
             if (json == null || json.equals(seen.get(id))) continue; // our own change coming back
+            if (local == null) {
+                Map<String, String> parts = SyncParts.split(d).get(name);
+                local = parts == null ? new HashMap<>() : parts;
+            }
+            if (json.equals(local.get(id))) { // already the same here (e.g. opening the app)
+                seen.put(id, json);
+                continue;
+            }
             try {
                 SyncParts.apply(d, name, id, json);
                 seen.put(id, json);
@@ -233,7 +249,10 @@ public final class Sync {
                 Log.w(TAG, "Skipped a piece we couldn't read: " + name + "/" + id, e);
             }
         }
-        if (changed) Store.saveLocal(app);
+        if (changed) {
+            main.removeCallbacks(saveSoon);
+            main.postDelayed(saveSoon, 300);
+        }
         if (changed && SyncParts.RECIPES.equals(name)) photos.recipesArrived();
 
         // Only start sending once the server has answered for everything, so a phone

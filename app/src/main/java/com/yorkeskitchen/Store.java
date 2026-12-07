@@ -52,17 +52,22 @@ public final class Store {
         // the plan may have changed, so the next meal reminder may have too
         ReminderScheduler.schedule(app);
         TonightWidget.refresh(app);
-        try {
-            writeText(tmp, Codec.toJson(data));
-            if (file.exists()) {
-                File backup = new File(dir, FILE + ".bak");
-                if (backup.exists()) backup.delete();
-                file.renameTo(backup);
+        // the text is made now (so it's exactly this moment's data); the file is written
+        // in the background, in order, so the screen doesn't wait for the phone's storage
+        String json = Codec.toJson(data);
+        Background.run(() -> {
+            try {
+                writeText(tmp, json);
+                if (file.exists()) {
+                    File backup = new File(dir, FILE + ".bak");
+                    if (backup.exists()) backup.delete();
+                    file.renameTo(backup);
+                }
+                if (!tmp.renameTo(file)) throw new IOException("Couldn't replace " + file);
+            } catch (IOException e) {
+                Log.e(TAG, "Save failed", e);
             }
-            if (!tmp.renameTo(file)) throw new IOException("Couldn't replace " + file);
-        } catch (IOException e) {
-            Log.e(TAG, "Save failed", e);
-        }
+        }, null);
     }
 
     private static KitchenData load(Context app) {

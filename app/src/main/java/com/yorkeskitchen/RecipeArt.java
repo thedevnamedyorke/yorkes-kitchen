@@ -44,7 +44,12 @@ public class RecipeArt extends Drawable {
 
     /** Dish photo (sized for {@code maxPx}) or the illustration. */
     public static Drawable forRecipe(Context c, Recipe r, int maxPx) {
-        Bitmap b = Photos.cached(r.dishPhotoPath, maxPx);
+        return forRecipe(c, r, maxPx, true);
+    }
+
+    /** With {@code load} false, uses the dish photo only if it's already loaded (no waiting). */
+    public static Drawable forRecipe(Context c, Recipe r, int maxPx, boolean load) {
+        Bitmap b = load ? Photos.cached(r.dishPhotoPath, maxPx) : Photos.peek(r.dishPhotoPath, maxPx);
         if (b != null) return new BitmapDrawable(c.getResources(), b);
         return new RecipeArt(r);
     }

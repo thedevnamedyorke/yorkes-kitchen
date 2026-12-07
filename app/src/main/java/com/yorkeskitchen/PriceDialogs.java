@@ -40,7 +40,7 @@ public final class PriceDialogs {
         else now = "Not priced yet.";
 
         Sheet sheet = Sheet.of(a, ingredientName, now);
-        if (!PriceSource.get(a).isEmpty()) {
+        if (!PriceSource.getNow(a).isEmpty()) {
             sheet.action("🛒", "Pick a product you've bought", "From your Trolley Trends shopping",
                     () -> pickProduct(a, ingredientName, done));
         }
@@ -72,7 +72,7 @@ public final class PriceDialogs {
 
     /** Searchable list of everything Trolley Trends has, closest matches first. */
     private static void pickProduct(Activity a, String ingredientName, Runnable done) {
-        List<Pricing.Price> all = Pricing.candidates(ingredientName, PriceSource.get(a));
+        List<Pricing.Price> all = Pricing.candidates(ingredientName, PriceSource.getNow(a));
         List<Pricing.Price> shown = new ArrayList<>(all);
         LinearLayout form = Ui.form(a);
         EditText search = Ui.field(form, "Search products", "", InputType.TYPE_CLASS_TEXT);

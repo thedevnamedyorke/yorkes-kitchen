@@ -32,7 +32,7 @@ public class PricesActivity extends ListActivity {
             }
         }
 
-        List<Pricing.Price> prices = new ArrayList<>(PriceSource.get(this));
+        List<Pricing.Price> prices = new ArrayList<>(PriceSource.getNow(this));
         prices.removeIf(p -> !matches(p.product));
         if (!prices.isEmpty()) {
             rows.add(Row.header("From Trolley Trends (" + prices.size() + ")"));

@@ -77,6 +77,27 @@ public final class Photos {
         return b;
     }
 
+    /** The photo if it's already loaded, else null (doesn't read the file). */
+    public static Bitmap peek(String path, int maxSize) {
+        if (path == null || path.isEmpty()) return null;
+        return CACHE.get(path + "@" + maxSize);
+    }
+
+    private static final java.util.Set<String> LOADING = new java.util.HashSet<>();
+
+    /** Loads these photos in the background, then runs {@code done} on the screen's thread. */
+    public static void warm(java.util.List<String> paths, int maxSize, Runnable done) {
+        java.util.List<String> todo = new java.util.ArrayList<>();
+        for (String p : paths) if (LOADING.add(p + "@" + maxSize)) todo.add(p);
+        if (todo.isEmpty()) return;
+        Background.run(() -> {
+            for (String p : todo) cached(p, maxSize);
+        }, () -> {
+            for (String p : todo) LOADING.remove(p + "@" + maxSize);
+            done.run();
+        });
+    }
+
     /** A new file name in the photos folder, e.g. for a dish photo. */
     public static File newFile(Context c, String name) {
         File dir = new File(c.getFilesDir(), "photos");
