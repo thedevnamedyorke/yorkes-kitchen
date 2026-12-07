@@ -14,17 +14,13 @@ uses a little of that plan's usage.
 
 ## Setting up the laptop (once)
 
-You need, on the Windows laptop:
-
-1. **Java 17 or newer** (https://adoptium.net).
-2. **Claude Code**, signed in with your Claude plan (run `claude` once in a terminal to check).
-
-Then:
+You need **Claude Code** on the Windows laptop, signed in with your Claude plan (run
+`claude` once in a terminal to check). Nothing else: the reader is a PowerShell script.
 
 1. From the latest release (or a preview) on the repo's Releases page, download
-   `pc-reader.jar` and `install-pc-reader.cmd` into the same folder.
-2. Double-click `install-pc-reader.cmd`. Type the household code (in the app: Settings →
-   Household code) and how many people you cook for.
+   `pc-reader.ps1` and `install-pc-reader.cmd` into the same folder.
+2. Double-click `install-pc-reader.cmd` and type the household code (in the app: Settings →
+   Household code).
 3. It checks it can reach the household, then starts. From now on it starts by itself when
    Windows does and checks for photos every two minutes.
 
@@ -34,12 +30,13 @@ The log is in `%LOCALAPPDATA%\YorkesKitchen\pc-reader.log`. To stop it for good,
 ## How it works
 
 - A waiting recipe has `"aiStatus": "waiting"` in its synced document.
-- The PC reader (`pc-reader/src/.../PcReader.java`, plain Java using the app's core) signs in
-  to Firebase like a phone does, lists the household's recipes, downloads the waiting ones'
-  page photos (`photodata/<recipe>-page0`…), and runs
-  `claude -p --output-format json --allowedTools Read` in a temporary folder with the photos,
-  with the instructions in `core/.../ClaudeCard.java`.
-- `ClaudeCard.merge` puts the result into the recipe (only if nobody has marked it checked
-  meanwhile) and sets `aiStatus` to `done` (or `failed: why`). Saving it syncs to the phones,
-  which notify.
-- Build it with `tools/build-pc-reader.sh` (CI attaches it to every release and preview).
+- The PC reader (`pc-reader/pc-reader.ps1`) signs in to Firebase like a phone does (its web
+  API), lists the household's recipes, downloads the waiting ones' page photos
+  (`photodata/<recipe>-page0`…), and runs `claude -p --output-format json --allowedTools Read`
+  in a temporary folder with the photos. The instructions are in the script.
+- It puts Claude's answer on the recipe as `aiResult`, with `aiStatus` `read` (or
+  `failed: why`), by editing the saved text in place, so nothing else on the recipe changes.
+- The next phone to sync turns the answer into the recipe with `ClaudeCard.apply` (tested in
+  the core; only if nobody has marked it checked meanwhile), sets `done` and saves, which
+  syncs to the other phone. Both notify.
+- CI attaches the script and installer to every release and preview.

@@ -33,8 +33,6 @@ jobs:
       - name: Core tests
         run: tools/test.sh
 
-      - name: PC reader (for the laptop)
-        run: tools/build-pc-reader.sh
 
       - name: Build APK
         env:
@@ -79,8 +77,8 @@ jobs:
           body_path: out/notes.md
           files: |
             out/*.apk
-            out/pc-reader.jar
-            out/install-pc-reader.cmd
+            pc-reader/pc-reader.ps1
+            pc-reader/install-pc-reader.cmd
           make_latest: true
 
       # A branch build goes up as a "preview": a pre-release that phones never offer as an
@@ -98,7 +96,7 @@ jobs:
             echo
             cat out/notes.md
           } > out/preview-notes.md
-          gh release create "$TAG" out/*.apk out/pc-reader.jar out/install-pc-reader.cmd --prerelease --target "$GITHUB_SHA" \
+          gh release create "$TAG" out/*.apk pc-reader/pc-reader.ps1 pc-reader/install-pc-reader.cmd --prerelease --target "$GITHUB_SHA" \
             --title "Preview: ${{ steps.apk.outputs.version }} (${GITHUB_REF_NAME})" --notes-file out/preview-notes.md
 
       - name: Send to the family (Firebase App Distribution)

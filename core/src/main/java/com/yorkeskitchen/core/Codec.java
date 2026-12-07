@@ -248,6 +248,7 @@ public final class Codec {
         m.put("favourite", r.favourite);
         if (!r.checked) m.put("checked", false); // older files have no "checked": they're checked
         if (!r.aiStatus.isEmpty()) m.put("aiStatus", r.aiStatus);
+        if (!r.aiResult.isEmpty()) m.put("aiResult", r.aiResult);
         m.put("createdAt", r.createdAt);
         m.put("collections", r.collections);
         m.put("sourceUrl", r.sourceUrl);
@@ -290,6 +291,7 @@ public final class Codec {
         r.favourite = Json.bool(m, "favourite", false);
         r.checked = Json.bool(m, "checked", true);
         r.aiStatus = Json.str(m, "aiStatus", "");
+        r.aiResult = Json.str(m, "aiResult", "");
         r.createdAt = Json.lng(m, "createdAt", System.currentTimeMillis());
         r.collections = Json.strings(m, "collections");
         r.sourceUrl = Json.str(m, "sourceUrl", "");

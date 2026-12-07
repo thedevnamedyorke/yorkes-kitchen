@@ -547,10 +547,32 @@ public final class CoreTests {
         try { ClaudeCard.fromAnswer("{\"error\": \"blurry\"}", java.util.List.of()); }
         catch (IllegalArgumentException e) { threw = e.getMessage().equals("blurry"); }
         yes(threw, "Claude says it can't read it");
-        yes(ClaudeCard.prompt(java.util.List.of("C:\\q\\a.jpg"), 2).contains("C:\\q\\a.jpg"), "photo named");
+        // the laptop's answer comes back on the recipe; a phone fills it in
+        Recipe fromLaptop = new Recipe();
+        fromLaptop.name = "Recipe photo 3";
+        fromLaptop.checked = false;
+        fromLaptop.aiStatus = Recipe.AI_READ;
+        fromLaptop.aiResult = answer;
+        yes(ClaudeCard.apply(fromLaptop, java.util.List.of("onion")), "applied");
+        eq("Lemony Chicken Traybake", fromLaptop.name, "filled in");
+        eq(Recipe.AI_DONE, fromLaptop.aiStatus, "done");
+        eq("", fromLaptop.aiResult, "answer cleared");
+        yes(!ClaudeCard.apply(fromLaptop, java.util.List.of()), "only once");
+        Recipe unreadable = new Recipe();
+        unreadable.checked = false;
+        unreadable.aiStatus = Recipe.AI_READ;
+        unreadable.aiResult = "{\"error\": \"too blurry\"}";
+        ClaudeCard.apply(unreadable, java.util.List.of());
+        eq("failed: too blurry", unreadable.aiStatus, "says why");
 
         Recipe status = new Recipe(); status.name = "S"; status.aiStatus = Recipe.AI_WAITING;
         eq(Recipe.AI_WAITING, Codec.recipeFromJson(Json.write(Codec.recipeJson(status))).aiStatus, "status saved");
+        yes(Json.write(Codec.recipeJson(status)).contains("\"aiStatus\":\"waiting\""), "the text pc-reader.ps1 looks for");
+        String edited = Json.write(Codec.recipeJson(status)).replace("\"aiStatus\":\"waiting\"",
+                "\"aiStatus\":\"read\",\"aiResult\":" + Json.write(answer));
+        Recipe back = Codec.recipeFromJson(edited);
+        eq(Recipe.AI_READ, back.aiStatus, "laptop's edit read back");
+        eq(answer, back.aiResult, "answer read back");
 
         // a newer piece in "state" must not be taken for the settings
         KitchenData d = new KitchenData();

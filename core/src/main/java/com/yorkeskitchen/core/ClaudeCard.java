@@ -4,43 +4,33 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reading a recipe photo with Claude on the household's laptop (the "PC reader" in
- * pc-reader/). A phone marks a recipe as waiting; when the laptop is on, it asks Claude
- * Code (signed in with the household's Claude plan) to read the photo, and puts the
- * result back into the recipe, which syncs to the phones.
+ * Reading a recipe photo with Claude on the household's laptop (pc-reader/pc-reader.ps1).
+ * A phone marks a recipe as waiting; when the laptop is on, the script asks Claude Code
+ * (signed in with the household's Claude plan) to read the photo and puts Claude's answer
+ * on the recipe, marked READ. A phone then fills the recipe in from it (apply), which
+ * syncs to the other phones.
  *
- * This class holds the instructions given to Claude and turns its answer into recipe
- * fields. Plain Java, so it's tested like the rest of the core.
+ * The script only moves the photo and the answer; turning the answer into a recipe
+ * happens here, in plain Java, so it's tested like the rest of the core. The
+ * instructions Claude is given are in the script.
  */
 public final class ClaudeCard {
     private ClaudeCard() {}
 
-    /** The instructions, naming the photo files Claude should open. */
-    public static String prompt(List<String> photoFiles, int householdSize) {
-        int people = householdSize > 0 ? householdSize : 2;
-        StringBuilder files = new StringBuilder();
-        for (String f : photoFiles) files.append("- ").append(f).append('\n');
-        return "Open these photos with the Read tool. They are one recipe (a recipe card or a page; "
-                + "several photos are its pages in order):\n" + files
-                + "Read the recipe and reply with only a JSON object, no other text, in this shape:\n"
-                + "{\"name\": \"\", \"serves\": 0, \"prepMinutes\": 0, \"cookMinutes\": 0,\n"
-                + " \"ingredients\": [{\"amount\": \"\", \"name\": \"\", \"prep\": \"\"}],\n"
-                + " \"method\": [\"\"], \"notes\": \"\"}\n"
-                + "Rules:\n"
-                + "- name: the recipe's title in Title Case, not a recipe number.\n"
-                + "- If amounts are given for different numbers of portions (columns like \"2 portions\" and "
-                + "\"4 portions\"), use the column for " + people + " portions if there is one, otherwise the "
-                + "first column, and set serves to that number. Otherwise serves is what the recipe says.\n"
-                + "- ingredients: one per item. amount is the quantity and unit as written (\"140g\", \"2 tsp\", "
-                + "\"1\", \"a handful\"), or \"\" if none. name is what you'd buy, lower case and singular where "
-                + "natural (\"onion\", \"basmati rice\", \"chopped tomatoes\" for a tin). prep is how to prepare it "
-                + "if it says (\"chopped\", \"deseeded and sliced\"), else \"\". Leave out allergen notes like "
-                + "\"(soya)\". Include items from a \"you'll also need\" list.\n"
-                + "- method: one entry per step, in order, without step numbers, bullets or sub-headings.\n"
-                + "- prepMinutes / cookMinutes: if given (a single total time goes in cookMinutes), else 0.\n"
-                + "- notes: tips or serving suggestions, else \"\". Leave out nutrition badges and syns.\n"
-                + "- Fix obvious misreadings, but don't invent anything that isn't in the photo.\n"
-                + "- If there's no recipe in the photos, reply {\"error\": \"why\"}.";
+    /**
+     * Fills in a recipe the laptop has read (status READ, Claude's answer in aiResult):
+     * the answer is turned into ingredients and steps and merged in, or the status says
+     * why it couldn't be. Returns true if the recipe changed (save it).
+     */
+    public static boolean apply(Recipe r, List<String> known) {
+        if (!Recipe.AI_READ.equals(r.aiStatus)) return false;
+        try {
+            merge(r, fromAnswer(r.aiResult, known));
+        } catch (IllegalArgumentException e) {
+            r.aiStatus = "failed: " + e.getMessage();
+        }
+        r.aiResult = "";
+        return true;
     }
 
     /**

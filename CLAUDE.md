@@ -15,7 +15,7 @@ README.md and docs/architecture.md.
 - Network use: household sync through Firestore (Sync, PhotoSync), update checks (Updates),
   importing a recipe from a web link the user gives (WebImport) and barcode lookups (Barcodes).
   Scanning on the phone stays on the phone. "Read with Claude" doesn't call any AI from the
-  phone: it marks the recipe as waiting, and the PC reader (`pc-reader/`, run on the household's
+  phone: it marks the recipe as waiting, and the PC reader (`pc-reader/pc-reader.ps1`, run on the household's
   laptop with Claude Code signed in to their Claude plan) reads the synced photo. No API keys in
   the app. The app must keep working offline and with no google-services.json.
 

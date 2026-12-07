@@ -28,10 +28,14 @@ public class Recipe {
     public boolean checked = true;
     /**
      * Reading the photo with Claude on the laptop (see ClaudeCard): "" not asked,
-     * WAITING in the queue, DONE read, or "failed: reason".
+     * WAITING in the queue, READ by the laptop (its answer in aiResult, for a phone to
+     * fill the recipe in from), DONE, or "failed: reason".
      */
     public String aiStatus = "";
+    /** Claude's answer, from the laptop, until a phone has filled the recipe in from it. */
+    public String aiResult = "";
     public static final String AI_WAITING = "waiting";
+    public static final String AI_READ = "read";
     public static final String AI_DONE = "done";
     public long createdAt = System.currentTimeMillis();
     /** Your own groups, e.g. "Fakeaways", "Sunday dinners". */
@@ -55,7 +59,7 @@ public class Recipe {
         r.prepMinutes = prepMinutes; r.cookMinutes = cookMinutes; r.serves = serves;
         for (Ingredient i : ingredients) r.ingredients.add(i.copy());
         r.method.addAll(method);
-        r.notes = notes; r.photoPath = photoPath; r.extraPhotos.addAll(extraPhotos); r.dishPhotoPath = dishPhotoPath; r.rating = rating; r.favourite = favourite; r.checked = checked; r.aiStatus = aiStatus;
+        r.notes = notes; r.photoPath = photoPath; r.extraPhotos.addAll(extraPhotos); r.dishPhotoPath = dishPhotoPath; r.rating = rating; r.favourite = favourite; r.checked = checked; r.aiStatus = aiStatus; r.aiResult = aiResult;
         r.createdAt = createdAt;
         r.collections.addAll(collections);
         r.sourceUrl = sourceUrl;

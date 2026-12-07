@@ -91,8 +91,18 @@ public final class ClaudeQueue {
 
     /** After recipes arrive: a notification for each one the laptop has finished. */
     public static void afterSync(Context c, Set<String> wereWaiting) {
-        if (wereWaiting.isEmpty()) return;
         KitchenData d = Store.get(c);
+        // the laptop sends back Claude's answer; this phone turns it into the recipe (tested
+        // in the core: ClaudeCard), and the save sends the result to the other phones
+        java.util.List<String> known = null;
+        boolean filled = false;
+        for (Recipe r : d.recipes) {
+            if (!Recipe.AI_READ.equals(r.aiStatus)) continue;
+            if (known == null) known = com.yorkeskitchen.core.IngredientBook.known(d);
+            filled |= com.yorkeskitchen.core.ClaudeCard.apply(r, known);
+        }
+        if (filled) Store.save(c);
+        if (wereWaiting.isEmpty()) return;
         for (String id : wereWaiting) {
             Recipe r = d.recipe(id);
             if (r == null || Recipe.AI_WAITING.equals(r.aiStatus)) continue;
