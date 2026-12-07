@@ -144,6 +144,7 @@
         <activity android:name=".CookActivity" android:label="Cook" />
         <activity android:name=".StepsActivity" android:label="Step by step" />
         <activity android:name=".HistoryActivity" android:label="What we had" />
+        <activity android:name=".BrowseActivity" android:label="Browse recipes" />
         <activity android:name=".WhatCanIMakeActivity" android:label="What can I make?" />
         <activity android:name=".SettingsActivity" android:label="Settings" />
         <activity android:name=".StatsActivity" android:label="Stats" />

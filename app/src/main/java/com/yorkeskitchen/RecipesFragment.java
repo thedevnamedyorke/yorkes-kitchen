@@ -64,6 +64,8 @@ public class RecipesFragment extends TabFragment {
 
         showFab("Add recipe", v -> Sheet.of(requireContext(), "Add a recipe",
                         "Photograph it and the app fills in the details for you to check.")
+                .action("🌐", "Browse recipe sites", "Slimming World and BBC Good Food: find one, tap Add", () ->
+                        startActivity(new android.content.Intent(requireContext(), BrowseActivity.class)))
                 .action("🔗", "From a web link", "BBC Good Food and most recipe sites", () ->
                         WebImport.askForLink(requireActivity()))
                 .action("📷", "Take a photo of it", () -> addRecipe("camera"))

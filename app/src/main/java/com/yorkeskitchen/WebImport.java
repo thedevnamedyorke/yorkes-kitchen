@@ -93,7 +93,7 @@ public final class WebImport {
                     new MaterialAlertDialogBuilder(a)
                             .setTitle("No recipe found")
                             .setMessage(err + "\n\nSome sites (like members-only pages) need you to be signed in. "
-                                    + "Try opening it in the Browse tab, or take a photo of the recipe instead.")
+                                    + "Try finding it with Add recipe → Browse recipe sites, or take a photo of the recipe instead.")
                             .setPositiveButton("OK", null)
                             .show();
                     return;
