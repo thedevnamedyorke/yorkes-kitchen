@@ -163,7 +163,9 @@ public final class Sync {
     private final Runnable redraw = () -> { for (Runnable r : new ArrayList<>(onChange)) r.run(); };
 
     /** Saves on this phone: once, a moment after a burst of changes from the other phone. */
-    private final Runnable saveSoon = () -> Store.saveLocal(this.app);
+    private final Runnable saveSoon = this::saveLocalNow;
+
+    private void saveLocalNow() { Store.saveLocal(app); }
 
     /** Call when the app starts. Does nothing if not set up. */
     public void start() {
