@@ -37,6 +37,7 @@ public final class CoreTests {
         slimmingCheck();
         pageText();
         recipeBoxCard();
+        cardPhotoLayout();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -481,6 +482,76 @@ public final class CoreTests {
         eq(3, r.method.size(), "method from the sentences");
         eq(35, r.cookMinutes, "'take you 35 minutes'");
         eq(4, r.serves, "serves");
+
+        // the same page with the Method tab closed: only the ingredients show
+        String closed = String.join("\n",
+                "45 minutes", "Serves 4", "Ingredients", "Method",
+                "300g dried pasta", "1 onion, chopped", "400g can chopped tomatoes",
+                "You might also like", "Speedy veg soup");
+        Recipe c = RecipeTextParser.fromPageText(closed, "Speedy veg pasta", new Settings());
+        yes(c != null, "ingredients alone are enough");
+        eq(3, c.ingredients.size(), "stops at 'you might also like'");
+        eq(0, c.method.size(), "no method yet");
+        // and with the Method tab open: the steps, no ingredients
+        String open = String.join("\n", "Ingredients", "Method",
+                "Cook the pasta in a large pan of boiling water following the pack instructions.",
+                "Add the tomatoes and oregano, simmer, then stir in the pasta.");
+        eq(2, RecipeTextParser.parse(open, new Settings()).method.size(), "steps from the open tab");
+        eq(2, RecipeTextParser.methodFromPageText("Serves 4\n" + open + "\nYou might also like\nSoup", new Settings()).size(),
+                "steps read from the page once the Method tab is open");
+    }
+
+    /** A piece of a tilted photo: higher up the further right it is, like a card held at a slight angle. */
+    static PageLayout.Piece at(String text, int x, int y, int w) {
+        int tilt = x * 3 / 100;
+        return new PageLayout.Piece(text, x, y - tilt, x + w, y - tilt + 25);
+    }
+
+    static void cardPhotoLayout() {
+        // Invented two-column card: an ingredients table on the left, the method on the right,
+        // photographed a little tilted so "let's cook" sits higher than "ingredients".
+        java.util.List<PageLayout.Piece> ps = new java.util.ArrayList<>(java.util.List.of(
+                at("recipe 3", 200, 50, 120),
+                new PageLayout.Piece("lemony chicken traybake", 780, 40, 1300, 110),
+                at("ready in 40 mins", 1100, 290, 200),
+                at("you'll also need: low-calorie cooking spray,", 980, 340, 350),
+                at("and salt and black pepper (optional)", 990, 370, 340),
+                at("ingredients", 140, 500, 180),
+                at("let's cook", 520, 500, 150),
+                at("(allergens", 140, 560, 100), at("2", 345, 555, 15), at("4", 440, 555, 15),
+                at("in bold)", 140, 585, 80), at("portions", 305, 582, 80), at("portions", 405, 582, 80),
+                at("Get it going", 525, 545, 300),
+                at("chicken thighs", 140, 640, 140), at("400g", 325, 640, 50), at("800g", 420, 640, 50),
+                at("• Heat the oven to 200C and spray a tray with cooking spray.", 525, 580, 780),
+                at("soy sauce", 140, 680, 90), at("(soya)", 235, 680, 60), at("1 tbsp", 320, 680, 60), at("2 tbsp", 415, 680, 60),
+                at("• Toss the chicken in the soy sauce and roast for 20 mins.", 525, 620, 780),
+                at("red onions", 140, 720, 100), at("1", 345, 720, 15), at("2", 445, 720, 15),
+                at("sweet potatoes,", 140, 760, 140), at("1", 345, 770, 15), at("2", 445, 770, 15),
+                at("peeled", 140, 785, 60),
+                at("fresh parsley", 140, 840, 120), at("1", 345, 822, 15), at("1", 445, 822, 15),
+                at("handful", 312, 847, 75), at("handful", 412, 847, 75),
+                at("Veg time!", 530, 700, 200),
+                at("• Add the onions and sweet potatoes to the tray and roast", 530, 740, 760),
+                at("for 20 mins more, then scatter over the parsley.", 550, 775, 700),
+                at("Free", 100, 1000, 70), at("High protein", 240, 1000, 140), at("6 plant varieties", 670, 990, 200),
+                at("Medium", 930, 985, 90)));
+        java.util.Collections.shuffle(ps, new java.util.Random(7)); // the photo reader's order is no help
+        String text = PageLayout.order(ps);
+        Recipe r = RecipeTextParser.parse(text, new Settings(), PageLayout.biggest(ps));
+        eq("Lemony Chicken Traybake", r.name, "card name\n" + text);
+        eq(2, r.serves, "2 portions\n" + text);
+        java.util.List<String> got = new java.util.ArrayList<>();
+        for (Ingredient i : r.ingredients) got.add(i.quantity + "|" + i.unit + "|" + i.name);
+        eq(7, r.ingredients.size(), "five table rows plus the two 'also need' items " + got);
+        java.util.Map<String, Ingredient> by = new java.util.HashMap<>();
+        for (Ingredient i : r.ingredients) by.put(i.name, i);
+        yes(by.containsKey("chicken thighs") && by.get("chicken thighs").quantity == 400.0, "2-portion amount " + got);
+        yes(by.containsKey("soy sauce") || by.containsKey("soy sauce (soya)"), "name in two pieces " + got);
+        yes(got.toString().contains("sweet potatoes"), "wrapped name " + got);
+        yes(got.toString().contains("fresh parsley") && got.toString().contains("handful"), "two-line amount " + got);
+        eq(3, r.method.size(), "three bullets, sub-headings left out\n" + text);
+        yes(r.method.get(2).endsWith("parsley."), "wrapped step joined: " + r.method.get(2));
+        eq(40, r.cookMinutes, "ready in 40 mins");
     }
 
     static void recipeBoxCard() {

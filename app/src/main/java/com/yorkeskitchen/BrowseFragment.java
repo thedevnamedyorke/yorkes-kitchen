@@ -62,7 +62,20 @@ public class BrowseFragment extends Fragment {
                     + "title:h1&&h1.textContent.trim()?h1.textContent.trim():document.title,"
                     + "image:img?img.getAttribute('content'):''});})()";
 
+    /** Clicks the page's tab with this name ("Method", "Ingredients"), if it has one. */
+    private static String clickTab(String name) {
+        return "(function(){var n='" + name + "'.toLowerCase();"
+                + "var sets=['button,[role=tab]','a,li','span,div'];"  // real tab buttons first
+                + "for(var k=0;k<sets.length;k++){var els=document.querySelectorAll(sets[k]);"
+                + "for(var i=0;i<els.length;i++){var e=els[i];"
+                + "if((e.textContent||'').trim().toLowerCase()===n){e.click();return true;}}}"
+                + "return false;})()";
+    }
+
     private WebView web;
+    private String lastUrl = "";
+    /** The page whose Method tab we've already opened, so we only do it once. */
+    private String methodTabRead = "";
     private View found, loading;
     private TextView foundName, foundCheck;
     private RecipeWebParser.Imported current;
@@ -103,13 +116,27 @@ public class BrowseFragment extends Fragment {
             }
 
             @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                // sites like Slimming World change page without a full reload: look again
+                if (url == null || url.equals(lastUrl)) return;
+                lastUrl = url;
+                found.setVisibility(View.GONE);
+                current = null;
+                main.removeCallbacksAndMessages(null);
+                for (int delay : new int[]{800, 2500, 5000}) {
+                    main.postDelayed(() -> lookForRecipe(false), delay);
+                }
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 loading.setVisibility(View.GONE);
                 back.setEnabled(web.canGoBack());
-                lookForRecipe();
+                lastUrl = url;
+                lookForRecipe(false);
                 // some sites add the recipe a moment after loading
-                main.postDelayed(BrowseFragment.this::lookForRecipe, 1500);
-                main.postDelayed(BrowseFragment.this::lookForRecipe, 4000);
+                main.postDelayed(() -> lookForRecipe(false), 1500);
+                main.postDelayed(() -> lookForRecipe(false), 4000);
             }
         });
 
@@ -118,6 +145,9 @@ public class BrowseFragment extends Fragment {
             Chip chip = Ui.chip(sites, site[0], false);
             chip.setOnClickListener(x -> web.loadUrl(site[1]));
         }
+        Chip addPage = Ui.chip(sites, "➕ Add this page", false);
+        addPage.setCheckable(false);
+        addPage.setOnClickListener(x -> lookForRecipe(true));
         Chip other = Ui.chip(sites, "🔗 Other site…", false);
         other.setCheckable(false);
         other.setOnClickListener(x -> askForAddress());
@@ -143,9 +173,14 @@ public class BrowseFragment extends Fragment {
         return v;
     }
 
-    /** Reads the page's hidden recipe description (if any) and shows the Add bar. */
-    private void lookForRecipe() {
+    /**
+     * Reads the recipe on the page and shows the Add bar. With {@code add} (the
+     * "Add this page" button) it goes straight to adding it, even if it could only
+     * get the name.
+     */
+    private void lookForRecipe(boolean add) {
         if (web == null || !isAdded()) return;
+        if (!add && current != null && !manual && !current.recipe.method.isEmpty()) return; // already found
         String url = web.getUrl();
         web.evaluateJavascript(FIND_RECIPE_JS, result -> {
             if (!isAdded() || result == null || result.equals("null")) return;
@@ -170,7 +205,7 @@ public class BrowseFragment extends Fragment {
                     }
                     if (r == null) {
                         // a recipe page we can't read well: still offer to add it, to fill in by hand
-                        if (!Json.str(page, "text", "").toLowerCase(java.util.Locale.ROOT).contains("ingredient")) return;
+                        if (!add && !Json.str(page, "text", "").toLowerCase(java.util.Locale.ROOT).contains("ingredient")) return;
                         r = new com.yorkeskitchen.core.Recipe();
                         r.name = title.split("\\s+[|–—-]\\s+")[0].trim();
                         manual = true;
@@ -181,15 +216,48 @@ public class BrowseFragment extends Fragment {
                     im.imageUrl = Json.str(page, "image", "");
                 }
                 current = im;
+                if (!manual && im.recipe.method.isEmpty() && url != null && !url.equals(methodTabRead)) {
+                    methodTabRead = url;
+                    readMethodTab(im);
+                }
+                if (add) {
+                    WebImport.open(requireActivity(), im);
+                    return;
+                }
                 List<String> staples = Store.get(requireContext()).settings.staples;
                 currentCheck = SlimmingCheck.of(im.recipe, staples);
                 foundName.setText(im.recipe.name);
                 foundCheck.setText(manual ? "Couldn't read it all: add it and fill in the rest"
                         : currentCheck.headline() + (currentCheck.swaps.isEmpty() ? "" : " · tap to see"));
                 found.setVisibility(View.VISIBLE);
-            } catch (RuntimeException ignored) {
+            } catch (RuntimeException e) {
                 // not a page we can read: no Add bar
+                if (add) Ui.toast(requireContext(), "Couldn't read this page");
             }
+        });
+    }
+
+    /**
+     * The method is often in a tab that isn't open. Opens it, reads the steps, then puts
+     * the Ingredients tab back the way it was.
+     */
+    private void readMethodTab(RecipeWebParser.Imported im) {
+        web.evaluateJavascript(clickTab("Method"), clicked -> {
+            if (!"true".equals(clicked)) return;
+            main.postDelayed(() -> {
+                if (web == null || !isAdded()) return;
+                web.evaluateJavascript(FIND_RECIPE_JS, result -> {
+                    try {
+                        java.util.Map<String, Object> page = Json.obj(Json.parse((String) Json.parse(result)));
+                        List<String> steps = com.yorkeskitchen.core.RecipeTextParser.methodFromPageText(
+                                Json.str(page, "text", ""), Store.get(requireContext()).settings);
+                        if (current == im && im.recipe.method.isEmpty()) im.recipe.method.addAll(steps);
+                    } catch (RuntimeException ignored) {
+                        // keep what we have: the steps can be typed in
+                    }
+                    web.evaluateJavascript(clickTab("Ingredients"), null);
+                });
+            }, 700);
         });
     }
 

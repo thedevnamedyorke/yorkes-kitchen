@@ -32,6 +32,7 @@ import com.yorkeskitchen.core.Guesser;
 import com.yorkeskitchen.core.Ingredient;
 import com.yorkeskitchen.core.IngredientParser;
 import com.yorkeskitchen.core.KitchenData;
+import com.yorkeskitchen.core.PageLayout;
 import com.yorkeskitchen.core.Recipe;
 import com.yorkeskitchen.core.RecipeTextParser;
 
@@ -253,115 +254,23 @@ public class RecipeEditActivity extends BaseActivity {
     /** The biggest text on the first page scanned: usually the recipe's name. */
     private String titleHint = "";
 
-    /** A line of text from ML Kit with where it was on the photo. */
-    private static final class Piece {
-        String text;
-        Rect box;
-
-        Piece(String text, Rect box) {
-            this.text = text;
-            this.box = new Rect(box);
-        }
-    }
-
     /**
-     * Puts ML Kit's lines of text in the order a person would read the recipe:
-     * 1. table cells on the same row are joined ("pork strips  300g  600g");
-     * 2. everything above the "Ingredients" heading (name, times) comes first;
-     * 3. then a two-column page is read left column first, then the right.
+     * Puts ML Kit's lines of text in the order a person would read the recipe (see
+     * PageLayout in the core, which is tested): two-column cards are split at the
+     * method heading, and table rows are rebuilt from their cells.
      * Also notes the biggest text as the likely name (see titleHint).
      */
     String inReadingOrder(Text text) {
-        List<Piece> pieces = new ArrayList<>();
+        List<PageLayout.Piece> pieces = new ArrayList<>();
         for (Text.TextBlock b : text.getTextBlocks()) {
             for (Text.Line l : b.getLines()) {
-                if (l.getBoundingBox() != null) pieces.add(new Piece(l.getText(), l.getBoundingBox()));
+                Rect r = l.getBoundingBox();
+                if (r != null) pieces.add(new PageLayout.Piece(l.getText(), r.left, r.top, r.right, r.bottom));
             }
         }
         if (pieces.isEmpty()) return text.getText();
-        int width = 0;
-        for (Piece p : pieces) width = Math.max(width, p.box.right);
-
-        if (titleHint.isEmpty()) titleHint = biggest(pieces);
-
-        // 1. join narrow pieces side by side on the same row (table cells)
-        pieces.sort((a, b) -> Integer.compare(a.box.left, b.box.left));
-        List<Piece> rows = new ArrayList<>();
-        boolean[] used = new boolean[pieces.size()];
-        for (int i = 0; i < pieces.size(); i++) {
-            if (used[i]) continue;
-            Piece row = new Piece(pieces.get(i).text, pieces.get(i).box);
-            used[i] = true;
-            if (row.box.width() < width * 0.35) {
-                for (int j = 0; j < pieces.size(); j++) {
-                    if (used[j]) continue;
-                    Piece p = pieces.get(j);
-                    int h = Math.min(row.box.height(), p.box.height());
-                    boolean sameRow = Math.abs(row.box.centerY() - p.box.centerY()) < h * 0.6;
-                    int gap = p.box.left - row.box.right;
-                    if (sameRow && p.box.width() < width * 0.35 && gap >= -h && gap < width * 0.15) {
-                        row.text = row.text + "  " + p.text;
-                        row.box.union(p.box);
-                        used[j] = true;
-                    }
-                }
-            }
-            rows.add(row);
-        }
-
-        // 2. what's above the ingredients heading comes first
-        int ingredientsTop = Integer.MAX_VALUE;
-        for (Piece p : rows) {
-            if (p.text.trim().matches("(?i)ingredients?:?")) ingredientsTop = Math.min(ingredientsTop, p.box.top);
-        }
-        List<Piece> head = new ArrayList<>(), left = new ArrayList<>(), right = new ArrayList<>(), wide = new ArrayList<>();
-        for (Piece p : rows) {
-            if (p.box.top < ingredientsTop - 4) head.add(p);
-            else if (p.box.width() > width * 0.6) wide.add(p);
-            else if (p.box.centerX() < width / 2) left.add(p);
-            else right.add(p);
-        }
-        java.util.Comparator<Piece> byTop = (a, b) -> Integer.compare(a.box.top, b.box.top);
-        head.sort(byTop);
-        StringBuilder sb = new StringBuilder();
-        for (Piece p : head) sb.append(p.text).append('\n');
-
-        // 3. two columns: all of the left, then all of the right
-        List<Piece> body = new ArrayList<>();
-        if (left.size() >= 3 && right.size() >= 3) {
-            left.sort(byTop);
-            right.sort(byTop);
-            wide.sort(byTop);
-            int columnsTop = Math.min(left.get(0).box.top, right.get(0).box.top);
-            for (Piece p : wide) if (p.box.top < columnsTop) body.add(p);
-            body.addAll(left);
-            body.addAll(right);
-            for (Piece p : wide) if (p.box.top >= columnsTop) body.add(p);
-        } else {
-            body.addAll(left);
-            body.addAll(right);
-            body.addAll(wide);
-            body.sort(byTop);
-        }
-        for (Piece p : body) sb.append(p.text).append('\n');
-        return sb.toString();
-    }
-
-    /** The line in the biggest letters, if it clearly stands out; "" otherwise. */
-    private static String biggest(List<Piece> pieces) {
-        List<Integer> heights = new ArrayList<>();
-        Piece best = null;
-        for (Piece p : pieces) {
-            heights.add(p.box.height());
-            String t = p.text.trim();
-            if (!t.matches(".*[A-Za-z]{3,}.*") || t.matches("(?i)recipe\\s*\\d+.*") || t.contains(":")) continue;
-            if (t.matches("(?i)ingredients?|method|let[’']?s cook")) continue;
-            if (best == null || p.box.height() > best.box.height()) best = p;
-        }
-        if (best == null) return "";
-        java.util.Collections.sort(heights);
-        int median = heights.get(heights.size() / 2);
-        return best.box.height() >= median * 1.4 ? best.text.trim() : "";
+        if (titleHint.isEmpty()) titleHint = PageLayout.biggest(pieces);
+        return PageLayout.order(pieces);
     }
 
     private void reparse() {

@@ -72,17 +72,23 @@ public final class RecipeTextParser {
         List<String> lines = new ArrayList<>();
         List<String> alsoNeed = new ArrayList<>();
         String hint = titleHint == null ? "" : titleHint.trim();
+        boolean afterAlso = false;
         for (String l : text.split("\\r?\\n")) {
             String t = l.trim();
             if (t.isEmpty()) continue;
             Matcher also = ALSO_NEED.matcher(t);
-            if (also.matches()) { // "you'll also need: spray, and salt and pepper" -> ingredients
-                for (String item : also.group(1).split(",")) {
+            // "you'll also need: spray," and, on the next line, "and salt and pepper" -> ingredients
+            boolean more = afterAlso && t.length() < 60 && Character.isLowerCase(t.charAt(0))
+                    && !INGREDIENTS_HEADER.matcher(t).matches() && !METHOD_HEADER.matcher(t).matches();
+            if (also.matches() || more) {
+                for (String item : (more ? t : also.group(1)).split(",")) {
                     String x = item.trim().replaceFirst("(?i)^and\\s+", "");
                     if (!x.isEmpty()) alsoNeed.add(x);
                 }
+                afterAlso = (more ? t : also.group(1)).trim().endsWith(","); // the list goes on
                 continue;
             }
+            afterAlso = false;
             if (!hint.isEmpty() && t.equalsIgnoreCase(hint)) continue; // the name, handled below
             lines.add(t);
         }
@@ -105,6 +111,7 @@ public final class RecipeTextParser {
         int totalMinutes = 0;
         for (int i = 0; i < metaEnd; i++) {
             String l = lines.get(i);
+            if (PORTIONS_LINE.matcher(l).matches()) continue; // "2 portions  4 portions": the table's header
             boolean meta = false;
             Matcher m;
             if ((m = PREP.matcher(l)).find() && !m.group(1).trim().isEmpty()) { r.prepMinutes = minutes(m.group(1)); meta = true; }
@@ -226,10 +233,26 @@ public final class RecipeTextParser {
         Recipe r = parse(body.toString(), settings);
         String name = pageTitle == null ? "" : pageTitle.split("\\s+[|–—-]\\s+")[0].trim();
         if (!name.isEmpty()) r.name = name;
-        if (r.ingredients.size() < 2 || r.method.isEmpty()) return null;
+        // the method may sit in a tab that isn't open yet: ingredients alone are enough
+        if (r.ingredients.size() < 2) return null;
         r.protein = Guesser.protein(r, settings.proteins);
         r.cuisine = Guesser.cuisine(r, settings.cuisines);
         return r;
+    }
+
+    /** The steps from a page whose Method tab is open (what follows the "Ingredients" heading). */
+    public static List<String> methodFromPageText(String text, Settings settings) {
+        String[] all = text.split("\\r?\\n");
+        StringBuilder body = new StringBuilder();
+        boolean on = false;
+        for (String l : all) {
+            String t = l.trim();
+            if (!on && PAGE_INGREDIENTS.matcher(t).matches()) on = true;
+            if (!on) continue;
+            if (PAGE_END.matcher(t).matches() && body.length() > 40) break;
+            body.append(t).append('\n');
+        }
+        return parse(body.toString(), settings).method;
     }
 
     /** A method step rather than an ingredient: numbered, or a proper sentence. */
