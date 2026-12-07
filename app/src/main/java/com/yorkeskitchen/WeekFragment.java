@@ -34,11 +34,18 @@ public class WeekFragment extends TabFragment {
     protected void setUp() {
         Ui.pageTitle(header, "Week of " + Ui.prettyDate(java.time.LocalDate.now()
                 .with(java.time.DayOfWeek.MONDAY).toString()), "This week");
-        MaterialButton plan = new MaterialButton(requireContext());
-        plan.setText("✨  Plan this week");
-        plan.setOnClickListener(v -> wizard.launch(new Intent(requireContext(), WizardActivity.class)));
-        header.addView(plan, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout buttons = new LinearLayout(requireContext());
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        MaterialButton auto = new MaterialButton(requireContext());
+        auto.setText("✨  Plan it for me");
+        auto.setOnClickListener(v -> autoPlan());
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, Ui.dp(requireContext(), 52), 1f);
+        half.setMarginEnd(Ui.dp(requireContext(), 8));
+        buttons.addView(auto, half);
+        MaterialButton step = Ui.tonalButton(buttons, "Step by step");
+        step.setOnClickListener(v -> wizard.launch(new Intent(requireContext(), WizardActivity.class)));
+        buttons.addView(step, new LinearLayout.LayoutParams(0, Ui.dp(requireContext(), 52), 1f));
+        header.addView(buttons);
 
         showFab("Add a meal", v -> pickRecipe());
         useCards(1, 140);
@@ -61,6 +68,8 @@ public class WeekFragment extends TabFragment {
                 if (r == null) continue;
                 CardAdapter.Card c = card(r);
                 c.tag = m.day.isEmpty() ? "Hold to set a day" : dayLabel(m.day);
+                int people = com.yorkeskitchen.core.Portions.people(m, d.settings);
+                c.subtitle = "👥 " + people + (m.doubleBatch ? " · 🧊 making double" : "") + " · " + c.subtitle;
                 c.onClick = () -> startActivity(new Intent(requireContext(), CookActivity.class)
                         .putExtra(CookActivity.EXTRA_ID, r.id));
                 c.onLongClick = () -> mealOptions(m, r);
@@ -104,7 +113,8 @@ public class WeekFragment extends TabFragment {
         for (PlannedMeal m : d.plan.meals) {
             Recipe r = d.recipe(m.recipeId);
             if (r == null || m.isCooked()) continue;
-            com.yorkeskitchen.core.Pricing.Cost c = PriceSource.cost(requireContext(), r);
+            com.yorkeskitchen.core.Pricing.Cost c = PriceSource.cost(requireContext(),
+                    com.yorkeskitchen.core.Portions.scaled(r, com.yorkeskitchen.core.Portions.factor(r, m, d.settings)));
             if (c.any()) { pence += c.pence; any = true; }
         }
         return any ? " · about " + com.yorkeskitchen.core.Pricing.money(pence) : "";
@@ -125,12 +135,99 @@ public class WeekFragment extends TabFragment {
     }
 
     private void mealOptions(PlannedMeal m, Recipe r) {
+        KitchenData d = data();
+        int people = com.yorkeskitchen.core.Portions.people(m, d.settings);
         Sheet.of(requireContext(), r.name, m.day.isEmpty() ? "No day set yet" : dayLabel(m.day))
                 .action("📅", "Set the day", "Get a reminder the night before or that morning", () -> pickDay(m, r))
+                .action("👥", "For " + people + (people == 1 ? " person" : " people"), "Tap to change; the recipe and shopping scale",
+                        () -> pickPeople(m))
+                .action("🧊", m.doubleBatch ? "Don't make double" : "Make double",
+                        m.doubleBatch ? "Back to just this meal" : "Cook twice as much; half goes in the freezer list",
+                        () -> {
+                            m.doubleBatch = !m.doubleBatch;
+                            save();
+                            refresh();
+                        })
                 .action("👩‍🍳", "Cook it now", () -> startActivity(new Intent(requireContext(), CookActivity.class)
                         .putExtra(CookActivity.EXTRA_ID, r.id)))
                 .action("✕", "Remove from this week", () -> removeMeal(m, r))
                 .show();
+    }
+
+    private void pickPeople(PlannedMeal m) {
+        Sheet sheet = Sheet.of(requireContext(), "How many people?", "Who's in for this one");
+        for (int n = 1; n <= 8; n++) {
+            int count = n;
+            sheet.action(String.valueOf(n), n == 1 ? "Just one" : n + " people", () -> {
+                m.people = count == data().settings.householdSize ? 0 : count;
+                save();
+                refresh();
+            });
+        }
+        sheet.show();
+    }
+
+    /** "Plan it for me": choose how many dinners, see the plan, save or shuffle. */
+    private void autoPlan() {
+        KitchenData d = data();
+        if (d.recipes.isEmpty()) {
+            Ui.toast(requireContext(), "Add some recipes first");
+            return;
+        }
+        Sheet sheet = Sheet.of(requireContext(), "Plan it for me",
+                "Picks dinners with days set, mixes cuisines, and uses up what's in your kitchen first.");
+        int max = Math.max(1, Math.min(7, Math.max(d.settings.maxMealsPerWeek, 1)));
+        for (int n : new int[]{3, 4, 5, 7}) {
+            if (n > Math.max(max, 3) && n != 7) continue;
+            sheet.action(String.valueOf(n), n + " dinners", n == 7 ? "Every day this week" : null,
+                    () -> showAutoPlan(n, new java.util.Random()));
+        }
+        sheet.show();
+    }
+
+    private void showAutoPlan(int count, java.util.Random random) {
+        KitchenData d = data();
+        java.time.LocalDate start = java.time.LocalTime.now().getHour() < 15
+                ? java.time.LocalDate.now() : java.time.LocalDate.now().plusDays(1);
+        List<PlannedMeal> meals = com.yorkeskitchen.core.Planner.autoWeek(d, count, start, random);
+        StringBuilder text = new StringBuilder();
+        for (PlannedMeal m : meals) {
+            Recipe r = d.recipe(m.recipeId);
+            if (r == null) continue;
+            if (text.length() > 0) text.append('\n');
+            text.append(dayLabel(m.day)).append("  ·  ").append(com.yorkeskitchen.core.RecipeLook.emoji(r))
+                    .append(' ').append(r.name);
+        }
+        Sheet.of(requireContext(), "Your " + meals.size() + " dinners", text.toString())
+                .button("Save this plan", () -> savePlan(meals))
+                .action("🔀", "Shuffle", "Pick again", () -> showAutoPlan(count, new java.util.Random()))
+                .show();
+    }
+
+    private void savePlan(List<PlannedMeal> meals) {
+        KitchenData d = data();
+        Runnable fresh = () -> {
+            d.plan = new WeekPlan();
+            d.plan.createdOn = Ui.today();
+            d.shoppingTicked.clear();
+            d.plan.meals.addAll(meals);
+            save();
+            refresh();
+            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).selectTab(R.id.nav_shopping);
+        };
+        if (d.plan != null && d.plan.remaining() > 0) {
+            Sheet.of(requireContext(), "You still have meals planned",
+                            d.plan.remaining() + " from your current plan haven't been cooked.")
+                    .action("✨", "Start a fresh week", fresh)
+                    .action("➕", "Add these to them", () -> {
+                        for (PlannedMeal m : meals) if (d.plan.find(m.recipeId) == null) d.plan.meals.add(m);
+                        save();
+                        refresh();
+                    })
+                    .show();
+        } else {
+            fresh.run();
+        }
     }
 
     private void pickDay(PlannedMeal m, Recipe r) {

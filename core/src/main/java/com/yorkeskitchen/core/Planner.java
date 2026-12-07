@@ -51,6 +51,54 @@ public final class Planner {
         return left.isEmpty() ? null : weightedPick(left, random);
     }
 
+    /**
+     * "Plan it for me": picks {@code count} meals for the days from {@code start}, one a day.
+     * Favourites and high ratings come up more, meals that use what's in the kitchen come
+     * first in the week, and it avoids the same cuisine or meat two days running.
+     */
+    public static List<PlannedMeal> autoWeek(KitchenData d, int count, LocalDate start, Random random) {
+        WizardChoices c = new WizardChoices();
+        List<Recipe> pool = matches(d, c, start);
+        if (pool.size() < count) {
+            c.allowRecent = true;
+            pool = matches(d, c, start);
+        }
+        java.util.Map<String, Integer> useUp = new java.util.HashMap<>();
+        for (Kitchen.Suggestion s : Kitchen.whatCanIMake(d)) useUp.put(s.recipe.id, s.percent());
+
+        List<Recipe> left = new ArrayList<>(pool);
+        List<Recipe> picked = new ArrayList<>();
+        while (picked.size() < count && !left.isEmpty()) {
+            Recipe prev = picked.isEmpty() ? null : picked.get(picked.size() - 1);
+            double total = 0;
+            double[] w = new double[left.size()];
+            for (int i = 0; i < left.size(); i++) {
+                Recipe r = left.get(i);
+                double x = weight(r) * (1 + useUp.getOrDefault(r.id, 0) / 50.0);
+                if (prev != null && !r.cuisine.isEmpty() && r.cuisine.equalsIgnoreCase(prev.cuisine)) x *= 0.3;
+                if (prev != null && !r.protein.isEmpty() && r.protein.equalsIgnoreCase(prev.protein)) x *= 0.5;
+                w[i] = x;
+                total += x;
+            }
+            double roll = random.nextDouble() * total;
+            int chosen = left.size() - 1;
+            for (int i = 0; i < left.size(); i++) {
+                roll -= w[i];
+                if (roll <= 0) { chosen = i; break; }
+            }
+            picked.add(left.remove(chosen));
+        }
+        // use up the fridge early in the week
+        picked.sort((a, b) -> Integer.compare(useUp.getOrDefault(b.id, 0), useUp.getOrDefault(a.id, 0)));
+        List<PlannedMeal> out = new ArrayList<>();
+        for (int i = 0; i < picked.size(); i++) {
+            PlannedMeal m = new PlannedMeal(picked.get(i).id);
+            m.day = start.plusDays(i).toString();
+            out.add(m);
+        }
+        return out;
+    }
+
     static double weight(Recipe r) {
         return 1.0 + (r.favourite ? 2.0 : 0.0) + r.rating * 0.5;
     }

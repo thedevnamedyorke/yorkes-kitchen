@@ -27,6 +27,8 @@ import com.yorkeskitchen.core.Recipe;
 public class CookActivity extends BaseActivity {
     public static final String EXTRA_ID = "recipe_id";
     private Recipe recipe;
+    /** This week's plan entry for it, if any: how many people, making double. */
+    private PlannedMeal planned;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,9 +42,32 @@ public class CookActivity extends BaseActivity {
             finish();
             return;
         }
+        KitchenData data = Store.get(this);
+        if (data.plan != null) {
+            for (PlannedMeal m : data.plan.meals) if (m.recipeId.equals(recipe.id) && !m.isCooked()) planned = m;
+        }
         setTitle(recipe.name);
         ((TextView) findViewById(R.id.name)).setText(recipe.name);
-        ((TextView) findViewById(R.id.meta)).setText(Ui.summary(recipe));
+        // cook for the people planned (and double if batch cooking)
+        int people = com.yorkeskitchen.core.Portions.people(planned, data.settings);
+        boolean twice = planned != null && planned.doubleBatch;
+        Recipe original = recipe;
+        if (recipe.serves > 0) {
+            recipe = com.yorkeskitchen.core.Portions.scaled(recipe,
+                    com.yorkeskitchen.core.Portions.factor(recipe, people, twice));
+        }
+        String forWho = original.serves > 0 ? "👥 For " + people + (twice ? " · 🧊 making double, freeze half" : "") : "";
+        String lastNote = "";
+        String lastDate = "";
+        for (com.yorkeskitchen.core.HistoryEntry h : data.history) {
+            if (h.recipeId.equals(original.id) && !h.note.isEmpty() && h.date.compareTo(lastDate) > 0) {
+                lastNote = h.note;
+                lastDate = h.date;
+            }
+        }
+        ((TextView) findViewById(R.id.meta)).setText(forWho
+                + (lastNote.isEmpty() ? "" : (forWho.isEmpty() ? "" : "\n") + "📝 Last time: " + lastNote));
+        recipe.id = original.id;
 
         LinearLayout ing = findViewById(R.id.ingredients);
         for (Ingredient i : recipe.ingredients) {
@@ -111,7 +136,9 @@ public class CookActivity extends BaseActivity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         form.addView(stars, lp);
-        TextInputEditText leftovers = Ui.numberField(form, "Leftover portions to keep (optional)", 0);
+        TextInputEditText note = Ui.textField(form, "Note for next time (optional), e.g. less chilli", "");
+        int doubled = planned != null && planned.doubleBatch ? com.yorkeskitchen.core.Portions.people(planned, d.settings) : 0;
+        TextInputEditText leftovers = Ui.numberField(form, "Leftover portions to keep (optional)", doubled);
         MaterialAutoCompleteTextView where = Ui.dropDown(form, "Keep them in", "Fridge", d.settings.pantryLocations);
 
         new MaterialAlertDialogBuilder(this)
@@ -126,8 +153,10 @@ public class CookActivity extends BaseActivity {
                     h.recipeName = recipe.name;
                     h.date = today;
                     h.rating = rating;
+                    h.note = Ui.text(note);
                     d.history.add(h);
-                    if (rating > 0) recipe.rating = rating;
+                    Recipe stored = d.recipe(recipe.id);
+                    if (rating > 0 && stored != null) stored.rating = rating;
 
                     if (d.plan != null) {
                         for (PlannedMeal m : d.plan.meals) {

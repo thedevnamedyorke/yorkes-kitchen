@@ -355,9 +355,19 @@ public class WizardActivity extends BaseActivity {
             d.plan.createdOn = Ui.today();
             d.shoppingTicked.clear();
         }
+        // one a day, from today (or tomorrow if it's late), skipping days already taken
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        for (PlannedMeal m : d.plan.meals) if (!m.isCooked() && !m.day.isEmpty()) taken.add(m.day);
+        java.time.LocalDate day = java.time.LocalTime.now().getHour() < 15
+                ? java.time.LocalDate.now() : java.time.LocalDate.now().plusDays(1);
         for (Recipe r : picks) {
             PlannedMeal existing = d.plan.find(r.id);
-            if (existing == null || existing.isCooked()) d.plan.meals.add(new PlannedMeal(r.id));
+            if (existing != null && !existing.isCooked()) continue;
+            while (taken.contains(day.toString())) day = day.plusDays(1);
+            PlannedMeal m = new PlannedMeal(r.id);
+            m.day = day.toString();
+            taken.add(m.day);
+            d.plan.meals.add(m);
         }
         Store.save(this);
         Ui.toast(this, "Saved. Here's your shopping list.");

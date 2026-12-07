@@ -25,6 +25,8 @@ public class RecipeDetailActivity extends BaseActivity {
     private static final int MENU_EDIT = 1, MENU_DELETE = 2;
 
     private Recipe recipe;
+    /** People the ingredients are shown for (the − / + buttons). 0 until first shown. */
+    private int people;
     private final Runnable syncListener = this::reload;
 
     @Override
@@ -69,6 +71,7 @@ public class RecipeDetailActivity extends BaseActivity {
         if (!recipe.protein.isEmpty()) chips.add(com.yorkeskitchen.core.RecipeLook.emoji(recipe) + " " + recipe.protein);
         if (recipe.totalMinutes() > 0) chips.add("⏱ " + Ui.minutes(recipe.totalMinutes()));
         if (recipe.serves > 0) chips.add("🍽 Serves " + recipe.serves);
+        for (String c : recipe.collections) chips.add("📁 " + c);
         for (String label : chips) {
             com.google.android.material.chip.Chip chip = new com.google.android.material.chip.Chip(this);
             chip.setText(label);
@@ -164,6 +167,16 @@ public class RecipeDetailActivity extends BaseActivity {
         notes.setVisibility(recipe.notes.isEmpty() ? View.GONE : View.VISIBLE);
         notes.setText(recipe.notes);
 
+        // the note from last time you cooked it
+        TextView lastNote = findViewById(R.id.last_note);
+        com.yorkeskitchen.core.HistoryEntry withNote = null;
+        for (com.yorkeskitchen.core.HistoryEntry h : d.history) {
+            if (h.recipeId.equals(recipe.id) && !h.note.isEmpty()
+                    && (withNote == null || h.date.compareTo(withNote.date) > 0)) withNote = h;
+        }
+        lastNote.setVisibility(withNote == null ? View.GONE : View.VISIBLE);
+        if (withNote != null) lastNote.setText("📝  " + Ui.prettyDate(withNote.date) + ": " + withNote.note);
+
         int times = d.timesCooked(recipe.id);
         String last = d.lastCooked(recipe.id);
         ((TextView) findViewById(R.id.history)).setText(times == 0 ? "Not cooked yet"
@@ -175,10 +188,23 @@ public class RecipeDetailActivity extends BaseActivity {
      * and on the right its price from Trolley Trends, "not priced", or "staple".
      */
     private void showIngredients(KitchenData d) {
+        if (people == 0) people = recipe.serves > 0 ? Math.max(1, d.settings.householdSize) : 0;
+        TextView label = findViewById(R.id.people_label);
+        View minus = findViewById(R.id.people_minus), plus = findViewById(R.id.people_plus);
+        boolean canScale = recipe.serves > 0;
+        minus.setVisibility(canScale ? View.VISIBLE : View.GONE);
+        plus.setVisibility(canScale ? View.VISIBLE : View.GONE);
+        label.setText(canScale ? "For " + people : "");
+        minus.setOnClickListener(v -> { if (people > 1) { people--; showIngredients(d); } });
+        plus.setOnClickListener(v -> { if (people < 20) { people++; showIngredients(d); } });
+        // the recipe scaled to the number of people chosen
+        Recipe shown = canScale ? com.yorkeskitchen.core.Portions.scaled(recipe,
+                com.yorkeskitchen.core.Portions.factor(recipe, people, false)) : recipe;
+
         LinearLayout box = findViewById(R.id.ingredients);
         box.removeAllViews();
         boolean pricing = PriceSource.pricingOn(this);
-        java.util.List<com.yorkeskitchen.core.Pricing.Line> lines = PriceSource.breakdown(this, recipe);
+        java.util.List<com.yorkeskitchen.core.Pricing.Line> lines = PriceSource.breakdown(this, shown);
         if (lines.isEmpty()) {
             TextView none = new TextView(this);
             none.setText("None added");

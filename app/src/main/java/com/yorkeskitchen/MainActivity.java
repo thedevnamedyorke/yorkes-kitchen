@@ -15,6 +15,8 @@ import com.journeyapps.barcodescanner.ScanContract;
 import com.journeyapps.barcodescanner.ScanOptions;
 
 public class MainActivity extends BaseActivity {
+    /** A web link shared from the browser, to import as a recipe. */
+    public static final String EXTRA_IMPORT_URL = "import_url";
     private BottomNavigationView nav;
 
     private final ActivityResultLauncher<ScanOptions> scanHousehold = registerForActivityResult(
@@ -34,6 +36,7 @@ public class MainActivity extends BaseActivity {
         Sync sync = Sync.get(this);
         sync.start();
         Updates.cleanUp(this);
+        handleImport(getIntent());
         if (savedInstanceState == null) Updates.check(this, false);
         if (savedInstanceState == null) {
             showTab(R.id.nav_recipes);
@@ -64,6 +67,19 @@ public class MainActivity extends BaseActivity {
                 })
                 .setCancelable(false)
                 .show();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleImport(intent);
+    }
+
+    private void handleImport(Intent intent) {
+        String url = intent == null ? null : intent.getStringExtra(EXTRA_IMPORT_URL);
+        if (url == null || url.isEmpty()) return;
+        intent.removeExtra(EXTRA_IMPORT_URL);
+        WebImport.fetch(this, url);
     }
 
     /** Switches tab as if the user tapped it. */

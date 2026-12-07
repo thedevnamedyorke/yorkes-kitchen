@@ -154,6 +154,7 @@ public final class Codec {
         m.put("timeChoices", s.timeChoices);
         m.put("pantryLocations", s.pantryLocations);
         m.put("staples", s.staples);
+        m.put("householdSize", s.householdSize);
         m.put("maxMealsPerWeek", s.maxMealsPerWeek);
         m.put("defaultMealsPerWeek", s.defaultMealsPerWeek);
         m.put("avoidRepeatDays", s.avoidRepeatDays);
@@ -175,6 +176,7 @@ public final class Codec {
         }
         if (m.containsKey("pantryLocations")) s.pantryLocations = Json.strings(m, "pantryLocations");
         if (m.containsKey("staples")) s.staples = Json.strings(m, "staples");
+        s.householdSize = Json.integer(m, "householdSize", s.householdSize);
         s.maxMealsPerWeek = Json.integer(m, "maxMealsPerWeek", s.maxMealsPerWeek);
         s.defaultMealsPerWeek = Json.integer(m, "defaultMealsPerWeek", s.defaultMealsPerWeek);
         s.avoidRepeatDays = Json.integer(m, "avoidRepeatDays", s.avoidRepeatDays);
@@ -184,6 +186,15 @@ public final class Codec {
     }
 
     // ---------- recipes ----------
+
+    /** One recipe as JSON (to pass between screens, or to send to someone). */
+    public static Map<String, Object> recipeJson(Recipe r) {
+        return recipe(r);
+    }
+
+    public static Recipe recipeFromJson(String json) {
+        return recipeFrom(Json.obj(Json.parse(json)));
+    }
 
     static Map<String, Object> recipe(Recipe r) {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -214,6 +225,8 @@ public final class Codec {
         m.put("rating", r.rating);
         m.put("favourite", r.favourite);
         m.put("createdAt", r.createdAt);
+        m.put("collections", r.collections);
+        m.put("sourceUrl", r.sourceUrl);
         return m;
     }
 
@@ -252,6 +265,8 @@ public final class Codec {
         r.rating = Json.integer(m, "rating", 0);
         r.favourite = Json.bool(m, "favourite", false);
         r.createdAt = Json.lng(m, "createdAt", System.currentTimeMillis());
+        r.collections = Json.strings(m, "collections");
+        r.sourceUrl = Json.str(m, "sourceUrl", "");
         return r;
     }
 
@@ -266,6 +281,8 @@ public final class Codec {
             mm.put("recipeId", pm.recipeId);
             mm.put("cookedOn", pm.cookedOn);
             mm.put("day", pm.day);
+            mm.put("people", pm.people);
+            mm.put("doubleBatch", pm.doubleBatch);
             meals.add(mm);
         }
         m.put("meals", meals);
@@ -280,6 +297,8 @@ public final class Codec {
             PlannedMeal pm = new PlannedMeal(Json.str(mm, "recipeId", ""));
             pm.cookedOn = Json.str(mm, "cookedOn", "");
             pm.day = Json.str(mm, "day", "");
+            pm.people = Json.integer(mm, "people", 0);
+            pm.doubleBatch = Json.bool(mm, "doubleBatch", false);
             p.meals.add(pm);
         }
         return p;
@@ -292,6 +311,7 @@ public final class Codec {
         m.put("recipeName", h.recipeName);
         m.put("date", h.date);
         m.put("rating", h.rating);
+        m.put("note", h.note);
         return m;
     }
 
@@ -302,6 +322,7 @@ public final class Codec {
         h.recipeName = Json.str(m, "recipeName", "");
         h.date = Json.str(m, "date", "");
         h.rating = Json.integer(m, "rating", 0);
+        h.note = Json.str(m, "note", "");
         return h;
     }
 

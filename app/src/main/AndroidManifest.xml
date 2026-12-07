@@ -30,7 +30,20 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true" />
+            android:exported="true"
+            android:launchMode="singleTop" />
+
+        <!-- "Share → Yorke's Kitchen" from the browser adds the recipe on that page -->
+        <activity
+            android:name=".ShareReceiver"
+            android:exported="true"
+            android:label="Add to Yorke's Kitchen">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
 
         <!-- One home-screen icon per theme. Themes.java turns on the chosen one. -->
         <activity-alias

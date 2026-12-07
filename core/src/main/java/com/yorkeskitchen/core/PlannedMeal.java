@@ -7,6 +7,10 @@ public class PlannedMeal {
     public String cookedOn = "";
     /** Day you plan to have it (yyyy-MM-dd), or empty for "some time this week". */
     public String day = "";
+    /** How many people it's for; 0 means the household size from Settings. */
+    public int people;
+    /** Cook twice as much and keep half (it goes in the kitchen as a ready meal). */
+    public boolean doubleBatch;
 
     public PlannedMeal() {}
 

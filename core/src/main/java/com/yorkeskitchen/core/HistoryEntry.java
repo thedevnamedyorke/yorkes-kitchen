@@ -10,4 +10,6 @@ public class HistoryEntry {
     public String date = "";
     /** Stars given for this time, 0 if not rated. */
     public int rating;
+    /** "Less chilli next time": shown when you cook it again. */
+    public String note = "";
 }

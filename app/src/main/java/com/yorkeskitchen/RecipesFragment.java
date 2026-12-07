@@ -47,6 +47,9 @@ public class RecipesFragment extends TabFragment {
         labels.add(ALL);
         labels.add(FAVOURITES);
         labels.add(NEVER);
+        java.util.Set<String> collections = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (Recipe r : data().recipes) collections.addAll(r.collections);
+        for (String c : collections) labels.add("📁 " + c);
         labels.addAll(data().settings.proteins);
         for (String l : labels) Ui.chip(chips, l, l.equals(filter));
         chips.setOnCheckedStateChangeListener((group, ids) -> {
@@ -61,6 +64,8 @@ public class RecipesFragment extends TabFragment {
 
         showFab("Add recipe", v -> Sheet.of(requireContext(), "Add a recipe",
                         "Photograph it and the app fills in the details for you to check.")
+                .action("🔗", "From a web link", "BBC Good Food and most recipe sites", () ->
+                        WebImport.askForLink(requireActivity()))
                 .action("📷", "Take a photo of it", () -> addRecipe("camera"))
                 .action("🖼", "Choose a photo from the gallery", () -> addRecipe("gallery"))
                 .action("⌨", "Type it in", () -> addRecipe(""))
@@ -117,6 +122,11 @@ public class RecipesFragment extends TabFragment {
         if (filter.equals(ALL)) return true;
         if (filter.equals(FAVOURITES)) return r.favourite;
         if (filter.equals(NEVER)) return d.timesCooked(r.id) == 0;
+        if (filter.startsWith("📁 ")) {
+            String c = filter.substring(3);
+            for (String x : r.collections) if (x.equalsIgnoreCase(c)) return true;
+            return false;
+        }
         return filter.equalsIgnoreCase(r.protein);
     }
 

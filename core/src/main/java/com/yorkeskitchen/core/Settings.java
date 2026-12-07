@@ -24,6 +24,8 @@ public class Settings {
             "oil", "olive oil", "sweetener", "stock cube", "garlic granules", "mixed herbs",
             "dried oregano", "chilli flakes", "paprika", "cumin", "ground cumin"));
 
+    /** People you usually cook for; recipes are scaled to this. */
+    public int householdSize = 2;
     public int maxMealsPerWeek = 5;
     public int defaultMealsPerWeek = 3;
     /** Wizard skips meals cooked within this many days, unless you ask for repeats. */

@@ -25,6 +25,10 @@ public class Recipe {
     public int rating;
     public boolean favourite;
     public long createdAt = System.currentTimeMillis();
+    /** Your own groups, e.g. "Fakeaways", "Sunday dinners". */
+    public List<String> collections = new ArrayList<>();
+    /** Web page it was imported from, if any. */
+    public String sourceUrl = "";
 
     /** Every page of the original recipe that was photographed. */
     public List<String> pagePhotos() {
@@ -44,6 +48,8 @@ public class Recipe {
         r.method.addAll(method);
         r.notes = notes; r.photoPath = photoPath; r.extraPhotos.addAll(extraPhotos); r.dishPhotoPath = dishPhotoPath; r.rating = rating; r.favourite = favourite;
         r.createdAt = createdAt;
+        r.collections.addAll(collections);
+        r.sourceUrl = sourceUrl;
         return r;
     }
 }

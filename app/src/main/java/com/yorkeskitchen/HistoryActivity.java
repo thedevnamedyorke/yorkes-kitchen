@@ -31,7 +31,8 @@ public class HistoryActivity extends ListActivity {
             Recipe r = d.recipe(h.recipeId);
             Runnable open = r == null ? null : () -> startActivity(
                     new Intent(this, RecipeDetailActivity.class).putExtra(RecipeDetailActivity.EXTRA_ID, r.id));
-            rows.add(Row.item(h.recipeName, Ui.prettyDate(h.date), Ui.stars(h.rating), open)
+            rows.add(Row.item(h.recipeName, Ui.prettyDate(h.date) + (h.note.isEmpty() ? "" : " · 📝 " + h.note),
+                    Ui.stars(h.rating), open)
                     .longClick(() -> Ui.confirm(this, "Remove this entry?",
                             h.recipeName + " on " + Ui.prettyDate(h.date), "Remove", () -> {
                                 d.history.remove(h);

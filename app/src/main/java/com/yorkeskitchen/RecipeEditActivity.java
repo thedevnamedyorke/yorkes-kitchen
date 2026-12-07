@@ -48,6 +48,10 @@ public class RecipeEditActivity extends BaseActivity {
     public static final String EXTRA_ID = "recipe_id";
     /** "camera", "gallery" or empty: what to open straight away for a new recipe. */
     public static final String EXTRA_START = "start";
+    /** A recipe read from a web page (JSON), to check and save. */
+    public static final String EXTRA_IMPORT = "import";
+    /** Its picture, already downloaded. */
+    public static final String EXTRA_IMPORT_PHOTO = "import_photo";
 
     private static final String STATE_CAMERA_URI = "camera_uri";
     private static final String STATE_SCANNED = "scanned";
@@ -61,7 +65,7 @@ public class RecipeEditActivity extends BaseActivity {
     /** Photos of each page scanned this time, kept as the recipe's reference pictures. */
     private ArrayList<String> pendingPages = new ArrayList<>();
 
-    private EditText name, prep, cook, serves, ingredients, method, notes;
+    private EditText name, prep, cook, serves, ingredients, method, notes, collections;
     private MaterialAutoCompleteTextView cuisine, protein;
     private View progress;
     private MaterialButton takePhoto, fromGallery, fixText;
@@ -96,6 +100,12 @@ public class RecipeEditActivity extends BaseActivity {
         Recipe existing = d.recipe(getIntent().getStringExtra(EXTRA_ID));
         isNew = existing == null;
         recipe = isNew ? new Recipe() : existing.copy();
+        String imported = getIntent().getStringExtra(EXTRA_IMPORT);
+        if (isNew && imported != null) {
+            recipe = com.yorkeskitchen.core.Codec.recipeFromJson(imported);
+            String pic = getIntent().getStringExtra(EXTRA_IMPORT_PHOTO);
+            if (pic != null && !pic.isEmpty()) recipe.dishPhotoPath = pic;
+        }
         setTitle(isNew ? "New recipe" : "Edit recipe");
 
         name = findViewById(R.id.name);
@@ -107,6 +117,21 @@ public class RecipeEditActivity extends BaseActivity {
         ingredients = findViewById(R.id.ingredients);
         method = findViewById(R.id.method);
         notes = findViewById(R.id.notes);
+        collections = findViewById(R.id.collections);
+        // tap a collection you've used before to add it
+        com.google.android.material.chip.ChipGroup known = findViewById(R.id.collection_chips);
+        java.util.Set<String> all = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (Recipe r : d.recipes) all.addAll(r.collections);
+        for (String c : all) {
+            com.google.android.material.chip.Chip chip = new com.google.android.material.chip.Chip(this);
+            chip.setText("+ " + c);
+            chip.setOnClickListener(v -> {
+                String now = Ui.text(collections);
+                for (String x : now.split(",")) if (x.trim().equalsIgnoreCase(c)) return;
+                collections.setText(now.isEmpty() ? c : now + ", " + c);
+            });
+            known.addView(chip);
+        }
         progress = findViewById(R.id.progress);
         takePhoto = findViewById(R.id.take_photo);
         fromGallery = findViewById(R.id.from_gallery);
@@ -267,6 +292,7 @@ public class RecipeEditActivity extends BaseActivity {
 
     private void reparse() {
         Recipe parsed = RecipeTextParser.parse(scanned.toString(), Store.get(this).settings);
+        for (String c : Ui.text(collections).split(",")) if (!c.trim().isEmpty()) parsed.collections.add(c.trim());
         // keep anything already typed in the notes, plus any note found in the scan
         String typed = Ui.text(notes);
         if (!typed.isEmpty() && !typed.contains(parsed.notes)) {
@@ -364,6 +390,7 @@ public class RecipeEditActivity extends BaseActivity {
         ingredients.setText(ing.toString().trim());
         method.setText(String.join("\n", r.method));
         notes.setText(r.notes);
+        collections.setText(String.join(", ", r.collections));
     }
 
     private void save() {
@@ -392,6 +419,11 @@ public class RecipeEditActivity extends BaseActivity {
             if (!step.isEmpty()) recipe.method.add(step);
         }
         recipe.notes = Ui.text(notes);
+        recipe.collections.clear();
+        for (String c : Ui.text(collections).split(",")) {
+            String t = c.trim();
+            if (!t.isEmpty() && !recipe.collections.contains(t)) recipe.collections.add(t);
+        }
         recipe.cuisine = Ui.text(cuisine).isEmpty() ? Guesser.cuisine(recipe, d.settings.cuisines) : Ui.text(cuisine);
         recipe.protein = Ui.text(protein).isEmpty() ? Guesser.protein(recipe, d.settings.proteins) : Ui.text(protein);
         if (!pendingPages.isEmpty()) {
@@ -428,6 +460,7 @@ public class RecipeEditActivity extends BaseActivity {
                 .setTitle("Leave without saving?")
                 .setPositiveButton("Leave", (d, w) -> {
                     for (String path : pendingPages) Photos.delete(path);
+                    if (isNew) Photos.delete(recipe.dishPhotoPath); // a picture from a web import
                     finish();
                 })
                 .setNegativeButton("Keep editing", null)

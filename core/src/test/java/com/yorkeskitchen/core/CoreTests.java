@@ -31,6 +31,8 @@ public final class CoreTests {
         priceFixes();
         dishArt();
         bothShopping();
+        portionsAndAutoPlan();
+        webImport();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -167,6 +169,7 @@ public final class CoreTests {
         d.plan.meals.add(new PlannedMeal("bolognese"));
         PantryItem mince = new PantryItem(); mince.name = "beef mince"; mince.location = "Freezer";
         d.pantry.add(mince);
+        d.settings.householdSize = 4; // the tikka serves 4, so no scaling here
         List<ShoppingItem> items = ShoppingList.build(d);
         ShoppingItem tomatoes = find(items, "tomato");
         yes(tomatoes != null, "tomatoes listed");
@@ -452,6 +455,81 @@ public final class CoreTests {
         KitchenData other = new KitchenData();
         SyncParts.apply(other, SyncParts.STATE, SyncParts.STATE_ID, SyncParts.split(d).get(SyncParts.STATE).get(SyncParts.STATE_ID));
         eq(true, other.priceOverrides.get(lemon.ingredient).ignore, "fixes sync to the other phone");
+    }
+
+    static void webImport() {
+        // An invented page laid out the way recipe sites describe recipes for search engines
+        String html = "<html><head><title>x</title>"
+                + "<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":["
+                + "{\"@type\":\"WebSite\",\"name\":\"Example\"},"
+                + "{\"@type\":[\"Recipe\"],\"name\":\"Speedy Prawn &amp; Pea Risotto\","
+                + "\"image\":[{\"@type\":\"ImageObject\",\"url\":\"https://example.com/risotto.jpg\"}],"
+                + "\"prepTime\":\"PT10M\",\"cookTime\":\"PT1H5M\",\"recipeYield\":\"Serves 4\","
+                + "\"recipeCuisine\":\"italian\","
+                + "\"recipeIngredient\":[\"300g risotto rice\",\"200g frozen peas\",\"&frac12; lemon, juiced\"],"
+                + "\"recipeInstructions\":[{\"@type\":\"HowToSection\",\"name\":\"Method\",\"itemListElement\":["
+                + "{\"@type\":\"HowToStep\",\"text\":\"Soften the onion.\"},"
+                + "{\"@type\":\"HowToStep\",\"text\":\"Add the rice &amp; stock, <b>stirring</b>.\"}]}]}"
+                + "]}</script></head><body></body></html>";
+        RecipeWebParser.Imported im = RecipeWebParser.fromHtml(html, "https://example.com/risotto", new Settings());
+        yes(im != null, "found the recipe");
+        eq("Speedy Prawn & Pea Risotto", im.recipe.name, "name with & decoded");
+        eq(3, im.recipe.ingredients.size(), "ingredients");
+        eq(0.5, im.recipe.ingredients.get(2).quantity, "½ read");
+        eq(2, im.recipe.method.size(), "steps inside a section");
+        eq("Add the rice & stock, stirring.", im.recipe.method.get(1), "tags removed");
+        eq(10, im.recipe.prepMinutes, "prep");
+        eq(65, im.recipe.cookMinutes, "cook");
+        eq(4, im.recipe.serves, "serves");
+        eq("Italian", im.recipe.cuisine, "cuisine matched to your list");
+        eq("Seafood", im.recipe.protein, "protein guessed");
+        eq("https://example.com/risotto.jpg", im.imageUrl, "picture");
+        eq(null, RecipeWebParser.fromHtml("<html>no recipe here</html>", "u", new Settings()), "no recipe, null");
+        String plain = "<script type='application/ld+json'>[{\"@type\":\"Recipe\",\"name\":\"Soup\","
+                + "\"recipeInstructions\":\"1. Chop.\\n2. Boil.\"}]</script>";
+        eq(2, RecipeWebParser.fromHtml(plain, "u", new Settings()).recipe.method.size(), "steps from plain text");
+    }
+
+    static void portionsAndAutoPlan() {
+        Recipe tikka = RecipeTextParser.parse(PHOTO, new Settings()); // serves 4
+        Recipe forTwo = Portions.scaled(tikka, Portions.factor(tikka, 2, false));
+        eq(2, forTwo.serves, "serves 2");
+        eq(250.0, forTwo.ingredients.get(3).quantity, "500g chicken halved");
+        eq("250g skinless chicken breasts, cut into chunks", forTwo.ingredients.get(3).text, "line rewritten");
+        eq("Salt and pepper", forTwo.ingredients.get(7).text, "no amount, unchanged");
+        eq(1.0, Portions.factor(tikka, 2, true), "double batch for 2 = the whole recipe (4 portions)");
+        Recipe unknown = new Recipe();
+        eq(1.0, Portions.factor(unknown, 6, false), "no 'serves', left as written");
+
+        PlannedMeal m = new PlannedMeal("x");
+        Settings s = new Settings();
+        eq(2, Portions.people(m, s), "household size by default");
+        m.people = 5;
+        eq(5, Portions.people(m, s), "meal's own number");
+
+        KitchenData d = sampleData();
+        d.settings.householdSize = 2;
+        d.plan = new WeekPlan();
+        PlannedMeal t = new PlannedMeal("tikka");
+        d.plan.meals.add(t);
+        eq("250g", find(ShoppingList.build(d), "chicken breast").amount, "shopping scaled to 2 people");
+        t.doubleBatch = true;
+        eq("500g", find(ShoppingList.build(d), "chicken breast").amount, "double batch buys twice as much");
+
+        KitchenData k = sampleData();
+        PantryItem salmon = new PantryItem(); salmon.name = "salmon"; k.pantry.add(salmon);
+        List<PlannedMeal> week = Planner.autoWeek(k, 3, LocalDate.parse("2026-12-08"), new Random(4));
+        eq(3, week.size(), "three meals");
+        eq("2026-12-08", week.get(0).day, "starts on the first day");
+        eq("2026-12-10", week.get(2).day, "one a day");
+        eq("salmon", week.get(0).recipeId, "uses what's in the kitchen first");
+        eq(2, Planner.autoWeek(k, 2, LocalDate.parse("2026-12-08"), new Random(1)).size(), "asks for 2, gets 2");
+
+        Recipe withExtras = new Recipe();
+        withExtras.collections.add("Fakeaways"); withExtras.sourceUrl = "https://example.com/r";
+        Recipe back = Codec.recipeFrom(Json.obj(Json.parse(Json.write(Codec.recipe(withExtras)))));
+        eq("Fakeaways", back.collections.get(0), "collections saved");
+        eq("https://example.com/r", back.sourceUrl, "source saved");
     }
 
     static void bothShopping() {

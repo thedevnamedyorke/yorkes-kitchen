@@ -87,6 +87,8 @@ public class SettingsActivity extends ListActivity {
                 editList("Always in the cupboard", s.staples)));
 
         rows.add(Row.header("Planning"));
+        rows.add(Row.item("People you cook for", s.householdSize + " · recipes and shopping scale to this", "", () ->
+                editNumber("People you cook for", s.householdSize, 1, 20, v -> s.householdSize = v)));
         rows.add(Row.item("Most meals in a week", String.valueOf(s.maxMealsPerWeek), "", () ->
                 editNumber("Most meals in a week", s.maxMealsPerWeek, 1, 14, v -> {
                     s.maxMealsPerWeek = v;

@@ -15,7 +15,8 @@ public final class ShoppingList {
             for (PlannedMeal m : data.plan.meals) {
                 if (m.isCooked()) continue;
                 Recipe r = data.recipe(m.recipeId);
-                if (r != null) recipes.add(r);
+                // scaled to the people eating, doubled for batch cooking
+                if (r != null) recipes.add(Portions.scaled(r, Portions.factor(r, m, data.settings)));
             }
         }
         return build(recipes, data.pantry, data.settings);
