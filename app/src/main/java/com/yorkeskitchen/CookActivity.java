@@ -108,6 +108,10 @@ public class CookActivity extends BaseActivity {
         }
 
         findViewById(R.id.done).setOnClickListener(v -> markCooked());
+        ((com.google.android.material.button.MaterialButton) findViewById(R.id.step_mode)).setText(
+                StepsActivity.handsFree(this) ? "▶  Hands-free: steps read aloud" : "▶  Step by step, big text");
+        findViewById(R.id.step_mode).setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, StepsActivity.class).putExtra(StepsActivity.EXTRA_ID, recipe.id)));
     }
 
     private void startTimer(int minutes) {

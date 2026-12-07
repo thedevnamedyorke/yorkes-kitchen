@@ -70,6 +70,14 @@ public class SettingsActivity extends ListActivity {
         rows.add(Row.item("Products & prices", "See every price, and your own fixes", "",
                 () -> startActivity(new android.content.Intent(this, PricesActivity.class))));
 
+        rows.add(Row.header("Cooking"));
+        Row hands = Row.item("Hands-free cooking", "Step by step reads each step aloud; say \"next\", \"back\", "
+                + "\"repeat\" or \"timer\"", "", null);
+        hands.checkable = true;
+        hands.checked = StepsActivity.handsFree(this);
+        hands.onCheck = on -> StepsActivity.setHandsFree(this, on);
+        rows.add(hands);
+
         rows.add(Row.header("Reminders"));
         rows.add(Row.item("Meal reminders", ReminderScheduler.describe(this)
                 + "\nFor meals with a day set on This week", "", this::editReminders));

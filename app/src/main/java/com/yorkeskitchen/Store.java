@@ -51,6 +51,7 @@ public final class Store {
         File file = new File(dir, FILE);
         // the plan may have changed, so the next meal reminder may have too
         ReminderScheduler.schedule(app);
+        TonightWidget.refresh(app);
         try {
             writeText(tmp, Codec.toJson(data));
             if (file.exists()) {

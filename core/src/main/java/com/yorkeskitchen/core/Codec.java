@@ -13,6 +13,7 @@ public final class Codec {
     public static final String APP = "yorkes-kitchen";
     public static final String KIND_SETTINGS = "settings";
     public static final String KIND_EVERYTHING = "everything";
+    public static final String KIND_RECIPE = "recipe";
 
     private Codec() {}
 
@@ -186,6 +187,27 @@ public final class Codec {
     }
 
     // ---------- recipes ----------
+
+    /** A single recipe to send to someone else's Yorke's Kitchen. Photos aren't included. */
+    public static String recipeFile(Recipe r) {
+        Recipe shared = r.copy();
+        shared.photoPath = "";
+        shared.extraPhotos.clear();
+        shared.dishPhotoPath = "";
+        shared.rating = 0;
+        shared.favourite = false;
+        Map<String, Object> m = envelope(KIND_RECIPE);
+        m.put("recipe", recipe(shared));
+        return Json.write(m);
+    }
+
+    /** The recipe in a file made by recipeFile. Throws IllegalArgumentException if it isn't one. */
+    public static Recipe recipeFromFile(String json) {
+        Map<String, Object> m = Json.obj(Json.parse(json));
+        checkEnvelope(m);
+        if (!KIND_RECIPE.equals(Json.str(m, "kind", ""))) throw new IllegalArgumentException("This file isn't a recipe");
+        return recipeFrom(Json.obj(m.get("recipe")));
+    }
 
     /** One recipe as JSON (to pass between screens, or to send to someone). */
     public static Map<String, Object> recipeJson(Recipe r) {

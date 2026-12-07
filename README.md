@@ -21,6 +21,15 @@ losing weight the Slimming World way.
   roughly what they cost from the prices you've paid. No Trolley Trends, no prices shown.
 - **Updates**: the app tells you when there's a new version and installs it; the
   download is deleted afterwards.
+- **Plan it for me**: dinners for the next few days with days set, mixing cuisines and
+  using up the fridge first. People per meal, portion scaling and "make double".
+- **Add from a web link**, or Share → Yorke's Kitchen from the browser.
+- **Recipe cards**: print an A4 card, share it as a PDF or picture, or send the recipe
+  to someone else's Yorke's Kitchen.
+- **Notes for next time**, **collections**, **barcode scanning** for the kitchen.
+- **Step by step** cooking in big text; optional hands-free: steps read aloud, say
+  "next", "back", "repeat" or "timer".
+- **Home-screen widget**: tonight's meal and what to take out of the freezer.
 - **Timers**: "simmer for 20 mins" in a step becomes a button that starts a timer.
 - **Cook**: pick a meal from this week and get just what you need and the method,
   in big text, with the screen kept on.

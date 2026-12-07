@@ -61,6 +61,7 @@ public final class Updates {
         }
         // photos are copied into the app's own folder when used, so these are just leftovers
         deleteOld(new File(c.getCacheDir(), "scans"), 24L * 60 * 60 * 1000);
+        deleteOld(new File(c.getCacheDir(), "share"), 24L * 60 * 60 * 1000); // recipe cards you've shared
     }
 
     private static void deleteApks(File dir, int depth) {

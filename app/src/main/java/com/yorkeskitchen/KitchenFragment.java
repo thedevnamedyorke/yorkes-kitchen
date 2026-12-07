@@ -20,6 +20,10 @@ import java.util.Set;
 
 /** What's in the fridge, freezer and cupboard, plus meals already cooked and stored. */
 public class KitchenFragment extends TabFragment {
+    private final androidx.activity.result.ActivityResultLauncher<com.journeyapps.barcodescanner.ScanOptions> scanBarcode =
+            registerForActivityResult(new com.journeyapps.barcodescanner.ScanContract(), result -> {
+                if (result.getContents() != null) lookUp(result.getContents());
+            });
 
     @Override
     protected void setUp() {
@@ -32,6 +36,11 @@ public class KitchenFragment extends TabFragment {
 
         showFab("Add", v -> Sheet.of(requireContext(), "Add to the kitchen")
                 .action("🥕", "Ingredients", "Fridge, freezer or cupboard", () -> editItem(null))
+                .action("▥", "Scan a barcode", "Point the camera at the packet", () -> {
+                    com.journeyapps.barcodescanner.ScanOptions o = SyncDialogs.scanOptions("Point at the barcode on the packet");
+                    o.setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.PRODUCT_CODE_TYPES);
+                    scanBarcode.launch(o);
+                })
                 .action("🍲", "A ready meal", "Already cooked: leftovers, batch cooking", () -> editPrepared(null))
                 .show());
     }
@@ -87,16 +96,50 @@ public class KitchenFragment extends TabFragment {
                 .show();
     }
 
+    /** Finds the product's name online (Open Food Facts), then opens the add form with it filled in. */
+    private void lookUp(String barcode) {
+        Ui.toast(requireContext(), "Looking up the barcode…");
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        new Thread(() -> {
+            String name = "", size = "";
+            try {
+                java.net.HttpURLConnection con = (java.net.HttpURLConnection)
+                        new java.net.URL(com.yorkeskitchen.core.Barcodes.lookupUrl(barcode)).openConnection();
+                con.setConnectTimeout(8000);
+                con.setReadTimeout(8000);
+                con.setRequestProperty("User-Agent", "YorkesKitchen/1.0 (family meal planner)");
+                String json;
+                try (java.io.InputStream in = con.getInputStream()) {
+                    json = Store.readText(in);
+                }
+                name = com.yorkeskitchen.core.Barcodes.nameFrom(json);
+                size = com.yorkeskitchen.core.Barcodes.quantityFrom(json);
+            } catch (Exception ignored) {
+                // offline or unknown: type it in
+            }
+            String n = name, q = size;
+            main.post(() -> {
+                if (!isAdded()) return;
+                if (n.isEmpty()) Ui.toast(requireContext(), "Couldn't find that product. Type its name in.");
+                editItem(null, n, q);
+            });
+        }).start();
+    }
+
     private void editItem(PantryItem existing) {
+        editItem(existing, "", "");
+    }
+
+    private void editItem(PantryItem existing, String presetName, String presetAmount) {
         KitchenData d = data();
         LinearLayout form = Ui.form(requireContext());
         TextInputEditText name = Ui.textField(form,
                 existing == null ? "What is it? (add several with commas)" : "What is it?",
-                existing == null ? "" : existing.name);
+                existing == null ? presetName : existing.name);
         MaterialAutoCompleteTextView where = Ui.dropDown(form, "Where", existing == null
                 ? (d.settings.pantryLocations.isEmpty() ? "Fridge" : d.settings.pantryLocations.get(0))
                 : existing.location, d.settings.pantryLocations);
-        TextInputEditText amount = Ui.textField(form, "How much (optional)", existing == null ? "" : existing.amount);
+        TextInputEditText amount = Ui.textField(form, "How much (optional)", existing == null ? presetAmount : existing.amount);
 
         new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(existing == null ? "Add ingredients" : "Edit")

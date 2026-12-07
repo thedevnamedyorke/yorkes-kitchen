@@ -22,7 +22,7 @@ import com.yorkeskitchen.core.Recipe;
 
 public class RecipeDetailActivity extends BaseActivity {
     public static final String EXTRA_ID = "recipe_id";
-    private static final int MENU_EDIT = 1, MENU_DELETE = 2;
+    private static final int MENU_EDIT = 1, MENU_DELETE = 2, MENU_SHARE = 3;
 
     private Recipe recipe;
     /** People the ingredients are shown for (the − / + buttons). 0 until first shown. */
@@ -348,7 +348,8 @@ public class RecipeDetailActivity extends BaseActivity {
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         menu.add(0, MENU_EDIT, 0, "Edit").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-        menu.add(0, MENU_DELETE, 1, "Delete");
+        menu.add(0, MENU_SHARE, 1, "Share or print").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+        menu.add(0, MENU_DELETE, 2, "Delete");
         return true;
     }
 
@@ -360,6 +361,10 @@ public class RecipeDetailActivity extends BaseActivity {
         }
         if (item.getItemId() == MENU_EDIT) {
             startActivity(new Intent(this, RecipeEditActivity.class).putExtra(RecipeEditActivity.EXTRA_ID, recipe.id));
+            return true;
+        }
+        if (item.getItemId() == MENU_SHARE) {
+            RecipeShare.show(this, recipe);
             return true;
         }
         if (item.getItemId() == MENU_DELETE) {

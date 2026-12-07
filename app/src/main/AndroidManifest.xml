@@ -16,7 +16,16 @@
 
     <queries>
         <provider android:authorities="com.trolleytrends.prices" />
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
+
+    <!-- Hands-free cooking (optional): listen for "next", "back", "repeat" -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Start a kitchen timer in the phone's clock app from a recipe step -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
@@ -32,6 +41,25 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop" />
+
+        <!-- Opening a recipe file someone sent you adds it -->
+        <activity
+            android:name=".OpenRecipeFile"
+            android:exported="true"
+            android:label="Add to Yorke's Kitchen">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/json" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" />
+            </intent-filter>
+        </activity>
 
         <!-- "Share → Yorke's Kitchen" from the browser adds the recipe on that page -->
         <activity
@@ -114,11 +142,24 @@
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".WizardActivity" android:label="Plan this week" />
         <activity android:name=".CookActivity" android:label="Cook" />
+        <activity android:name=".StepsActivity" android:label="Step by step" />
         <activity android:name=".HistoryActivity" android:label="What we had" />
         <activity android:name=".WhatCanIMakeActivity" android:label="What can I make?" />
         <activity android:name=".SettingsActivity" android:label="Settings" />
         <activity android:name=".StatsActivity" android:label="Stats" />
         <activity android:name=".PricesActivity" android:label="Products &amp; prices" />
+
+        <receiver
+            android:name=".TonightWidget"
+            android:exported="true"
+            android:label="Tonight's meal">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tonight_info" />
+        </receiver>
 
         <receiver
             android:name=".ReminderScheduler"

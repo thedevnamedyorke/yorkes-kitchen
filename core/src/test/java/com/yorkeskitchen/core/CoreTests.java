@@ -33,6 +33,7 @@ public final class CoreTests {
         bothShopping();
         portionsAndAutoPlan();
         webImport();
+        batchTwo();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -455,6 +456,40 @@ public final class CoreTests {
         KitchenData other = new KitchenData();
         SyncParts.apply(other, SyncParts.STATE, SyncParts.STATE_ID, SyncParts.split(d).get(SyncParts.STATE).get(SyncParts.STATE_ID));
         eq(true, other.priceOverrides.get(lemon.ingredient).ignore, "fixes sync to the other phone");
+    }
+
+    static void batchTwo() {
+        Recipe r = RecipeTextParser.parse(PHOTO, new Settings());
+        r.dishPhotoPath = "/mine.jpg"; r.rating = 5;
+        String file = Codec.recipeFile(r);
+        eq("recipe", Codec.kindOf(file), "recipe file kind");
+        Recipe back = Codec.recipeFromFile(file);
+        eq(r.name, back.name, "recipe travels");
+        eq("", back.dishPhotoPath, "photos stay home");
+        eq(0, back.rating, "your stars stay home");
+        boolean threw = false;
+        try { Codec.recipeFromFile(Codec.settingsToJson(new Settings())); } catch (IllegalArgumentException e) { threw = true; }
+        yes(threw, "settings file isn't a recipe");
+
+        String off = "{\"code\":\"5000000000000\",\"status\":1,\"product\":{\"product_name\":\"Chopped  Tomatoes\",\"quantity\":\"400 g\"}}";
+        eq("Chopped Tomatoes", Barcodes.nameFrom(off), "barcode name");
+        eq("400 g", Barcodes.quantityFrom(off), "barcode quantity");
+        eq("", Barcodes.nameFrom("{\"status\":0}"), "unknown barcode");
+        yes(Barcodes.lookupUrl("50-00 1").contains("/product/50001.json"), "digits only");
+
+        KitchenData d = sampleData();
+        LocalDate today = LocalDate.parse("2026-12-07");
+        eq(null, Tonight.pick(d, today), "nothing planned");
+        d.plan = new WeekPlan();
+        PlannedMeal a = new PlannedMeal("salmon"); a.day = "2026-12-09"; d.plan.meals.add(a);
+        PlannedMeal b = new PlannedMeal("tikka"); d.plan.meals.add(b);
+        PlannedMeal c = new PlannedMeal("bolognese"); c.day = "2026-12-06"; d.plan.meals.add(c); // missed
+        eq("salmon", Tonight.pick(d, today).recipe.id, "next dated meal");
+        eq("Wed 9 Dec", Tonight.pick(d, today).when, "its day");
+        a.day = "2026-12-07";
+        eq("Tonight", Tonight.pick(d, today).when, "tonight");
+        a.cookedOn = "2026-12-07";
+        eq("Next up", Tonight.pick(d, today).when, "then the undated one");
     }
 
     static void webImport() {
