@@ -68,4 +68,6 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.1.2"))
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-auth")
+    // Update alerts for the family (Firebase App Distribution), see docs/updates-setup.md
+    implementation("com.google.firebase:firebase-appdistribution:16.0.0-beta12")
 }

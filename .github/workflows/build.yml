@@ -12,6 +12,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Set up in docs/updates-setup.md. Without it, builds still go to GitHub releases.
+      HAS_FIREBASE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -54,3 +57,17 @@ jobs:
             Built from ${{ github.sha }}.
           files: out/*.apk
           make_latest: true
+
+      - name: Send to the family (Firebase App Distribution)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.HAS_FIREBASE == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          KEY="$RUNNER_TEMP/firebase-key.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$KEY"
+          GOOGLE_APPLICATION_CREDENTIALS="$KEY" npx --yes firebase-tools appdistribution:distribute \
+            "out/YorkesKitchen-${{ steps.apk.outputs.version }}.apk" \
+            --app "1:244784349305:android:fa8e2a0c7bd899f35a94a8" \
+            --groups "family" \
+            --release-notes "$(git log -1 --pretty=%s)"
+          rm -f "$KEY"

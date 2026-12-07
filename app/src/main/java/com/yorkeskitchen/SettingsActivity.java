@@ -145,6 +145,10 @@ public class SettingsActivity extends ListActivity {
         rows.add(Row.header("About"));
         rows.add(Row.item("Yorke's Kitchen", "Version " + versionName() + " · tap to check for updates", "",
                 () -> Updates.check(this, true)));
+        rows.add(Row.item("Update alerts", Updates.alertsOn(this)
+                        ? "On: you'll be told when there's a new version"
+                        : "Tap to turn on (sign in once with the Google account you were invited with)", "",
+                () -> Updates.firebaseUpdate(this, true)));
         show(rows, "");
     }
 

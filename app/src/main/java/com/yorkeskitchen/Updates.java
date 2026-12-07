@@ -28,10 +28,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Checks GitHub for a newer release when the app opens. If there is one it offers to
- * update: the APK downloads into the app's own cache (not your Downloads folder), the
- * installer opens, and the file is deleted next time the app starts.
- * Only works while the repo's releases are public.
+ * Tells you when there's a new version and installs it.
+ *
+ * Main route: Firebase App Distribution. Once you've signed in as a tester (Settings →
+ * App updates, one time), it checks on every start, downloads and opens the installer.
+ * It works when the GitHub repo is private. See docs/updates-setup.md.
+ *
+ * Fallback while not signed in: the public GitHub release page, downloaded into the
+ * app's own cache. Either way, leftover APKs are deleted next time the app starts.
  */
 public final class Updates {
     private static final String LATEST = "https://api.github.com/repos/thedevnamedyorke/yorkes-kitchen/releases/latest";
@@ -49,8 +53,58 @@ public final class Updates {
     /** Deletes downloaded updates and old camera pictures. Call when the app starts. */
     public static void cleanUp(Context c) {
         deleteOld(new File(c.getCacheDir(), "updates"), 0);
+        // any APK left by an update, wherever it was saved
+        for (File dir : new File[]{c.getCacheDir(), c.getFilesDir(), c.getExternalFilesDir(null), c.getExternalCacheDir()}) {
+            deleteApks(dir, 2);
+        }
         // photos are copied into the app's own folder when used, so these are just leftovers
         deleteOld(new File(c.getCacheDir(), "scans"), 24L * 60 * 60 * 1000);
+    }
+
+    private static void deleteApks(File dir, int depth) {
+        if (dir == null || depth < 0) return;
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            if (f.isDirectory() && !f.getName().equals("photos")) deleteApks(f, depth - 1);
+            else if (f.getName().endsWith(".apk")) f.delete();
+        }
+    }
+
+    // ---------- Firebase App Distribution ----------
+
+    /** True once this phone has signed in to get update alerts. */
+    public static boolean alertsOn(Context c) {
+        if (!Sync.get(c).isAvailable()) return false;
+        try {
+            return com.google.firebase.appdistribution.FirebaseAppDistribution.getInstance().isTesterSignedIn();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Signs in (first time only, opens a Google sign-in page), then looks for an update
+     * and offers it. Firebase shows its own "New version available" box and progress.
+     */
+    public static void firebaseUpdate(Activity a, boolean saySo) {
+        try {
+            com.google.firebase.appdistribution.FirebaseAppDistribution fad =
+                    com.google.firebase.appdistribution.FirebaseAppDistribution.getInstance();
+            if (saySo) {
+                fad.signInTester()
+                        .onSuccessTask(v -> fad.checkForNewRelease())
+                        .addOnSuccessListener(release -> {
+                            if (release == null) Ui.toast(a, "You've got the latest version");
+                            else fad.updateIfNewReleaseAvailable();
+                        })
+                        .addOnFailureListener(e -> Ui.toast(a, "Couldn't check for updates: " + e.getMessage()));
+            } else {
+                fad.updateIfNewReleaseAvailable();
+            }
+        } catch (RuntimeException e) {
+            if (saySo) Ui.toast(a, "Update alerts aren't set up yet (see docs/updates-setup.md)");
+        }
     }
 
     private static void deleteOld(File dir, long olderThanMs) {
@@ -88,6 +142,10 @@ public final class Updates {
 
     /** Looks for an update. Shows a prompt if there is one; if {@code saySo}, also says when there isn't. */
     public static void check(Activity a, boolean saySo) {
+        if (alertsOn(a)) {
+            firebaseUpdate(a, saySo);
+            return;
+        }
         BACKGROUND.execute(() -> {
             Release r = latest();
             MAIN.post(() -> {
