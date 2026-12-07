@@ -171,7 +171,7 @@ public final class RecipeTextParser {
             if (c.isEmpty() || NOISE.matcher(c).matches()) continue;
             if (c.endsWith(":")) continue; // "For the sauce:"
             boolean continuation = current != null && Character.isLowerCase(c.charAt(0))
-                    && !STARTS_WITH_AMOUNT.matcher(c).find();
+                    && !STARTS_WITH_AMOUNT.matcher(c).find() && !c.matches(".*\\d.*");
             if (continuation) {
                 current = current + " " + c;
             } else {
@@ -271,10 +271,23 @@ public final class RecipeTextParser {
      */
     static List<String> portionTable(List<String> lines, Recipe r, Settings settings) {
         List<Integer> portions = new ArrayList<>();
-        for (String l : lines) {
-            if (!PORTIONS_LINE.matcher(l.trim()).matches()) continue;
+        java.util.Set<Integer> header = new java.util.HashSet<>();
+        for (int i = 0; i < lines.size(); i++) {
+            String l = lines.get(i).trim();
+            if (!PORTIONS_LINE.matcher(l).matches()) continue;
             Matcher m = PORTIONS.matcher(l);
             while (m.find()) portions.add(Integer.parseInt(m.group(1)));
+            header.add(i);
+        }
+        // read in pieces: "(allergens 2 4" then "in bold) portions portions"
+        for (int i = 0; i + 1 < lines.size() && portions.size() < 2; i++) {
+            List<Integer> found = jumbledHeader(lines.get(i).trim() + " " + lines.get(i + 1).trim());
+            if (found.size() >= 2) {
+                portions.clear();
+                portions.addAll(found);
+                header.add(i);
+                header.add(i + 1);
+            }
         }
         if (portions.size() < 2) return lines;
         int col = portions.indexOf(settings.householdSize);
@@ -288,7 +301,9 @@ public final class RecipeTextParser {
 
         List<String> out = new ArrayList<>();
         List<String> names = new ArrayList<>(), amounts = new ArrayList<>();
-        for (String raw : lines) {
+        for (int li = 0; li < lines.size(); li++) {
+            if (header.contains(li)) continue;
+            String raw = lines.get(li);
             String l = IngredientParser.cleanLine(raw);
             if (l.isEmpty() || PORTIONS_LINE.matcher(l).matches()) continue;
             // a bare "2" is an amount here, not page noise
@@ -307,6 +322,13 @@ public final class RecipeTextParser {
                 out.add(row.get(col) + " " + rest);
                 continue;
             }
+            // the name wrapped onto a second line after the amounts: "ginger & garlic 4 tsp 8 tsp paste"
+            Matcher mid = MIDDLE_AMOUNTS.matcher(l);
+            if (cols == 2 && mid.matches()) {
+                flush(names, amounts, cols, col, out);
+                out.add(mid.group(2 + col).trim() + " " + mid.group(1).trim() + " " + mid.group(4).trim());
+                continue;
+            }
             if (!amounts.isEmpty()) flush(names, amounts, cols, col, out);
             names.add(l);
         }
@@ -315,6 +337,30 @@ public final class RecipeTextParser {
     }
 
     /** Pairs up names read separately from their amounts (a whole column at a time, or row by row). */
+    /** "name 4 tsp 8 tsp rest of name" (two columns of amounts in the middle). */
+    private static final Pattern MIDDLE_AMOUNTS = Pattern.compile(
+            "^(.*?[A-Za-z)].*?)\\s+(" + AMOUNT + ")\\s+(" + AMOUNT + ")\\s+([a-z][^0-9]*)$", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * A portions header the photo reader split up, e.g. "(allergens 2 4 in bold) portions
+     * portions": as many small numbers as there are "portions", and nothing else.
+     */
+    static List<Integer> jumbledHeader(String text) {
+        List<Integer> out = new ArrayList<>();
+        String t = text.toLowerCase(java.util.Locale.ROOT);
+        int words = 0;
+        Matcher w = Pattern.compile("\\bportions?\\b").matcher(t);
+        while (w.find()) words++;
+        if (words < 2) return out;
+        String rest = t.replaceAll("\\bportions?\\b", " ").replaceAll("\\(?allergens|in bold\\)?|[()]", " ");
+        for (String part : rest.trim().split("\\s+")) {
+            if (part.isEmpty()) continue;
+            if (!part.matches("\\d{1,2}")) return new ArrayList<>(); // something else: not the header
+            out.add(Integer.parseInt(part));
+        }
+        return out.size() == words ? out : new ArrayList<>();
+    }
+
     private static void flush(List<String> names, List<String> amounts, int cols, int col, List<String> out) {
         if (names.isEmpty()) {
             amounts.clear();

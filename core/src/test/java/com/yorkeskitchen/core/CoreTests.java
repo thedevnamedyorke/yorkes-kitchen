@@ -38,6 +38,7 @@ public final class CoreTests {
         pageText();
         recipeBoxCard();
         cardPhotoLayout();
+        jumbledTable();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -505,6 +506,31 @@ public final class CoreTests {
     static PageLayout.Piece at(String text, int x, int y, int w) {
         int tilt = x * 3 / 100;
         return new PageLayout.Piece(text, x, y - tilt, x + w, y - tilt + 25);
+    }
+
+    static void jumbledTable() {
+        // invented: how the photo reader really hands back a card table, cells run together
+        String text = String.join("\n",
+                "Ingredients",
+                "(allergens 2 4",
+                "in bold) portions portions",
+                "beef strips 250g 500g",
+                "soy sauce (soya) 1 tbsp 2 tbsp",
+                "garlic & chilli 2 tsp 4 tsp paste",
+                "red peppers 1 2",
+                "fresh basil 1 handful 1 handful",
+                "beef stock 8g 8g powder",
+                "Method",
+                "• Fry the beef for 3 mins.");
+        Recipe r = RecipeTextParser.parse(text, new Settings());
+        java.util.List<String> got = new java.util.ArrayList<>();
+        for (Ingredient i : r.ingredients) got.add(i.text);
+        eq(2, r.serves, "header read in pieces " + got);
+        eq(6, r.ingredients.size(), "one ingredient per row " + got);
+        eq("250g beef strips", r.ingredients.get(0).text, "2-portion amount");
+        yes(got.contains("2 tsp garlic & chilli paste"), "wrapped name after the amounts " + got);
+        yes(got.contains("8g beef stock powder"), "stock powder " + got);
+        eq(java.util.List.of(), RecipeTextParser.jumbledHeader("serves 4 portions of 2 portions"), "not a header");
     }
 
     static void cardPhotoLayout() {
