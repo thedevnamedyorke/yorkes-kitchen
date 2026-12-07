@@ -39,16 +39,17 @@ public class WeekFragment extends TabFragment {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         showFab("Add a meal", v -> pickRecipe());
+        useCards(1, 140);
     }
 
     @Override
     protected void refresh() {
         KitchenData d = data();
-        List<Row> rows = new ArrayList<>();
+        List<CardAdapter.Card> items = new ArrayList<>();
         WeekPlan plan = d.plan;
         if (plan != null && !plan.meals.isEmpty()) {
-            rows.add(Row.header("Planned " + Ui.prettyDate(plan.createdOn) + " · "
-                    + plan.remaining() + " of " + plan.meals.size() + " still to cook" + weekCost(d)));
+            items.add(CardAdapter.Card.header(plan.remaining() + " of " + plan.meals.size()
+                    + " meals still to cook" + weekCost(d)));
             List<PlannedMeal> toCook = new ArrayList<>();
             for (PlannedMeal m : plan.meals) if (!m.isCooked()) toCook.add(m);
             // meals with a day first, in order; the rest after
@@ -56,30 +57,41 @@ public class WeekFragment extends TabFragment {
             for (PlannedMeal m : toCook) {
                 Recipe r = d.recipe(m.recipeId);
                 if (r == null) continue;
-                String when = m.day.isEmpty() ? "Hold to set a day" : dayLabel(m.day);
-                rows.add(Row.item(r.name, when + " · " + Ui.summary(r), Ui.badges(r),
-                        () -> startActivity(new Intent(requireContext(), CookActivity.class)
-                                .putExtra(CookActivity.EXTRA_ID, r.id)))
-                        .image(RecipeArt.forRecipe(requireContext(), r, Ui.dp(requireContext(), 104)))
-                        .longClick(() -> mealOptions(m, r)));
+                CardAdapter.Card c = card(r);
+                c.tag = m.day.isEmpty() ? "Hold to set a day" : dayLabel(m.day);
+                c.onClick = () -> startActivity(new Intent(requireContext(), CookActivity.class)
+                        .putExtra(CookActivity.EXTRA_ID, r.id));
+                c.onLongClick = () -> mealOptions(m, r);
+                items.add(c);
             }
             boolean anyCooked = false;
             for (PlannedMeal m : plan.meals) {
                 if (!m.isCooked()) continue;
                 Recipe r = d.recipe(m.recipeId);
                 if (r == null) continue;
-                if (!anyCooked) { rows.add(Row.header("Done")); anyCooked = true; }
-                Row row = Row.item(r.name, "Cooked " + Ui.prettyDate(m.cookedOn), Ui.badges(r),
-                        () -> startActivity(new Intent(requireContext(), RecipeDetailActivity.class)
-                                .putExtra(RecipeDetailActivity.EXTRA_ID, r.id)));
-                row.dimmed = true;
-                rows.add(row.longClick(() -> removeMeal(m, r)));
+                if (!anyCooked) { items.add(CardAdapter.Card.header("Done")); anyCooked = true; }
+                CardAdapter.Card c = card(r);
+                c.tag = "✓ " + Ui.prettyDate(m.cookedOn);
+                c.dimmed = true;
+                c.onClick = () -> startActivity(new Intent(requireContext(), RecipeDetailActivity.class)
+                        .putExtra(RecipeDetailActivity.EXTRA_ID, r.id));
+                c.onLongClick = () -> removeMeal(m, r);
+                items.add(c);
             }
         }
-        show(rows, d.recipes.isEmpty()
-                ? "Add some recipes first, then plan your week here."
-                : "Nothing planned yet.\nTap Plan this week to pick up to "
+        showCards(items, d.recipes.isEmpty()
+                ? "📅\n\nAdd some recipes first, then plan your week here."
+                : "📅\n\nNothing planned yet.\nTap Plan this week to pick up to "
                 + d.settings.maxMealsPerWeek + " meals.");
+    }
+
+    private CardAdapter.Card card(Recipe r) {
+        CardAdapter.Card c = new CardAdapter.Card();
+        c.title = r.name;
+        c.subtitle = Ui.summary(r);
+        c.badge = Ui.badges(r);
+        c.image = RecipeArt.forRecipe(requireContext(), r, Ui.dp(requireContext(), 600));
+        return c;
     }
 
     /** " · about £18.40" for the meals still to cook, or "" with no prices. */

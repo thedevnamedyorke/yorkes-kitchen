@@ -69,8 +69,8 @@ public class ShoppingFragment extends TabFragment {
             }
         }
         show(rows, d.plan == null || d.plan.remaining() == 0
-                ? "Plan some meals on This week and everything you need shows up here."
-                : "You've got everything you need.");
+                ? "🛒\n\nPlan some meals on This week and everything you need shows up here."
+                : "✅\n\nYou've got everything you need.");
     }
 
     private Row tickRow(KitchenData d, ShoppingItem i, String subtitle) {

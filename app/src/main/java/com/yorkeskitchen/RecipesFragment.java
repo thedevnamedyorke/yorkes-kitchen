@@ -2,7 +2,7 @@ package com.yorkeskitchen;
 
 import android.content.Intent;
 import android.text.Editable;
-import android.text.InputType;
+import android.view.View;
 import android.text.TextWatcher;
 import android.widget.HorizontalScrollView;
 
@@ -26,7 +26,9 @@ public class RecipesFragment extends TabFragment {
 
     @Override
     protected void setUp() {
-        android.widget.EditText search = Ui.field(header, "Search recipes or ingredients", "", InputType.TYPE_CLASS_TEXT);
+        View bar = android.view.LayoutInflater.from(requireContext()).inflate(R.layout.search_field, header, false);
+        header.addView(bar);
+        android.widget.EditText search = bar.findViewById(R.id.search);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -54,6 +56,7 @@ public class RecipesFragment extends TabFragment {
         });
         scroll.addView(chips);
         header.addView(scroll);
+        useCards(2, 120);
 
         showFab("Add recipe", v -> new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Add a recipe")
@@ -72,18 +75,41 @@ public class RecipesFragment extends TabFragment {
         KitchenData d = data();
         List<Recipe> recipes = new ArrayList<>(d.recipes);
         recipes.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
-        List<Row> rows = new ArrayList<>();
+        List<CardAdapter.Card> items = new ArrayList<>();
+        java.util.List<com.yorkeskitchen.core.Pricing.Price> prices = PriceSource.get(requireContext());
         for (Recipe r : recipes) {
             if (!matchesFilter(d, r) || !matchesQuery(r)) continue;
-            rows.add(Row.item(r.name.isEmpty() ? "(no name)" : r.name, Ui.summary(r), Ui.badges(r),
-                    () -> startActivity(new Intent(requireContext(), RecipeDetailActivity.class)
-                            .putExtra(RecipeDetailActivity.EXTRA_ID, r.id)))
-                    .image(RecipeArt.forRecipe(requireContext(), r, Ui.dp(requireContext(), 104))));
+            CardAdapter.Card c = new CardAdapter.Card();
+            c.title = r.name.isEmpty() ? "(no name)" : r.name;
+            c.subtitle = cardLine(r);
+            c.badge = Ui.badges(r);
+            c.image = RecipeArt.forRecipe(requireContext(), r, Ui.dp(requireContext(), 360));
+            if (!prices.isEmpty()) {
+                com.yorkeskitchen.core.Pricing.Cost cost =
+                        com.yorkeskitchen.core.Pricing.cost(r, prices, d.settings.staples);
+                if (cost.any() && cost.perServing() > 0) {
+                    c.meta = "≈ " + com.yorkeskitchen.core.Pricing.money(cost.perServing()) + " a portion";
+                }
+            }
+            c.onClick = () -> startActivity(new Intent(requireContext(), RecipeDetailActivity.class)
+                    .putExtra(RecipeDetailActivity.EXTRA_ID, r.id));
+            items.add(c);
         }
-        if (!rows.isEmpty()) rows.add(0, Row.header(rows.size() + (rows.size() == 1 ? " recipe" : " recipes")));
-        show(rows, d.recipes.isEmpty()
-                ? "No recipes yet.\nTap Add recipe and take a photo of your first one."
-                : "Nothing matches.");
+        if (!items.isEmpty()) {
+            items.add(0, CardAdapter.Card.header(items.size() + (items.size() == 1 ? " recipe" : " recipes")));
+        }
+        showCards(items, d.recipes.isEmpty()
+                ? "🍳\n\nNo recipes yet.\nTap Add recipe and take a photo of your first one."
+                : "🔍\n\nNothing matches.");
+    }
+
+    /** "Indian · 45 min" for under a card. */
+    private static String cardLine(Recipe r) {
+        List<String> parts = new ArrayList<>();
+        if (!r.cuisine.isEmpty()) parts.add(r.cuisine);
+        if (r.totalMinutes() > 0) parts.add(Ui.minutes(r.totalMinutes()));
+        else if (!r.protein.isEmpty()) parts.add(r.protein);
+        return String.join(" · ", parts);
     }
 
     private boolean matchesFilter(KitchenData d, Recipe r) {

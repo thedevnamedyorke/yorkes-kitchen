@@ -133,20 +133,7 @@ public class RecipeDetailActivity extends BaseActivity {
         findViewById(R.id.cook).setOnClickListener(v ->
                 startActivity(new Intent(this, CookActivity.class).putExtra(CookActivity.EXTRA_ID, recipe.id)));
 
-        // each ingredient with a coloured Speed / Free / HE badge
-        android.text.SpannableStringBuilder ing = new android.text.SpannableStringBuilder();
-        for (Ingredient i : recipe.ingredients) {
-            if (ing.length() > 0) ing.append('\n');
-            ing.append("•  ").append(i.text);
-            String type = com.yorkeskitchen.core.FoodTypes.of(i);
-            String name = i.name.isEmpty() ? i.text : i.name;
-            if (type.isEmpty() || com.yorkeskitchen.core.Names.isStaple(name, d.settings.staples)) continue;
-            int start = ing.length();
-            ing.append("  ").append(com.yorkeskitchen.core.FoodTypes.badge(type));
-            ing.setSpan(new android.text.style.ForegroundColorSpan(Ui.foodTypeColor(type)), start, ing.length(), 0);
-            ing.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, ing.length(), 0);
-        }
-        ((TextView) findViewById(R.id.ingredients)).setText(ing.length() == 0 ? "None added" : ing);
+        showIngredients(d);
 
         StringBuilder method = new StringBuilder();
         for (int i = 0; i < recipe.method.size(); i++) {
@@ -162,6 +149,79 @@ public class RecipeDetailActivity extends BaseActivity {
         String last = d.lastCooked(recipe.id);
         ((TextView) findViewById(R.id.history)).setText(times == 0 ? "Not cooked yet"
                 : "Cooked " + times + (times == 1 ? " time" : " times") + ", last on " + Ui.prettyDate(last));
+    }
+
+    /**
+     * Each ingredient on its own row: a coloured Speed / Free / HE badge after the name,
+     * and on the right its price from Trolley Trends, "not priced", or "staple".
+     */
+    private void showIngredients(KitchenData d) {
+        LinearLayout box = findViewById(R.id.ingredients);
+        box.removeAllViews();
+        java.util.List<com.yorkeskitchen.core.Pricing.Price> prices = PriceSource.get(this);
+        boolean pricing = !prices.isEmpty();
+        java.util.List<com.yorkeskitchen.core.Pricing.Line> lines =
+                com.yorkeskitchen.core.Pricing.breakdown(recipe, prices, d.settings.staples);
+        if (lines.isEmpty()) {
+            TextView none = new TextView(this);
+            none.setText("None added");
+            box.addView(none);
+        }
+        int priced = 0, toPrice = 0;
+        for (com.yorkeskitchen.core.Pricing.Line line : lines) {
+            Ingredient i = line.ingredient;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            int pad = Ui.dp(this, 6);
+            row.setPadding(0, pad, 0, pad);
+
+            android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("•  " + i.text);
+            String type = com.yorkeskitchen.core.FoodTypes.of(i);
+            if (!type.isEmpty() && !line.staple) {
+                int start = text.length();
+                text.append("  ").append(com.yorkeskitchen.core.FoodTypes.badge(type));
+                text.setSpan(new android.text.style.ForegroundColorSpan(Ui.foodTypeColor(type)), start, text.length(), 0);
+                text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, text.length(), 0);
+            }
+            TextView name = new TextView(this);
+            name.setText(text);
+            name.setTextSize(17);
+            row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            if (pricing) {
+                TextView price = new TextView(this);
+                price.setBackgroundResource(R.drawable.price_bg);
+                price.setPadding(Ui.dp(this, 10), Ui.dp(this, 3), Ui.dp(this, 10), Ui.dp(this, 3));
+                price.setTextSize(13);
+                if (line.staple) {
+                    price.setText("staple");
+                    price.setAlpha(0.5f);
+                } else if (line.priced()) {
+                    priced++;
+                    toPrice++;
+                    price.setText("✓ " + com.yorkeskitchen.core.Pricing.money(Math.max(1, line.pence)));
+                    price.setTextColor(0xFF3FA65C);
+                    price.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                    com.yorkeskitchen.core.Pricing.Price p = line.product;
+                    row.setOnClickListener(v -> Ui.toast(this, "Priced from " + p.product + " ("
+                            + com.yorkeskitchen.core.Pricing.money(p.pence) + ", bought " + p.times + "×)"));
+                } else {
+                    toPrice++;
+                    price.setText("not priced");
+                    price.setAlpha(0.6f);
+                }
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                lp.setMarginStart(Ui.dp(this, 8));
+                row.addView(price, lp);
+            }
+            box.addView(row);
+        }
+        TextView key = findViewById(R.id.price_key);
+        key.setVisibility(pricing && toPrice > 0 ? View.VISIBLE : View.GONE);
+        key.setText(priced + " of " + toPrice + " ingredients priced from Trolley Trends. "
+                + "Tap a priced one to see which product it used.");
     }
 
     private void showBig(String path) {

@@ -11,8 +11,8 @@
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="230dp"
-            android:layout_marginBottom="14dp">
+            android:layout_height="260dp"
+            android:layout_marginBottom="16dp">
 
             <com.google.android.material.imageview.ShapeableImageView
                 android:id="@+id/hero"
@@ -35,7 +35,8 @@
             android:id="@+id/name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+            android:textAppearance="?attr/textAppearanceHeadlineMedium"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/meta"
@@ -102,14 +103,21 @@
             android:textAppearance="?attr/textAppearanceTitleMedium"
             android:textColor="?attr/colorPrimary" />
 
-        <TextView
+        <!-- one row per ingredient, with its price when Trolley Trends has one -->
+        <LinearLayout
             android:id="@+id/ingredients"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:lineSpacingMultiplier="1.2"
-            android:textAppearance="?attr/textAppearanceBodyLarge"
-            android:textIsSelectable="true" />
+            android:orientation="vertical" />
+
+        <TextView
+            android:id="@+id/price_key"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:visibility="gone" />
 
         <TextView
             android:layout_width="match_parent"

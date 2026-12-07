@@ -178,7 +178,9 @@ public final class Ui {
     // ---------- chips ----------
 
     public static Chip chip(ChipGroup group, String label, boolean checked) {
-        Chip chip = new Chip(group.getContext());
+        // Material 3 filter chip (res/layout/chip_filter.xml)
+        Chip chip = (Chip) android.view.LayoutInflater.from(group.getContext())
+                .inflate(R.layout.chip_filter, group, false);
         chip.setText(label);
         chip.setCheckable(true);
         chip.setChecked(checked);

@@ -48,7 +48,11 @@ public class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
             h.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             h.title.setTextColor(Ui.primaryColor(h.itemView.getContext()));
             h.itemView.setMinimumHeight(0);
+            h.itemView.setPadding(Ui.dp(h.itemView.getContext(), 20), Ui.dp(h.itemView.getContext(), 22),
+                    Ui.dp(h.itemView.getContext(), 20), Ui.dp(h.itemView.getContext(), 6));
         } else {
+            h.itemView.setPadding(Ui.dp(h.itemView.getContext(), 20), Ui.dp(h.itemView.getContext(), 10),
+                    Ui.dp(h.itemView.getContext(), 20), Ui.dp(h.itemView.getContext(), 10));
             h.title.setTypeface(Typeface.DEFAULT);
             h.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             h.title.setTextColor(h.defaultColor);

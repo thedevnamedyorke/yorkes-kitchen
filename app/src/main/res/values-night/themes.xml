@@ -15,6 +15,7 @@
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
+        <item name="actionBarStyle">@style/YK.ActionBar</item>
     </style>
     <style name="Theme.YorkesKitchen.Ocean" parent="Theme.Material3.DayNight">
         <item name="colorPrimary">#9CCFFF</item>
@@ -30,6 +31,7 @@
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
+        <item name="actionBarStyle">@style/YK.ActionBar</item>
     </style>
     <style name="Theme.YorkesKitchen.Forest" parent="Theme.Material3.DayNight">
         <item name="colorPrimary">#8FD9A8</item>
@@ -45,6 +47,7 @@
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
+        <item name="actionBarStyle">@style/YK.ActionBar</item>
     </style>
     <style name="Theme.YorkesKitchen.Sunset" parent="Theme.Material3.DayNight">
         <item name="colorPrimary">#FFB68C</item>
@@ -60,6 +63,7 @@
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
+        <item name="actionBarStyle">@style/YK.ActionBar</item>
     </style>
     <style name="Theme.YorkesKitchen.Midnight" parent="Theme.Material3.DayNight">
         <item name="colorPrimary">#C9BFFF</item>
@@ -75,5 +79,6 @@
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
+        <item name="actionBarStyle">@style/YK.ActionBar</item>
     </style>
 </resources>

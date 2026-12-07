@@ -125,6 +125,7 @@ def styles(night):
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="android:windowLightStatusBar">{'false' if night else 'true'}</item>
         <item name="android:windowLightNavigationBar">{'false' if night else 'true'}</item>
+        <item name="actionBarStyle">@style/YK.ActionBar</item>
     </style>""")
     out.append("</resources>\n")
     return "\n".join(out)

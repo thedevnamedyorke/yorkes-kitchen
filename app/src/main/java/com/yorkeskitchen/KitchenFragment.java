@@ -63,7 +63,7 @@ public class KitchenFragment extends TabFragment {
                 rows.add(Row.item(p.name, p.amount, "", () -> itemActions(p)));
             }
         }
-        show(rows, "Tell the app what's in your fridge, freezer and cupboard.\n"
+        show(rows, "🧊\n\nTell the app what's in your fridge, freezer and cupboard.\n"
                 + "It takes those off your shopping list and suggests meals you can make.");
     }
 

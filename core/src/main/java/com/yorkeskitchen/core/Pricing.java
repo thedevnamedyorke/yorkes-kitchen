@@ -195,21 +195,46 @@ public final class Pricing {
         }
     }
 
+    /** One ingredient's share of the cost, for showing next to it. */
+    public static class Line {
+        public Ingredient ingredient;
+        /** The product it was matched to, or null if not priced. */
+        public Price product;
+        public int pence;
+        /** Salt, oil and the like: always in the cupboard, so not priced. */
+        public boolean staple;
+
+        public boolean priced() { return product != null; }
+    }
+
+    /** Every ingredient with its price, in recipe order. */
+    public static List<Line> breakdown(Recipe r, List<Price> prices, List<String> staples) {
+        List<Line> out = new java.util.ArrayList<>();
+        for (Ingredient i : r.ingredients) {
+            Line l = new Line();
+            l.ingredient = i;
+            String name = i.name.isEmpty() ? i.text : i.name;
+            l.staple = Names.isStaple(name, staples);
+            if (!l.staple && prices != null) {
+                l.product = match(name, prices);
+                if (l.product != null) l.pence = (int) Math.round(costOf(i, l.product));
+            }
+            out.add(l);
+        }
+        return out;
+    }
+
     public static Cost cost(Recipe r, List<Price> prices, List<String> staples) {
         Cost c = new Cost();
         c.serves = r.serves;
         if (prices == null || prices.isEmpty()) return c;
-        double total = 0;
-        for (Ingredient i : r.ingredients) {
-            String name = i.name.isEmpty() ? i.text : i.name;
-            if (Names.isStaple(name, staples)) continue;
+        for (Line l : breakdown(r, prices, staples)) {
+            if (l.staple) continue;
             c.total++;
-            Price p = match(name, prices);
-            if (p == null) continue;
+            if (!l.priced()) continue;
             c.priced++;
-            total += costOf(i, p);
+            c.pence += l.pence;
         }
-        c.pence = (int) Math.round(total);
         return c;
     }
 }

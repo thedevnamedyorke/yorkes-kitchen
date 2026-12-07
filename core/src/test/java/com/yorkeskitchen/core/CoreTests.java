@@ -399,6 +399,12 @@ public final class CoreTests {
         eq(6, c.total, "staples not counted");
         eq("About £4.80 · £1.20 a portion (5 of 6 priced)", c.describe(), "description");
         eq("", Pricing.cost(r, new java.util.ArrayList<>(), new Settings().staples).describe(), "no prices, nothing shown");
+
+        java.util.List<Pricing.Line> lines = Pricing.breakdown(r, prices, new Settings().staples);
+        eq(55, lines.get(0).pence, "tomatoes line");
+        eq(260, lines.get(1).pence, "chicken line");
+        no(lines.get(5).priced(), "rice not priced");
+        yes(lines.get(6).staple, "salt and pepper is a staple");
     }
 
     static void oldSynsMoveToNotes() {
