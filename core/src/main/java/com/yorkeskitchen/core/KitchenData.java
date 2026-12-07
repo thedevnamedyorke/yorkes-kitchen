@@ -17,6 +17,8 @@ public class KitchenData {
     /** Shopping list lines ticked off, by key. */
     public Set<String> shoppingTicked = new LinkedHashSet<>();
     public Settings settings = new Settings();
+    /** Your pricing fixes, by normalised ingredient name. Shared with the household. */
+    public java.util.Map<String, PriceOverride> priceOverrides = new java.util.LinkedHashMap<>();
 
     public Recipe recipe(String id) {
         for (Recipe r : recipes) if (r.id.equals(id)) return r;

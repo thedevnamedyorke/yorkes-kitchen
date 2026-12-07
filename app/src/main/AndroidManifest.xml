@@ -105,6 +105,7 @@
         <activity android:name=".WhatCanIMakeActivity" android:label="What can I make?" />
         <activity android:name=".SettingsActivity" android:label="Settings" />
         <activity android:name=".StatsActivity" android:label="Stats" />
+        <activity android:name=".PricesActivity" android:label="Products &amp; prices" />
 
         <receiver
             android:name=".ReminderScheduler"

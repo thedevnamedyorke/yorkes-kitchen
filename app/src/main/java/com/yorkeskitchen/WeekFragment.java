@@ -96,14 +96,13 @@ public class WeekFragment extends TabFragment {
 
     /** " · about £18.40" for the meals still to cook, or "" with no prices. */
     private String weekCost(KitchenData d) {
-        java.util.List<com.yorkeskitchen.core.Pricing.Price> prices = PriceSource.get(requireContext());
-        if (prices.isEmpty()) return "";
+        if (!PriceSource.pricingOn(requireContext())) return "";
         int pence = 0;
         boolean any = false;
         for (PlannedMeal m : d.plan.meals) {
             Recipe r = d.recipe(m.recipeId);
             if (r == null || m.isCooked()) continue;
-            com.yorkeskitchen.core.Pricing.Cost c = com.yorkeskitchen.core.Pricing.cost(r, prices, d.settings.staples);
+            com.yorkeskitchen.core.Pricing.Cost c = PriceSource.cost(requireContext(), r);
             if (c.any()) { pence += c.pence; any = true; }
         }
         return any ? " · about " + com.yorkeskitchen.core.Pricing.money(pence) : "";

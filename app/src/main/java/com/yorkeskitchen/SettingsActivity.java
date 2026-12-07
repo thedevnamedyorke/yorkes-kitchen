@@ -67,6 +67,8 @@ public class SettingsActivity extends ListActivity {
 
         rows.add(Row.header("Prices"));
         rows.add(Row.item("Prices from Trolley Trends", priceStatus(), "", this::connectPrices));
+        rows.add(Row.item("Products & prices", "See every price, and your own fixes", "",
+                () -> startActivity(new android.content.Intent(this, PricesActivity.class))));
 
         rows.add(Row.header("Reminders"));
         rows.add(Row.item("Meal reminders", ReminderScheduler.describe(this)

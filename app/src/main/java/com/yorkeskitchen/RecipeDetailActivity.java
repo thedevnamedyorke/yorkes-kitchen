@@ -158,10 +158,8 @@ public class RecipeDetailActivity extends BaseActivity {
     private void showIngredients(KitchenData d) {
         LinearLayout box = findViewById(R.id.ingredients);
         box.removeAllViews();
-        java.util.List<com.yorkeskitchen.core.Pricing.Price> prices = PriceSource.get(this);
-        boolean pricing = !prices.isEmpty();
-        java.util.List<com.yorkeskitchen.core.Pricing.Line> lines =
-                com.yorkeskitchen.core.Pricing.breakdown(recipe, prices, d.settings.staples);
+        boolean pricing = PriceSource.pricingOn(this);
+        java.util.List<com.yorkeskitchen.core.Pricing.Line> lines = PriceSource.breakdown(this, recipe);
         if (lines.isEmpty()) {
             TextView none = new TextView(this);
             none.setText("None added");
@@ -194,34 +192,38 @@ public class RecipeDetailActivity extends BaseActivity {
                 price.setBackgroundResource(R.drawable.price_bg);
                 price.setPadding(Ui.dp(this, 10), Ui.dp(this, 3), Ui.dp(this, 10), Ui.dp(this, 3));
                 price.setTextSize(13);
-                if (line.staple) {
-                    price.setText("staple");
+                if (line.skipped) {
+                    price.setText("skipped");
                     price.setAlpha(0.5f);
                 } else if (line.priced()) {
                     priced++;
                     toPrice++;
-                    price.setText("✓ " + com.yorkeskitchen.core.Pricing.money(Math.max(1, line.pence)));
+                    price.setText((line.manual ? "✎ " : "✓ ")
+                            + com.yorkeskitchen.core.Pricing.money(Math.max(1, line.pence)));
                     price.setTextColor(0xFF3FA65C);
                     price.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                    com.yorkeskitchen.core.Pricing.Price p = line.product;
-                    row.setOnClickListener(v -> Ui.toast(this, "Priced from " + p.product + " ("
-                            + com.yorkeskitchen.core.Pricing.money(p.pence) + ", bought " + p.times + "×)"));
+                } else if (line.staple) {
+                    price.setText("staple");
+                    price.setAlpha(0.5f);
                 } else {
                     toPrice++;
-                    price.setText("not priced");
-                    price.setAlpha(0.6f);
+                    price.setText("+ add price");
+                    price.setAlpha(0.7f);
                 }
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 lp.setMarginStart(Ui.dp(this, 8));
                 row.addView(price, lp);
             }
+            // tap any ingredient to see or fix its price
+            String ingredientName = i.name.isEmpty() ? i.text : i.name;
+            row.setOnClickListener(v -> PriceDialogs.edit(this, ingredientName, line, this::reload));
             box.addView(row);
         }
         TextView key = findViewById(R.id.price_key);
         key.setVisibility(pricing && toPrice > 0 ? View.VISIBLE : View.GONE);
-        key.setText(priced + " of " + toPrice + " ingredients priced from Trolley Trends. "
-                + "Tap a priced one to see which product it used.");
+        key.setText(priced + " of " + toPrice + " ingredients priced. "
+                + "Tap any ingredient to see where its price came from or set it yourself.");
     }
 
     private void showBig(String path) {

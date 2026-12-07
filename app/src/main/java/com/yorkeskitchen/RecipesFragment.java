@@ -76,7 +76,7 @@ public class RecipesFragment extends TabFragment {
         List<Recipe> recipes = new ArrayList<>(d.recipes);
         recipes.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
         List<CardAdapter.Card> items = new ArrayList<>();
-        java.util.List<com.yorkeskitchen.core.Pricing.Price> prices = PriceSource.get(requireContext());
+        boolean pricing = PriceSource.pricingOn(requireContext());
         for (Recipe r : recipes) {
             if (!matchesFilter(d, r) || !matchesQuery(r)) continue;
             CardAdapter.Card c = new CardAdapter.Card();
@@ -84,9 +84,8 @@ public class RecipesFragment extends TabFragment {
             c.subtitle = cardLine(r);
             c.badge = Ui.badges(r);
             c.image = RecipeArt.forRecipe(requireContext(), r, Ui.dp(requireContext(), 360));
-            if (!prices.isEmpty()) {
-                com.yorkeskitchen.core.Pricing.Cost cost =
-                        com.yorkeskitchen.core.Pricing.cost(r, prices, d.settings.staples);
+            if (pricing) {
+                com.yorkeskitchen.core.Pricing.Cost cost = PriceSource.cost(requireContext(), r);
                 if (cost.any() && cost.perServing() > 0) {
                     c.meta = "≈ " + com.yorkeskitchen.core.Pricing.money(cost.perServing()) + " a portion";
                 }

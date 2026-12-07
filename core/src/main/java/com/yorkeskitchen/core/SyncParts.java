@@ -58,6 +58,7 @@ public final class SyncParts {
         m.put("settings", Codec.settings(d.settings));
         if (d.plan != null) m.put("plan", Codec.plan(d.plan));
         m.put("shoppingTicked", new ArrayList<>(d.shoppingTicked));
+        m.put("priceOverrides", Codec.overrides(d.priceOverrides));
         return Json.write(m);
     }
 
@@ -112,6 +113,7 @@ public final class SyncParts {
                 d.settings = Codec.settingsFrom(Json.obj(m.get("settings")));
                 d.plan = m.get("plan") == null ? null : Codec.planFrom(Json.obj(m.get("plan")));
                 d.shoppingTicked = new LinkedHashSet<>(Json.strings(m, "shoppingTicked"));
+                d.priceOverrides = Codec.overridesFrom(m.get("priceOverrides"));
                 break;
             }
             default:

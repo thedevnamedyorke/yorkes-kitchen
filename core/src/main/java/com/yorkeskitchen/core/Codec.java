@@ -35,7 +35,37 @@ public final class Codec {
         for (PreparedMeal p : d.prepared) prepared.add(prepared(p));
         m.put("prepared", prepared);
         m.put("shoppingTicked", new ArrayList<>(d.shoppingTicked));
+        m.put("priceOverrides", overrides(d.priceOverrides));
         return Json.write(m);
+    }
+
+    static List<Object> overrides(Map<String, PriceOverride> map) {
+        List<Object> out = new ArrayList<>();
+        for (PriceOverride o : map.values()) {
+            Map<String, Object> om = new LinkedHashMap<>();
+            om.put("ingredient", o.ingredient);
+            om.put("product", o.product);
+            om.put("pence", o.pence);
+            om.put("pack", o.pack);
+            om.put("ignore", o.ignore);
+            out.add(om);
+        }
+        return out;
+    }
+
+    static Map<String, PriceOverride> overridesFrom(Object list) {
+        Map<String, PriceOverride> out = new LinkedHashMap<>();
+        for (Object x : Json.arr(list)) {
+            Map<String, Object> om = Json.obj(x);
+            PriceOverride o = new PriceOverride();
+            o.ingredient = Json.str(om, "ingredient", "");
+            o.product = Json.str(om, "product", "");
+            o.pence = Json.integer(om, "pence", 0);
+            o.pack = Json.str(om, "pack", "");
+            o.ignore = Json.bool(om, "ignore", false);
+            if (!o.ingredient.isEmpty()) out.put(o.ingredient, o);
+        }
+        return out;
     }
 
     /** Reads a whole file or a settings-only file. Throws IllegalArgumentException if it isn't ours. */
@@ -50,6 +80,7 @@ public final class Codec {
         for (Object o : Json.arr(m.get("pantry"))) d.pantry.add(pantryFrom(Json.obj(o)));
         for (Object o : Json.arr(m.get("prepared"))) d.prepared.add(preparedFrom(Json.obj(o)));
         d.shoppingTicked.addAll(Json.strings(m, "shoppingTicked"));
+        d.priceOverrides = overridesFrom(m.get("priceOverrides"));
         return d;
     }
 
@@ -92,6 +123,9 @@ public final class Codec {
             if (!found) target.prepared.add(p);
         }
         if (target.plan == null) target.plan = incoming.plan;
+        for (Map.Entry<String, PriceOverride> e : incoming.priceOverrides.entrySet()) {
+            target.priceOverrides.putIfAbsent(e.getKey(), e.getValue());
+        }
     }
 
     private static Map<String, Object> envelope(String kind) {

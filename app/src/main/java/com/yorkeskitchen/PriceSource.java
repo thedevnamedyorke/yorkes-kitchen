@@ -64,10 +64,24 @@ public final class PriceSource {
         loadedAt = 0;
     }
 
+    /** True if there's anything to price with: Trolley Trends or your own prices. */
+    public static boolean pricingOn(Context c) {
+        return !get(c).isEmpty() || !Store.get(c).priceOverrides.isEmpty();
+    }
+
+    public static Pricing.Cost cost(Context c, Recipe r) {
+        com.yorkeskitchen.core.KitchenData d = Store.get(c);
+        return Pricing.cost(r, get(c), d.settings.staples, d.priceOverrides);
+    }
+
+    public static List<Pricing.Line> breakdown(Context c, Recipe r) {
+        com.yorkeskitchen.core.KitchenData d = Store.get(c);
+        return Pricing.breakdown(r, get(c), d.settings.staples, d.priceOverrides);
+    }
+
     /** "About £3.40 · 85p a portion", or "" when there are no prices for it. */
     public static String costText(Context c, Recipe r) {
-        List<Pricing.Price> prices = get(c);
-        if (prices.isEmpty()) return "";
-        return Pricing.cost(r, prices, Store.get(c).settings.staples).describe();
+        if (!pricingOn(c)) return "";
+        return cost(c, r).describe();
     }
 }

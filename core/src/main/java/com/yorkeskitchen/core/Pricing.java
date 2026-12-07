@@ -148,9 +148,38 @@ public final class Pricing {
             "essential", "stockwell", "hubbard", "everyday", "value", "british", "organic", "premium", "loose",
             "pack", "pk", "multipack", "approx");
 
+    /** Words about the shape or part, not what to buy: "garlic cloves" is bought as "garlic". */
+    private static final List<String> FORM_WORDS = java.util.Arrays.asList(
+            "clove", "bulb", "sprig", "stalk", "stick", "leaf", "leave", "piece", "chunk", "wedge", "zest",
+            "juice", "knob", "head", "floret", "ring", "strip", "cube", "dice", "thigh fillet");
+
+    /** The words of an ingredient that a product has to contain. */
+    public static List<String> matchWords(String ingredientName) {
+        List<String> want = new java.util.ArrayList<>(Names.tokens(ingredientName));
+        List<String> trimmed = new java.util.ArrayList<>(want);
+        trimmed.removeAll(FORM_WORDS);
+        return trimmed.isEmpty() ? want : trimmed;
+    }
+
+    /** Products ranked by how well they fit the ingredient, best first (for choosing by hand). */
+    public static List<Price> candidates(String ingredientName, List<Price> prices) {
+        List<String> want = matchWords(ingredientName);
+        List<Price> out = new java.util.ArrayList<>(prices);
+        java.util.Map<Price, Integer> score = new java.util.HashMap<>();
+        for (Price p : prices) {
+            List<String> have = Names.tokens(p.product);
+            int hits = 0;
+            for (String w : want) if (have.contains(w)) hits++;
+            score.put(p, hits);
+        }
+        out.sort((a, b) -> score.get(b) != score.get(a).intValue() ? score.get(b) - score.get(a)
+                : a.product.compareToIgnoreCase(b.product));
+        return out;
+    }
+
     /** The product that best matches the ingredient, or null. Every word of the ingredient must be in it. */
     public static Price match(String ingredientName, List<Price> prices) {
-        List<String> want = Names.tokens(ingredientName);
+        List<String> want = matchWords(ingredientName);
         if (want.isEmpty()) return null;
         Price best = null;
         double bestScore = 0;
@@ -203,33 +232,74 @@ public final class Pricing {
         public int pence;
         /** Salt, oil and the like: always in the cupboard, so not priced. */
         public boolean staple;
+        /** Normalised ingredient name, the key for PriceOverride. */
+        public String key = "";
+        /** You set this one by hand. */
+        public boolean manual;
+        /** You chose not to price it. */
+        public boolean skipped;
 
         public boolean priced() { return product != null; }
     }
 
     /** Every ingredient with its price, in recipe order. */
     public static List<Line> breakdown(Recipe r, List<Price> prices, List<String> staples) {
+        return breakdown(r, prices, staples, null);
+    }
+
+    /** Same, using your own fixes first (see PriceOverride). */
+    public static List<Line> breakdown(Recipe r, List<Price> prices, List<String> staples,
+                                       Map<String, PriceOverride> overrides) {
         List<Line> out = new java.util.ArrayList<>();
         for (Ingredient i : r.ingredients) {
             Line l = new Line();
             l.ingredient = i;
             String name = i.name.isEmpty() ? i.text : i.name;
+            l.key = Names.normalise(name);
             l.staple = Names.isStaple(name, staples);
-            if (!l.staple && prices != null) {
+            PriceOverride o = overrides == null ? null : overrides.get(l.key);
+            if (o != null) {
+                l.manual = true;
+                if (o.ignore) {
+                    l.skipped = true;
+                } else if (!o.product.isEmpty()) {
+                    l.product = byName(o.product, prices);
+                } else if (o.pence > 0) {
+                    l.product = ownPrice(o);
+                }
+            } else if (!l.staple && prices != null) {
                 l.product = match(name, prices);
-                if (l.product != null) l.pence = (int) Math.round(costOf(i, l.product));
             }
+            if (l.product != null) l.pence = (int) Math.round(costOf(i, l.product));
             out.add(l);
         }
         return out;
     }
 
+    private static Price byName(String product, List<Price> prices) {
+        if (prices == null) return null;
+        for (Price p : prices) if (p.product.equalsIgnoreCase(product)) return p;
+        return null;
+    }
+
+    /** Your own price as a product, so pack sizes work the same way: "500g" or "4" items. */
+    static Price ownPrice(PriceOverride o) {
+        String pack = o.pack.trim();
+        String product = pack.matches("\\d+") ? "Your price " + pack + " pack" : "Your price " + pack;
+        return new Price(product.trim(), o.pence, 0);
+    }
+
     public static Cost cost(Recipe r, List<Price> prices, List<String> staples) {
+        return cost(r, prices, staples, null);
+    }
+
+    public static Cost cost(Recipe r, List<Price> prices, List<String> staples, Map<String, PriceOverride> overrides) {
         Cost c = new Cost();
         c.serves = r.serves;
-        if (prices == null || prices.isEmpty()) return c;
-        for (Line l : breakdown(r, prices, staples)) {
-            if (l.staple) continue;
+        boolean own = overrides != null && !overrides.isEmpty();
+        if ((prices == null || prices.isEmpty()) && !own) return c;
+        for (Line l : breakdown(r, prices, staples, overrides)) {
+            if ((l.staple && !l.priced()) || l.skipped) continue;
             c.total++;
             if (!l.priced()) continue;
             c.priced++;

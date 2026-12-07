@@ -28,6 +28,7 @@ public final class CoreTests {
         stats();
         timers();
         pricing();
+        priceFixes();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -405,6 +406,50 @@ public final class CoreTests {
         eq(260, lines.get(1).pence, "chicken line");
         no(lines.get(5).priced(), "rice not priced");
         yes(lines.get(6).staple, "salt and pepper is a staple");
+    }
+
+    static void priceFixes() {
+        java.util.List<Pricing.Price> prices = new java.util.ArrayList<>();
+        prices.add(new Pricing.Price("Tesco Garlic 4 Pack", 80, 6));
+        prices.add(new Pricing.Price("Sainsbury's Basmati Rice 1KG", 200, 3));
+        prices.add(new Pricing.Price("Lemons 4 Pack", 120, 2));
+        java.util.List<String> staples = new Settings().staples;
+
+        eq("Tesco Garlic 4 Pack", Pricing.match("garlic cloves", prices).product, "garlic cloves -> garlic");
+        eq("Lemons 4 Pack", Pricing.candidates("lemon zest", prices).get(0).product, "best candidate first");
+
+        Recipe r = new Recipe();
+        r.ingredients.add(Ingredient.of("200g long grain rice")); // no automatic match
+        r.ingredients.add(Ingredient.of("1 courgette"));           // never bought
+        r.ingredients.add(Ingredient.of("1 lemon"));               // will be skipped
+        eq(1, Pricing.cost(r, prices, staples).priced, "only the lemon matches automatically");
+
+        java.util.Map<String, PriceOverride> fixes = new java.util.LinkedHashMap<>();
+        PriceOverride rice = new PriceOverride();
+        rice.ingredient = Names.normalise("long grain rice"); rice.product = "Sainsbury's Basmati Rice 1KG";
+        fixes.put(rice.ingredient, rice);
+        PriceOverride courgette = new PriceOverride();
+        courgette.ingredient = Names.normalise("courgette"); courgette.pence = 150; courgette.pack = "3";
+        fixes.put(courgette.ingredient, courgette);
+        PriceOverride lemon = new PriceOverride();
+        lemon.ingredient = Names.normalise("lemon"); lemon.ignore = true;
+        fixes.put(lemon.ingredient, lemon);
+
+        java.util.List<Pricing.Line> lines = Pricing.breakdown(r, prices, staples, fixes);
+        eq(40, lines.get(0).pence, "linked product: 200g of a 1kg bag");
+        eq(50, lines.get(1).pence, "own price: 1 of 3 for £1.50");
+        yes(lines.get(2).skipped, "skipped on purpose");
+        Pricing.Cost c = Pricing.cost(r, prices, staples, fixes);
+        eq(90, c.pence, "total with fixes");
+        eq(2, c.total, "skipped ones don't count against you");
+        eq(50, Pricing.cost(r, new java.util.ArrayList<>(), staples, fixes).pence, "own prices work without Trolley Trends");
+
+        KitchenData d = new KitchenData();
+        d.priceOverrides.putAll(fixes);
+        eq(3, Codec.fromJson(Codec.toJson(d)).priceOverrides.size(), "fixes saved");
+        KitchenData other = new KitchenData();
+        SyncParts.apply(other, SyncParts.STATE, SyncParts.STATE_ID, SyncParts.split(d).get(SyncParts.STATE).get(SyncParts.STATE_ID));
+        eq(true, other.priceOverrides.get(lemon.ingredient).ignore, "fixes sync to the other phone");
     }
 
     static void oldSynsMoveToNotes() {
