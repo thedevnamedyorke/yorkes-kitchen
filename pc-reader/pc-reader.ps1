@@ -11,11 +11,15 @@
 # A phone then fills the recipe in from the answer (core/.../ClaudeCard.java) and the
 # sync carries it to the other phones, which show a notification.
 #
-# Settings: pc-reader.properties next to this script (made by install-pc-reader.cmd).
-# Log: pc-reader.log next to this script.
-# Run once to check it works:  powershell -ExecutionPolicy Bypass -File pc-reader.ps1 -Once
+# Install (once), from the folder it was downloaded to:
+#   powershell -ExecutionPolicy Bypass -File .\pc-reader.ps1 -Install
+# That asks for the household code, copies this script to %LOCALAPPDATA%\YorkesKitchen,
+# checks it works and makes it start (hidden) with Windows.
+#
+# Settings: pc-reader.properties next to the installed script. Log: pc-reader.log there.
+# Check it works:  powershell -ExecutionPolicy Bypass -File pc-reader.ps1 -Once
 
-param([switch]$Once)
+param([switch]$Once, [switch]$Install)
 $ErrorActionPreference = 'Stop'
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 
@@ -32,6 +36,36 @@ function Say($text) {
     $line = "{0:yyyy-MM-dd HH:mm:ss}  {1}" -f (Get-Date), $text
     Write-Host $line
     Add-Content -Path (Join-Path $Here 'pc-reader.log') -Value $line -Encoding UTF8
+}
+
+# ---------- installing ----------
+if ($Install) {
+    if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
+        Write-Host "Claude Code is needed first, signed in with your Claude plan: https://claude.com/claude-code"
+        exit 1
+    }
+    $dir = Join-Path $env:LOCALAPPDATA 'YorkesKitchen'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $target = Join-Path $dir 'pc-reader.ps1'
+    Copy-Item -Force $MyInvocation.MyCommand.Path $target
+    Unblock-File $target
+    Write-Host ""
+    Write-Host "In the app on your phone: Settings > Household code. It looks like YK-ABCD-EFGH."
+    $code = (Read-Host "Household code").Trim().ToUpper()
+    Set-Content -Path (Join-Path $dir 'pc-reader.properties') -Value "household=$code"
+    Write-Host "Checking it works..."
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $target -Once
+    if ($LASTEXITCODE -ne 0) { Write-Host "Something went wrong: see the message above."; exit 1 }
+    # start with Windows, hidden in the background
+    $startup = [Environment]::GetFolderPath('Startup')
+    $launch = "@start `"`" /min powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$target`""
+    Set-Content -Path (Join-Path $startup 'Yorkes Kitchen PC reader.cmd') -Value $launch
+    Start-Process powershell -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$target`"")
+    Write-Host ""
+    Write-Host "Done. It's running now, and starts by itself whenever this laptop is on."
+    Write-Host "Log: $(Join-Path $dir 'pc-reader.log')"
+    Write-Host "To stop it for good, delete 'Yorkes Kitchen PC reader' from the Startup folder (Win+R, shell:startup)."
+    exit 0
 }
 
 # ---------- settings ----------

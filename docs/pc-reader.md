@@ -18,9 +18,11 @@ You need **Claude Code** on the Windows laptop, signed in with your Claude plan 
 `claude` once in a terminal to check). Nothing else: the reader is a PowerShell script.
 
 1. From the latest release (or a preview) on the repo's Releases page, download
-   `pc-reader.ps1` and `install-pc-reader.cmd` into the same folder.
-2. Double-click `install-pc-reader.cmd` and type the household code (in the app: Settings →
-   Household code).
+   `pc-reader.ps1`.
+2. In PowerShell, in the folder it downloaded to, run
+   `powershell -ExecutionPolicy Bypass -File .\pc-reader.ps1 -Install`
+   and type the household code (in the app: Settings → Household code).
+   (Or double-click `install-pc-reader.cmd` next to it, which does the same.)
 3. It checks it can reach the household, then starts. From now on it starts by itself when
    Windows does and checks for photos every two minutes.
 
