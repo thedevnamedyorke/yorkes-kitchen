@@ -267,6 +267,20 @@ public final class PageLayout {
         if (best == null) return "";
         java.util.Collections.sort(heights);
         int median = heights.get(heights.size() / 2);
-        return best.height() >= median * 1.4 ? best.text.trim() : "";
+        if (best.height() < median * 1.4) return "";
+        // a title over two lines: the other line is just as big, right above or below
+        List<Piece> title = new ArrayList<>();
+        title.add(best);
+        for (Piece p : pieces) {
+            if (p == best || p.height() < best.height() * 3 / 4) continue;
+            boolean overlaps = Math.min(p.right, best.right) - Math.max(p.left, best.left) > 0;
+            boolean below = p.top >= best.bottom - best.height() / 3 && p.top - best.bottom < best.height();
+            boolean above = best.top >= p.bottom - best.height() / 3 && best.top - p.bottom < best.height();
+            if (overlaps && (below || above)) title.add(p);
+        }
+        title.sort(Comparator.comparingInt(p -> p.top));
+        StringBuilder sb = new StringBuilder();
+        for (Piece p : title) sb.append(sb.length() == 0 ? "" : " ").append(p.text.trim());
+        return sb.toString();
     }
 }

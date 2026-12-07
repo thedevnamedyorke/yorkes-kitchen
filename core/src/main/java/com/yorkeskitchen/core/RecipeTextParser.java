@@ -289,6 +289,13 @@ public final class RecipeTextParser {
                 header.add(i + 1);
             }
         }
+        if (portions.size() < 2 && amountColumns(lines) == 2) {
+            // a table with two columns of amounts but no header we could read:
+            // recipe cards give 2 portions, then 4
+            portions.clear();
+            portions.add(2);
+            portions.add(4);
+        }
         if (portions.size() < 2) return lines;
         int col = portions.indexOf(settings.householdSize);
         if (col < 0) col = 0;
@@ -337,6 +344,20 @@ public final class RecipeTextParser {
     }
 
     /** Pairs up names read separately from their amounts (a whole column at a time, or row by row). */
+    /** 2 if most ingredient lines are "name amount amount", like a recipe card table; else 0. */
+    static int amountColumns(List<String> lines) {
+        int rows = 0, all = 0;
+        for (String raw : lines) {
+            String l = IngredientParser.cleanLine(raw);
+            if (l.isEmpty() || NOISE.matcher(l).matches()) continue;
+            all++;
+            Matcher a = TRAILING_AMOUNT.matcher(l);
+            if (a.matches() && TRAILING_AMOUNT.matcher(a.group(1).trim()).matches()
+                    && a.group(1).trim().matches(".*[A-Za-z].*") || MIDDLE_AMOUNTS.matcher(l).matches()) rows++;
+        }
+        return rows >= 3 && rows * 2 >= all ? 2 : 0;
+    }
+
     /** "name 4 tsp 8 tsp rest of name" (two columns of amounts in the middle). */
     private static final Pattern MIDDLE_AMOUNTS = Pattern.compile(
             "^(.*?[A-Za-z)].*?)\\s+(" + AMOUNT + ")\\s+(" + AMOUNT + ")\\s+([a-z][^0-9]*)$", Pattern.CASE_INSENSITIVE);
@@ -456,8 +477,11 @@ public final class RecipeTextParser {
     /** "CHICKEN TIKKA MASALA" -> "Chicken Tikka Masala"; other text is left alone. */
     static String tidyTitle(String s) {
         s = s.replaceAll("\\s+", " ").trim();
-        // ALL CAPS or all lower case (handwriting fonts on recipe cards) get Title Case
-        if (!s.equals(s.toUpperCase(Locale.ROOT)) && !s.equals(s.toLowerCase(Locale.ROOT))) return s;
+        // ALL CAPS, all lower case (handwriting fonts on recipe cards) or misread capitals
+        // in the middle of a word ("SMokin' spanish") get Title Case
+        boolean oddCaps = s.matches(".*\\b\\p{L}\\p{Lu}\\p{Ll}.*") || s.matches(".*\\b\\p{Ll}+\\b.*") && !s.equals(s.toLowerCase(Locale.ROOT))
+                && s.matches(".*\\p{Lu}{2}.*");
+        if (!oddCaps && !s.equals(s.toUpperCase(Locale.ROOT)) && !s.equals(s.toLowerCase(Locale.ROOT))) return s;
         StringBuilder sb = new StringBuilder();
         for (String w : s.toLowerCase(Locale.ROOT).split(" ")) {
             if (sb.length() > 0) sb.append(' ');

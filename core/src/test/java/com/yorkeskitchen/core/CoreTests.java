@@ -531,6 +531,24 @@ public final class CoreTests {
         yes(got.contains("2 tsp garlic & chilli paste"), "wrapped name after the amounts " + got);
         yes(got.contains("8g beef stock powder"), "stock powder " + got);
         eq(java.util.List.of(), RecipeTextParser.jumbledHeader("serves 4 portions of 2 portions"), "not a header");
+
+        // the header not read at all: two columns of amounts still mean 2 portions, then 4
+        String noHeader = String.join("\n", "Ingredients",
+                "onions 1 2", "carrots 2 4", "brown rice 140g 280g", "ground cumin 2 tsp 1 tbsp", "Method", "• Cook.");
+        Recipe n = RecipeTextParser.parse(noHeader, new Settings());
+        eq(2, n.serves, "first column is 2 portions");
+        eq("1 onions", n.ingredients.get(0).text, "first column only");
+        eq("140g brown rice", n.ingredients.get(2).text, "first column only");
+        eq("2 tsp ground cumin", n.ingredients.get(3).text, "first column only");
+        eq("Smokin' Spanish Chicken", RecipeTextParser.tidyTitle("SMokin' spanish chicken"), "misread capitals");
+        eq("Bombay Potatoes", RecipeTextParser.tidyTitle("Bombay Potatoes"), "a proper title is left alone");
+        java.util.List<PageLayout.Piece> two = java.util.List.of(
+                new PageLayout.Piece("SMokin' spanish", 700, 40, 1250, 110),
+                new PageLayout.Piece("chicken", 900, 115, 1150, 180),
+                new PageLayout.Piece("ready in 35 mins", 1000, 300, 1250, 330),
+                new PageLayout.Piece("ingredients", 140, 500, 320, 530),
+                new PageLayout.Piece("onions", 140, 560, 220, 585));
+        eq("SMokin' spanish chicken", PageLayout.biggest(two), "title over two lines");
     }
 
     static void cardPhotoLayout() {
