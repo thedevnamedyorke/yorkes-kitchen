@@ -228,7 +228,22 @@ public class RecipeEditActivity extends BaseActivity {
         takePicture.launch(cameraUri);
     }
 
+    /** True when the photo is going to Claude on the laptop: save straight away, waiting. */
+    private boolean forClaude;
+
+    /** Asks whether to read on the phone or with Claude (on the first page), then reads it. */
     private void read(Uri uri) {
+        if (pages > 0) { // more pages of the same recipe: read the same way
+            readOnPhone(uri);
+            return;
+        }
+        ClaudeQueue.ask(this, false, claude -> {
+            forClaude = claude;
+            readOnPhone(uri);
+        });
+    }
+
+    private void readOnPhone(Uri uri) {
         InputImage image;
         try {
             image = InputImage.fromFilePath(this, uri);
@@ -241,6 +256,7 @@ public class RecipeEditActivity extends BaseActivity {
                 .addOnSuccessListener(text -> {
                     progress.setVisibility(View.GONE);
                     String found = inReadingOrder(text);
+                    if (found.trim().isEmpty() && forClaude) found = "Recipe photo"; // Claude will read it
                     if (found.trim().isEmpty()) {
                         new MaterialAlertDialogBuilder(this)
                                 .setTitle("No text found")
@@ -258,6 +274,11 @@ public class RecipeEditActivity extends BaseActivity {
                     scanned.append(found);
                     pages++;
                     reparse();
+                    if (forClaude) {
+                        // Claude does the real reading on the laptop: save now, marked waiting
+                        save(true);
+                        return;
+                    }
                     String portions = Ui.number(serves, 0) > 0 && Ui.text(notes).contains("Amounts are for")
                             ? " Using the " + Ui.number(serves, 0) + "-portion amounts." : "";
                     Ui.toast(this, (pages == 1 ? "Done." : "Page " + pages + " added.") + portions
@@ -387,7 +408,13 @@ public class RecipeEditActivity extends BaseActivity {
     }
 
     private void save() {
+        save(false);
+    }
+
+    /** Saves the form. {@code forClaude}: it's waiting for Claude on the laptop, so not checked yet. */
+    private void save(boolean forClaude) {
         String n = Ui.text(name);
+        if (n.isEmpty() && forClaude) n = "Recipe photo (Claude is reading it)";
         if (n.isEmpty()) {
             name.setError("Give it a name");
             name.requestFocus();
@@ -401,6 +428,7 @@ public class RecipeEditActivity extends BaseActivity {
         recipe.ingredients.clear();
         recipe.ingredients.addAll(ingredientRows.get());
         recipe.checked = true; // someone has looked it over
+        if (forClaude) ClaudeQueue.queue(recipe);
         recipe.method.clear();
         for (String line : stepRows.get()) {
             String step = line.trim().replaceFirst("^(?i)(step\\s*)?\\d{1,2}\\s*[.):\\-]\\s*", "");
@@ -429,6 +457,10 @@ public class RecipeEditActivity extends BaseActivity {
             if (idx >= 0) d.recipes.set(idx, recipe); else d.recipes.add(recipe);
         }
         Store.save(this);
+        if (forClaude) {
+            ClaudeQueue.showQueued(this);
+            Ui.toast(this, "Saved and queued for Claude. It'll fill in when the laptop is on.");
+        }
         if (isNew) {
             startActivity(new Intent(this, RecipeDetailActivity.class).putExtra(RecipeDetailActivity.EXTRA_ID, recipe.id));
         }

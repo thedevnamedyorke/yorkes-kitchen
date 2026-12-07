@@ -38,6 +38,8 @@ public class BatchImportActivity extends BaseActivity {
     private final List<Uri> todo = new ArrayList<>();
     private int next, added, failed;
     private List<String> known;
+    /** Read with Claude on the laptop: saved now with the phone's quick read, and queued. */
+    private boolean forClaude;
 
     private final ActivityResultLauncher<String> pick = registerForActivityResult(
             new ActivityResultContracts.GetMultipleContents(), uris -> {
@@ -74,7 +76,12 @@ public class BatchImportActivity extends BaseActivity {
 
         recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         known = IngredientBook.known(Store.get(this));
-        if (savedInstanceState == null) pick.launch("image/*");
+        if (savedInstanceState == null) {
+            ClaudeQueue.ask(this, true, claude -> {
+                forClaude = claude;
+                pick.launch("image/*");
+            });
+        }
     }
 
     @Override
@@ -122,12 +129,15 @@ public class BatchImportActivity extends BaseActivity {
                     String[] read = CardReader.read(text);
                     KitchenData d = Store.get(this);
                     Recipe r = RecipeTextParser.parse(read[0], d.settings, read[1]);
-                    if (r.name.isEmpty() || r.ingredients.isEmpty() && r.method.isEmpty()) {
+                    // with Claude, even a photo the phone can't make out is saved: Claude reads it later
+                    if (forClaude && r.name.isEmpty()) r.name = "Recipe photo " + number;
+                    if (!forClaude && (r.name.isEmpty() || r.ingredients.isEmpty() && r.method.isEmpty())) {
                         failed(line, number, "couldn't find a recipe on it");
                         return;
                     }
                     IngredientBook.tidy(r, known);
                     r.checked = false;
+                    if (forClaude) ClaudeQueue.queue(r);
                     r.cuisine = Guesser.cuisine(r, d.settings.cuisines);
                     r.protein = Guesser.protein(r, d.settings.proteins);
                     try {
@@ -139,8 +149,8 @@ public class BatchImportActivity extends BaseActivity {
                     Store.save(this);
                     known = IngredientBook.known(d); // later cards use names from earlier ones
                     added++;
-                    line.setText("✓ " + r.name + " · " + r.ingredients.size() + " ingredients, "
-                            + r.method.size() + " steps");
+                    line.setText(forClaude ? "⏳ " + r.name + " · saved, waiting for Claude"
+                            : "✓ " + r.name + " · " + r.ingredients.size() + " ingredients, " + r.method.size() + " steps");
                     readNext();
                 })
                 .addOnFailureListener(e -> failed(line, number, "couldn't read it"));
@@ -156,7 +166,10 @@ public class BatchImportActivity extends BaseActivity {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         summary.setText(added + (added == 1 ? " recipe" : " recipes") + " added"
                 + (failed > 0 ? ", " + failed + " couldn't be read" : "")
-                + ". They're under \"To check\" on the Recipes tab: give each a quick look before you first cook it.");
+                + (forClaude
+                ? ". They're queued for Claude and will fill themselves in when the laptop is on. You'll get a notification for each."
+                : ". They're under \"To check\" on the Recipes tab: give each a quick look before you first cook it."));
+        if (forClaude) ClaudeQueue.showQueued(this);
         done.setVisibility(View.VISIBLE);
     }
 }

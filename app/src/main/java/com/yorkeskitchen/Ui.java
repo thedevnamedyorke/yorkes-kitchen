@@ -101,7 +101,8 @@ public final class Ui {
     public static String badges(Recipe r) {
         String s = r.rating > 0 ? "★" + r.rating : "";
         if (r.favourite) s = s.isEmpty() ? "♥" : s + "  ♥";
-        if (!r.checked) s = s.isEmpty() ? "To check" : "To check  " + s; // added in a batch, not looked over
+        if (com.yorkeskitchen.core.Recipe.AI_WAITING.equals(r.aiStatus)) s = s.isEmpty() ? "⏳ Claude" : "⏳ Claude  " + s;
+        else if (!r.checked) s = s.isEmpty() ? "To check" : "To check  " + s; // not looked over yet
         return s;
     }
 

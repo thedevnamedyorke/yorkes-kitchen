@@ -38,12 +38,14 @@
         android:theme="@style/Theme.YorkesKitchen">
 
         <activity
+            android:screenOrientation="portrait"
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop" />
 
         <!-- Opening a recipe file someone sent you adds it -->
         <activity
+            android:screenOrientation="portrait"
             android:name=".OpenRecipeFile"
             android:exported="true"
             android:label="Add to Yorke's Kitchen">
@@ -63,6 +65,7 @@
 
         <!-- "Share → Yorke's Kitchen" from the browser adds the recipe on that page -->
         <activity
+            android:screenOrientation="portrait"
             android:name=".ShareReceiver"
             android:exported="true"
             android:label="Add to Yorke's Kitchen">
@@ -74,7 +77,8 @@
         </activity>
 
         <!-- One home-screen icon per theme. Themes.java turns on the chosen one. -->
-        <activity-alias
+        <activity
+            android:screenOrientation="portrait"-alias
             android:name=".LauncherRaspberry"
             android:enabled="true"
             android:exported="true"
@@ -86,7 +90,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
+        <activity
+            android:screenOrientation="portrait"-alias
             android:name=".LauncherOcean"
             android:enabled="false"
             android:exported="true"
@@ -98,7 +103,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
+        <activity
+            android:screenOrientation="portrait"-alias
             android:name=".LauncherForest"
             android:enabled="false"
             android:exported="true"
@@ -110,7 +116,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
+        <activity
+            android:screenOrientation="portrait"-alias
             android:name=".LauncherSunset"
             android:enabled="false"
             android:exported="true"
@@ -122,7 +129,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
+        <activity
+            android:screenOrientation="portrait"-alias
             android:name=".LauncherMidnight"
             android:enabled="false"
             android:exported="true"
@@ -135,21 +143,33 @@
             </intent-filter>
         </activity-alias>
 
-        <activity android:name=".RecipeDetailActivity" android:label="Recipe" />
         <activity
+            android:screenOrientation="portrait" android:name=".RecipeDetailActivity" android:label="Recipe" />
+        <activity
+            android:screenOrientation="portrait"
             android:name=".RecipeEditActivity"
             android:label="Recipe"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".WizardActivity" android:label="Plan this week" />
-        <activity android:name=".CookActivity" android:label="Cook" />
-        <activity android:name=".StepsActivity" android:label="Step by step" />
-        <activity android:name=".HistoryActivity" android:label="What we had" />
-        <activity android:name=".BrowseActivity" android:label="Browse recipes" />
-        <activity android:name=".BatchImportActivity" android:label="Add lots of recipes" />
-        <activity android:name=".WhatCanIMakeActivity" android:label="What can I make?" />
-        <activity android:name=".SettingsActivity" android:label="Settings" />
-        <activity android:name=".StatsActivity" android:label="Stats" />
-        <activity android:name=".PricesActivity" android:label="Products &amp; prices" />
+        <activity
+            android:screenOrientation="portrait" android:name=".WizardActivity" android:label="Plan this week" />
+        <activity
+            android:screenOrientation="portrait" android:name=".CookActivity" android:label="Cook" />
+        <activity
+            android:screenOrientation="portrait" android:name=".StepsActivity" android:label="Step by step" />
+        <activity
+            android:screenOrientation="portrait" android:name=".HistoryActivity" android:label="What we had" />
+        <activity
+            android:screenOrientation="portrait" android:name=".BrowseActivity" android:label="Browse recipes" />
+        <activity
+            android:screenOrientation="portrait" android:name=".BatchImportActivity" android:label="Add lots of recipes" />
+        <activity
+            android:screenOrientation="portrait" android:name=".WhatCanIMakeActivity" android:label="What can I make?" />
+        <activity
+            android:screenOrientation="portrait" android:name=".SettingsActivity" android:label="Settings" />
+        <activity
+            android:screenOrientation="portrait" android:name=".StatsActivity" android:label="Stats" />
+        <activity
+            android:screenOrientation="portrait" android:name=".PricesActivity" android:label="Products &amp; prices" />
 
         <receiver
             android:name=".TonightWidget"

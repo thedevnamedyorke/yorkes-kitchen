@@ -65,6 +65,18 @@ public class RecipeDetailActivity extends BaseActivity {
 
         // added in a batch: look it over, then mark it checked (or fix it, which also checks it)
         findViewById(R.id.to_check).setVisibility(recipe.checked ? View.GONE : View.VISIBLE);
+        TextView checkText = findViewById(R.id.to_check_text);
+        if (com.yorkeskitchen.core.Recipe.AI_WAITING.equals(recipe.aiStatus)) {
+            checkText.setText("⏳ Waiting for Claude on the laptop. This is the phone's quick reading for now; "
+                    + "it fills itself in next time the laptop is on, and you'll get a notification.");
+        } else if (com.yorkeskitchen.core.Recipe.AI_DONE.equals(recipe.aiStatus)) {
+            checkText.setText("✨ Read by Claude. Give it a quick look against the card.");
+        } else if (recipe.aiStatus.startsWith("failed")) {
+            checkText.setText("Claude couldn't read this one (" + recipe.aiStatus.replaceFirst("^failed:\\s*", "")
+                    + "). This is the phone's reading: fix anything that's wrong.");
+        } else {
+            checkText.setText("Not checked yet. It was read from a photo, so look over the ingredients and method against the card.");
+        }
         findViewById(R.id.to_check_edit).setOnClickListener(v -> startActivity(
                 new Intent(this, RecipeEditActivity.class).putExtra(RecipeEditActivity.EXTRA_ID, recipe.id)));
         findViewById(R.id.to_check_ok).setOnClickListener(v -> {

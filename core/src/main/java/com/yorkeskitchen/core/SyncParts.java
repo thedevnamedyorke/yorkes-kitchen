@@ -121,7 +121,8 @@ public final class SyncParts {
                     d.plan = json == null ? null : Codec.planFrom(Json.obj(Json.parse(json)));
                     break;
                 }
-                if (json == null) break;
+                // only "main" holds settings: anything else is from a newer version, so leave it
+                if (json == null || !STATE_ID.equals(id)) break;
                 Map<String, Object> m = Json.obj(Json.parse(json));
                 d.settings = Codec.settingsFrom(Json.obj(m.get("settings")));
                 d.priceOverrides = Codec.overridesFrom(m.get("priceOverrides"));

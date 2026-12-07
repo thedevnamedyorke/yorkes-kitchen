@@ -40,6 +40,7 @@ public final class CoreTests {
         cardPhotoLayout();
         jumbledTable();
         ingredientBook();
+        claudeCard();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -507,6 +508,55 @@ public final class CoreTests {
     static PageLayout.Piece at(String text, int x, int y, int w) {
         int tilt = x * 3 / 100;
         return new PageLayout.Piece(text, x, y - tilt, x + w, y - tilt + 25);
+    }
+
+    static void claudeCard() {
+        // an invented answer, as Claude Code would print it
+        String answer = "Here it is:\n```json\n{\"name\": \"lemony chicken traybake\", \"serves\": 2, \"prepMinutes\": 10,"
+                + " \"cookMinutes\": 40, \"ingredients\": [{\"amount\": \"2\", \"name\": \"Onions\", \"prep\": \"cut into wedges\"},"
+                + " {\"amount\": \"400g\", \"name\": \"chicken thighs\", \"prep\": \"\"}],"
+                + " \"method\": [\"Heat the oven to 200C.\", \"Roast for 40 mins.\"], \"notes\": \"Serve with salad.\"}\n```";
+        Recipe read = ClaudeCard.fromAnswer(answer, java.util.List.of("onion"));
+        eq("Lemony Chicken Traybake", read.name, "name");
+        eq("2 onions, cut into wedges", read.ingredients.get(0).text, "amount, name and prep");
+        eq("onion", read.ingredients.get(0).name, "household spelling");
+        eq(2, read.method.size(), "steps");
+
+        Recipe waiting = new Recipe();
+        waiting.name = "Recipe 18";
+        waiting.checked = false;
+        waiting.aiStatus = Recipe.AI_WAITING;
+        waiting.rating = 4;
+        waiting.photoPath = "/photos/a.jpg";
+        waiting.ingredients.add(Ingredient.of("onions 1 2"));
+        yes(ClaudeCard.merge(waiting, read), "merged");
+        eq("Lemony Chicken Traybake", waiting.name, "name replaced");
+        eq(2, waiting.ingredients.size(), "phone's quick read replaced");
+        eq(Recipe.AI_DONE, waiting.aiStatus, "done");
+        eq(false, waiting.checked, "still to check");
+        eq(4, waiting.rating, "rating kept");
+        eq("/photos/a.jpg", waiting.photoPath, "photo kept");
+
+        Recipe checkedMeanwhile = new Recipe();
+        checkedMeanwhile.name = "Fixed by hand";
+        checkedMeanwhile.aiStatus = Recipe.AI_WAITING;
+        yes(!ClaudeCard.merge(checkedMeanwhile, read), "someone already checked it");
+        eq("Fixed by hand", checkedMeanwhile.name, "their changes kept");
+
+        boolean threw = false;
+        try { ClaudeCard.fromAnswer("{\"error\": \"blurry\"}", java.util.List.of()); }
+        catch (IllegalArgumentException e) { threw = e.getMessage().equals("blurry"); }
+        yes(threw, "Claude says it can't read it");
+        yes(ClaudeCard.prompt(java.util.List.of("C:\\q\\a.jpg"), 2).contains("C:\\q\\a.jpg"), "photo named");
+
+        Recipe status = new Recipe(); status.name = "S"; status.aiStatus = Recipe.AI_WAITING;
+        eq(Recipe.AI_WAITING, Codec.recipeFromJson(Json.write(Codec.recipeJson(status))).aiStatus, "status saved");
+
+        // a newer piece in "state" must not be taken for the settings
+        KitchenData d = new KitchenData();
+        d.settings.householdSize = 3;
+        SyncParts.apply(d, SyncParts.STATE, "something-new", "{\"x\":1}");
+        eq(3, d.settings.householdSize, "unknown state piece ignored");
     }
 
     static void ingredientBook() {

@@ -75,6 +75,7 @@
                 android:visibility="gone">
 
                 <TextView
+                    android:id="@+id/to_check_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Not checked yet. It was read from a photo, so look over the ingredients and method against the card."

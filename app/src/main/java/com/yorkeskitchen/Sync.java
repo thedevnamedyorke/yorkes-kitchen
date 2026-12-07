@@ -224,6 +224,9 @@ public final class Sync {
         Map<String, String> seen = known.computeIfAbsent(name, k -> new HashMap<>());
         boolean changed = false;
         Map<String, String> local = null; // what this phone already has, worked out if needed
+        // recipes waiting for Claude on the laptop: to tell the user when they come back read
+        java.util.Set<String> wereWaiting = SyncParts.RECIPES.equals(name)
+                ? ClaudeQueue.waitingIds(d) : java.util.Collections.emptySet();
         for (DocumentChange change : snap.getDocumentChanges()) {
             String id = change.getDocument().getId();
             if (change.getType() == DocumentChange.Type.REMOVED) {
@@ -255,7 +258,10 @@ public final class Sync {
             main.removeCallbacks(saveSoon);
             main.postDelayed(saveSoon, 300);
         }
-        if (changed && SyncParts.RECIPES.equals(name)) photos.recipesArrived();
+        if (changed && SyncParts.RECIPES.equals(name)) {
+            photos.recipesArrived();
+            ClaudeQueue.afterSync(app, wereWaiting);
+        }
 
         // Only start sending once the server has answered for everything, so a phone
         // that's been offline can't overwrite newer changes with its old copy.
