@@ -17,6 +17,8 @@ jobs:
       HAS_FIREBASE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -40,6 +42,11 @@ jobs:
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk "out/YorkesKitchen-${VERSION}.apk"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          # What's new: commit titles since the last release, shown in the app's update panel
+          LAST=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          if [ -n "$LAST" ]; then RANGE="$LAST..HEAD"; else RANGE="-1"; fi
+          git log $RANGE --no-merges --pretty='- %s' | head -8 > out/notes.md
+          [ -s out/notes.md ] || echo "- Small fixes" > out/notes.md
 
       - uses: actions/upload-artifact@v4
         with:
@@ -52,9 +59,7 @@ jobs:
         with:
           tag_name: v${{ steps.apk.outputs.version }}
           name: Yorke's Kitchen ${{ steps.apk.outputs.version }}
-          body: |
-            Download the APK below and open it on your phone to install or update.
-            Built from ${{ github.sha }}.
+          body_path: out/notes.md
           files: out/*.apk
           make_latest: true
 

@@ -48,6 +48,8 @@ public final class Updates {
         public String version = "";
         public String apkUrl = "";
         public long size;
+        /** "What's new" lines from the release. */
+        public String notes = "";
     }
 
     /** Deletes downloaded updates and old camera pictures. Call when the app starts. */
@@ -150,7 +152,8 @@ public final class Updates {
             Release r = latest();
             MAIN.post(() -> {
                 if (a.isFinishing()) return;
-                if (r != null && newer(r.version, installedVersion(a))) {
+                if (r != null && newer(r.version, installedVersion(a))
+                        && (saySo || !r.version.equals(skipped(a)))) {
                     offer(a, r);
                 } else if (saySo) {
                     Ui.toast(a, r == null ? "Couldn't check for updates right now" : "You've got the latest version");
@@ -173,6 +176,14 @@ public final class Updates {
             Map<String, Object> m = Json.obj(Json.parse(body));
             Release r = new Release();
             r.version = Json.str(m, "tag_name", "").replaceFirst("^v", "");
+            StringBuilder notes = new StringBuilder();
+            for (String line : Json.str(m, "body", "").split("\\r?\\n")) {
+                String t = line.trim();
+                if (!t.startsWith("- ") && !t.startsWith("* ")) continue;
+                if (notes.length() > 0) notes.append('\n');
+                notes.append("• ").append(t.substring(2).trim());
+            }
+            r.notes = notes.toString();
             for (Object o : Json.arr(m.get("assets"))) {
                 Map<String, Object> asset = Json.obj(o);
                 if (Json.str(asset, "name", "").endsWith(".apk")) {
@@ -186,13 +197,45 @@ public final class Updates {
         }
     }
 
+    private static String skipped(Context c) {
+        return c.getSharedPreferences("app", Context.MODE_PRIVATE).getString("skippedVersion", "");
+    }
+
     private static void offer(Activity a, Release r) {
-        new MaterialAlertDialogBuilder(a)
-                .setTitle("Update available")
-                .setMessage("Version " + r.version + " is ready (you have " + installedVersion(a) + "). "
-                        + "It downloads about " + (r.size / (1024 * 1024)) + " MB and keeps all your recipes.")
-                .setPositiveButton("Update now", (d, w) -> download(a, r))
-                .setNegativeButton("Later", null)
+        String message = "Version " + r.version + " · you have " + installedVersion(a)
+                + (r.notes.isEmpty() ? "" : "\n\nWhat's new\n" + r.notes)
+                + "\n\nYour recipes and settings are kept.";
+        Sheet.of(a, "✨ New version ready", message)
+                .action("⬇", "Update now", "About " + Math.max(1, r.size / (1024 * 1024)) + " MB, takes a minute",
+                        () -> download(a, r))
+                .action("⏰", "Not now", "We'll remind you next time you open the app", null)
+                .action("⏭", "Skip this version", "Only remind me about the next one", () ->
+                        a.getSharedPreferences("app", Context.MODE_PRIVATE).edit()
+                                .putString("skippedVersion", r.version).apply())
+                .show();
+    }
+
+    /** One-time explanation of the screens Android shows when installing an app from outside the Play Store. */
+    private static void install(Activity a, File apk) {
+        Runnable open = () -> {
+            Uri uri = FileProvider.getUriForFile(a, a.getPackageName() + ".files", apk);
+            a.startActivity(new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+        };
+        android.content.SharedPreferences prefs = a.getSharedPreferences("app", Context.MODE_PRIVATE);
+        if (prefs.getBoolean("installTipSeen", false)) {
+            open.run();
+            return;
+        }
+        prefs.edit().putBoolean("installTipSeen", true).apply();
+        Sheet.of(a, "Downloaded: one last step",
+                        "Android checks apps that don't come from the Play Store:\n\n"
+                                + "1.  Tap Update.\n"
+                                + "2.  If Google says it doesn't recognise the app, tap Scan app, then Update "
+                                + "(on some phones: More details → Install anyway).\n\n"
+                                + "It's safe: it's your own app, built from your GitHub.")
+                .button("Got it, install", open)
                 .show();
     }
 
@@ -253,10 +296,7 @@ public final class Updates {
                     Ui.toast(a, "The download didn't finish. Try again on Wi-Fi.");
                     return;
                 }
-                Uri uri = FileProvider.getUriForFile(a, a.getPackageName() + ".files", apk);
-                a.startActivity(new Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+                install(a, apk);
             });
         });
     }
