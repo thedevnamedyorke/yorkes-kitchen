@@ -26,6 +26,19 @@ import com.yorkeskitchen.core.Recipe;
 /** Big, simple view for cooking: ingredients to tick off, steps to tap through. Keeps the screen on. */
 public class CookActivity extends BaseActivity {
     public static final String EXTRA_ID = "recipe_id";
+    /** How many people, picked on the recipe screen with − and +. Beats the week's plan. */
+    public static final String EXTRA_PEOPLE = "people";
+
+    /**
+     * Said whenever the amounts aren't the ones the recipe was written for. Only the
+     * ingredient amounts are worked out again: the steps still say what the recipe says.
+     */
+    static String scaleWarning(int serves, int people, boolean twice) {
+        if (serves <= 0 || (people == serves && !twice)) return "";
+        return "⚠️ Amounts worked out for " + (twice ? people * 2 : people) + " from a recipe for " + serves
+                + ". Check them before you start: amounts and times in the steps aren't changed, "
+                + "and bigger batches can take longer to cook.";
+    }
     private Recipe recipe;
     /** This week's plan entry for it, if any: how many people, making double. */
     private PlannedMeal planned;
@@ -49,8 +62,9 @@ public class CookActivity extends BaseActivity {
         setTitle(recipe.name);
         ((TextView) findViewById(R.id.name)).setText(recipe.name);
         // cook for the people planned (and double if batch cooking)
-        int people = com.yorkeskitchen.core.Portions.people(planned, data.settings);
-        boolean twice = planned != null && planned.doubleBatch;
+        int chosen = getIntent().getIntExtra(EXTRA_PEOPLE, 0);
+        int people = chosen > 0 ? chosen : com.yorkeskitchen.core.Portions.people(planned, data.settings);
+        boolean twice = chosen == 0 && planned != null && planned.doubleBatch;
         Recipe original = recipe;
         if (recipe.serves > 0) {
             recipe = com.yorkeskitchen.core.Portions.scaled(recipe,
@@ -65,7 +79,9 @@ public class CookActivity extends BaseActivity {
                 lastDate = h.date;
             }
         }
+        String warning = scaleWarning(original.serves, people, twice);
         ((TextView) findViewById(R.id.meta)).setText(forWho
+                + (warning.isEmpty() ? "" : "\n" + warning)
                 + (lastNote.isEmpty() ? "" : (forWho.isEmpty() ? "" : "\n") + "📝 Last time: " + lastNote));
         recipe.id = original.id;
 

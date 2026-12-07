@@ -154,7 +154,8 @@ public class RecipeDetailActivity extends BaseActivity {
             Ui.toast(this, added ? "Added to this week" : "It's already on this week's plan");
         });
         findViewById(R.id.cook).setOnClickListener(v ->
-                startActivity(new Intent(this, CookActivity.class).putExtra(CookActivity.EXTRA_ID, recipe.id)));
+                startActivity(new Intent(this, CookActivity.class).putExtra(CookActivity.EXTRA_ID, recipe.id)
+                        .putExtra(CookActivity.EXTRA_PEOPLE, people))); // cook for the number chosen here
 
         showIngredients(d);
 
@@ -204,6 +205,9 @@ public class RecipeDetailActivity extends BaseActivity {
         minus.setVisibility(canScale ? View.VISIBLE : View.GONE);
         plus.setVisibility(canScale ? View.VISIBLE : View.GONE);
         label.setText(canScale ? "For " + people : "");
+        TextView check = findViewById(R.id.scale_check);
+        check.setText(CookActivity.scaleWarning(recipe.serves, people, false));
+        check.setVisibility(check.getText().length() > 0 ? View.VISIBLE : View.GONE);
         minus.setOnClickListener(v -> { if (people > 1) { people--; showIngredients(d); } });
         plus.setOnClickListener(v -> { if (people < 20) { people++; showIngredients(d); } });
         // the recipe scaled to the number of people chosen

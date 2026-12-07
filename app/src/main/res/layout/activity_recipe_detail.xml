@@ -190,6 +190,15 @@
                             android:textSize="18sp" />
                     </LinearLayout>
 
+                    <!-- shown when the amounts are scaled: check them before cooking -->
+                    <TextView
+                        android:id="@+id/scale_check"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:visibility="gone" />
+
                     <!-- one row per ingredient, with its price when there is one -->
                     <LinearLayout
                         android:id="@+id/ingredients"
