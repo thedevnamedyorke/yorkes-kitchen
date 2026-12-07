@@ -144,6 +144,46 @@ public final class RecipeTextParser {
         return r;
     }
 
+    private static final Pattern PAGE_INGREDIENTS = Pattern.compile("^ingredients?\\b.{0,25}$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PAGE_END = Pattern.compile(
+            "^(share( this)?|related( recipes)?|you (may|might) also like|more recipes|similar recipes|comments?"
+                    + "|leave a (comment|reply)|rate this|reviews?|tags?|newsletter|sign up|latest|popular)\\b.{0,40}$",
+            Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Reads a recipe from the visible text of a web page (for sites without a hidden recipe
+     * description): starts at the "Ingredients" heading, stops at things like "Share" or
+     * "You might also like". The page title gives the name. Null if it doesn't look like a recipe.
+     */
+    public static Recipe fromPageText(String text, String pageTitle, Settings settings) {
+        String[] all = text.split("\\r?\\n");
+        int start = -1;
+        for (int i = 0; i < all.length; i++) {
+            if (PAGE_INGREDIENTS.matcher(all[i].trim()).matches()) { start = i; break; }
+        }
+        if (start < 0) return null;
+        StringBuilder body = new StringBuilder();
+        // lines just above the ingredients often hold "Serves 4", "Ready in 30 mins"
+        for (int i = Math.max(0, start - 8); i < start; i++) {
+            String l = all[i].trim();
+            if (SERVES.matcher(l).find() || PREP.matcher(l).find() || COOK.matcher(l).find() || TOTAL.matcher(l).find()) {
+                body.append(l).append('\n');
+            }
+        }
+        for (int i = start; i < all.length; i++) {
+            String l = all[i].trim();
+            if (i > start + 2 && PAGE_END.matcher(l).matches()) break;
+            body.append(l).append('\n');
+        }
+        Recipe r = parse(body.toString(), settings);
+        String name = pageTitle == null ? "" : pageTitle.split("\\s+[|–—-]\\s+")[0].trim();
+        if (!name.isEmpty()) r.name = name;
+        if (r.ingredients.size() < 2 || r.method.isEmpty()) return null;
+        r.protein = Guesser.protein(r, settings.proteins);
+        r.cuisine = Guesser.cuisine(r, settings.cuisines);
+        return r;
+    }
+
     static List<String> steps(List<String> lines) {
         boolean numbered = false;
         for (String l : lines) if (STEP_NUMBER.matcher(l).matches()) { numbered = true; break; }

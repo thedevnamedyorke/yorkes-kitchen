@@ -35,6 +35,7 @@ public final class CoreTests {
         webImport();
         batchTwo();
         slimmingCheck();
+        pageText();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -457,6 +458,31 @@ public final class CoreTests {
         KitchenData other = new KitchenData();
         SyncParts.apply(other, SyncParts.STATE, SyncParts.STATE_ID, SyncParts.split(d).get(SyncParts.STATE).get(SyncParts.STATE_ID));
         eq(true, other.priceOverrides.get(lemon.ingredient).ignore, "fixes sync to the other phone");
+    }
+
+    static void pageText() {
+        // an invented page's visible text, as a browser would give it
+        String page = String.join("\n",
+                "Home", "Recipes", "Members area", "Search",
+                "Speedy sausage casserole",
+                "Serves 4", "Ready in 40 minutes",
+                "Ingredients",
+                "8 reduced-fat sausages",
+                "1 onion, sliced",
+                "400g can chopped tomatoes",
+                "Method",
+                "1. Brown the sausages in a pan sprayed with low-calorie cooking spray.",
+                "2. Add the onion and tomatoes and simmer for 25 minutes.",
+                "Share this recipe",
+                "You might also like",
+                "Chicken traybake");
+        Recipe r = RecipeTextParser.fromPageText(page, "Speedy sausage casserole | Example Site", new Settings());
+        yes(r != null, "recipe found in page text");
+        eq("Speedy sausage casserole", r.name, "name from the page title");
+        eq(3, r.ingredients.size(), "ingredients only, no menu");
+        eq(2, r.method.size(), "steps stop before 'Share'");
+        eq(4, r.serves, "serves from above the ingredients");
+        eq(null, RecipeTextParser.fromPageText("Home\nAbout us\nContact", "Example", new Settings()), "not a recipe page");
     }
 
     static void slimmingCheck() {

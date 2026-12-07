@@ -42,15 +42,19 @@ public class BrowseFragment extends Fragment {
     /** Name, address. Shortcuts only: we never copy a site's recipes, you add the ones you pick. */
     private static final String[][] SITES = {
             {"Slimming World", "https://www.slimmingworld.co.uk/"},
-            {"SW on goodto", "https://www.goodto.com/recipes/tag/slimming-world"},
-            {"Pinch of Nom", "https://pinchofnom.com/"},
-            {"Slimming Eats", "https://www.slimmingeats.com/blog/"},
-            {"Two Chubby Cubs", "https://twochubbycubs.com/"},
             {"BBC Good Food (lighter)", "https://www.bbcgoodfood.com/search?q=low%20calorie%20dinner"},
     };
+    /**
+     * Collects what we need from the page: its hidden recipe descriptions (if any), the
+     * visible text (for sites without them, like Slimming World), the title and picture.
+     */
     private static final String FIND_RECIPE_JS =
             "(function(){var s=document.querySelectorAll('script[type=\"application/ld+json\"]');"
-                    + "var o=[];for(var i=0;i<s.length;i++)o.push(s[i].textContent);return JSON.stringify(o);})()";
+                    + "var o=[];for(var i=0;i<s.length;i++)o.push(s[i].textContent);"
+                    + "var main=document.querySelector('main')||document.querySelector('article')||document.body;"
+                    + "var img=document.querySelector('meta[property=\"og:image\"]');"
+                    + "return JSON.stringify({ld:o,text:main?main.innerText:'',title:document.title,"
+                    + "image:img?img.getAttribute('content'):''});})()";
 
     private WebView web;
     private View found, loading;
@@ -137,14 +141,24 @@ public class BrowseFragment extends Fragment {
         web.evaluateJavascript(FIND_RECIPE_JS, result -> {
             if (!isAdded() || result == null || result.equals("null")) return;
             try {
-                // the result is a JSON string holding a JSON list of the scripts' text
-                Object list = Json.parse((String) Json.parse(result));
+                // the result is a JSON string holding our JSON object
+                java.util.Map<String, Object> page = Json.obj(Json.parse((String) Json.parse(result)));
                 StringBuilder html = new StringBuilder();
-                for (Object script : Json.arr(list)) {
+                for (Object script : Json.arr(page.get("ld"))) {
                     html.append("<script type=\"application/ld+json\">").append(script).append("</script>");
                 }
-                RecipeWebParser.Imported im = RecipeWebParser.fromHtml(html.toString(), url, Store.get(requireContext()).settings);
-                if (im == null || im.recipe.ingredients.isEmpty()) return;
+                com.yorkeskitchen.core.Settings settings = Store.get(requireContext()).settings;
+                RecipeWebParser.Imported im = RecipeWebParser.fromHtml(html.toString(), url, settings);
+                if (im == null || im.recipe.ingredients.isEmpty()) {
+                    // no hidden description: read the "Ingredients" and "Method" sections on the page
+                    com.yorkeskitchen.core.Recipe r = com.yorkeskitchen.core.RecipeTextParser.fromPageText(
+                            Json.str(page, "text", ""), Json.str(page, "title", ""), settings);
+                    if (r == null) return;
+                    r.sourceUrl = url == null ? "" : url;
+                    im = new RecipeWebParser.Imported();
+                    im.recipe = r;
+                    im.imageUrl = Json.str(page, "image", "");
+                }
                 current = im;
                 List<String> staples = Store.get(requireContext()).settings.staples;
                 currentCheck = SlimmingCheck.of(im.recipe, staples);
