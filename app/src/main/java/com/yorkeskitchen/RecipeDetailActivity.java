@@ -80,9 +80,18 @@ public class RecipeDetailActivity extends BaseActivity {
         }
         String food = Ui.foodSummary(recipe, d.settings.staples);
         String cost = PriceSource.costText(this, recipe);
-        String meta = (food.isEmpty() ? "" : "🥗 " + food) + (cost.isEmpty() ? "" : (food.isEmpty() ? "" : "\n") + "💷 " + cost);
+        com.yorkeskitchen.core.SlimmingCheck check = com.yorkeskitchen.core.SlimmingCheck.of(recipe, d.settings.staples);
+        String sw = recipe.ingredients.isEmpty() ? "" : (check.level.equals(com.yorkeskitchen.core.SlimmingCheck.GREAT)
+                ? check.headline() : check.headline() + " · tap for swaps");
+        String meta = sw + (food.isEmpty() ? "" : (sw.isEmpty() ? "" : "\n") + "🥗 " + food)
+                + (cost.isEmpty() ? "" : "\n💷 " + cost);
         TextView metaView = findViewById(R.id.meta);
         metaView.setText(meta);
+        metaView.setOnClickListener(check.swaps.isEmpty() ? null : v -> {
+            StringBuilder swaps = new StringBuilder("To make it Slimming World friendly:\n");
+            for (String s : check.swaps) swaps.append("\n•  ").append(s);
+            Sheet.of(this, "Swaps", swaps.toString()).show();
+        });
         metaView.setVisibility(meta.isEmpty() ? View.GONE : View.VISIBLE);
 
         // Big picture at the top: your photo of the dish, or generated artwork

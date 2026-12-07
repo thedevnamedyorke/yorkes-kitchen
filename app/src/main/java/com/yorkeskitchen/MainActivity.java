@@ -92,6 +92,7 @@ public class MainActivity extends BaseActivity {
         if (id == R.id.nav_week) f = new WeekFragment();
         else if (id == R.id.nav_shopping) f = new ShoppingFragment();
         else if (id == R.id.nav_kitchen) f = new KitchenFragment();
+        else if (id == R.id.nav_browse) f = new BrowseFragment();
         else f = new RecipesFragment();
         getSupportFragmentManager().beginTransaction().replace(R.id.container, f).commit();
         setTitle(titleFor(id));

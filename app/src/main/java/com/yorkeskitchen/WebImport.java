@@ -84,11 +84,8 @@ public final class WebImport {
             } catch (Exception e) {
                 error = "Couldn't open that page. Check you're online.";
             }
-            String picture = "";
-            if (im != null && !im.imageUrl.isEmpty()) picture = downloadPicture(a, im.imageUrl, im.recipe.id);
             RecipeWebParser.Imported result = im;
             String err = error;
-            String pic = picture;
             MAIN.post(() -> {
                 busy.dismiss();
                 if (a.isFinishing()) return;
@@ -96,13 +93,24 @@ public final class WebImport {
                     new MaterialAlertDialogBuilder(a)
                             .setTitle("No recipe found")
                             .setMessage(err + "\n\nSome sites (like members-only pages) need you to be signed in. "
-                                    + "You can take a photo of the recipe instead.")
+                                    + "Try opening it in the Browse tab, or take a photo of the recipe instead.")
                             .setPositiveButton("OK", null)
                             .show();
                     return;
                 }
+                open(a, result);
+            });
+        });
+    }
+
+    /** Fetches the recipe's picture, then opens the form to check and save it. */
+    public static void open(Activity a, RecipeWebParser.Imported im) {
+        WORK.execute(() -> {
+            String pic = im.imageUrl.isEmpty() ? "" : downloadPicture(a, im.imageUrl, im.recipe.id);
+            MAIN.post(() -> {
+                if (a.isFinishing()) return;
                 a.startActivity(new Intent(a, RecipeEditActivity.class)
-                        .putExtra(RecipeEditActivity.EXTRA_IMPORT, Json.write(Codec.recipeJson(result.recipe)))
+                        .putExtra(RecipeEditActivity.EXTRA_IMPORT, Json.write(Codec.recipeJson(im.recipe)))
                         .putExtra(RecipeEditActivity.EXTRA_IMPORT_PHOTO, pic));
             });
         });

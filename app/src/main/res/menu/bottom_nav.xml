@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/nav_recipes" android:icon="@drawable/ic_recipes" android:title="Recipes" />
+    <item android:id="@+id/nav_browse" android:icon="@drawable/ic_browse" android:title="Browse" />
     <item android:id="@+id/nav_week" android:icon="@drawable/ic_week" android:title="This week" />
     <item android:id="@+id/nav_shopping" android:icon="@drawable/ic_cart" android:title="Shopping" />
     <item android:id="@+id/nav_kitchen" android:icon="@drawable/ic_kitchen" android:title="Kitchen" />

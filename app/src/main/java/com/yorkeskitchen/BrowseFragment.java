@@ -1,0 +1,207 @@
+package com.yorkeskitchen;
+
+import android.annotation.SuppressLint;
+import android.graphics.Bitmap;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.yorkeskitchen.core.Json;
+import com.yorkeskitchen.core.RecipeWebParser;
+import com.yorkeskitchen.core.SlimmingCheck;
+
+import java.util.List;
+
+/**
+ * Browse recipe sites inside the app. When the page you're on has a recipe, a bar shows
+ * its name and how Slimming World friendly it looks, with a button to add it. The recipe
+ * is read from the page you're already looking at, so members-only pages work once you've
+ * signed in here.
+ */
+public class BrowseFragment extends Fragment {
+    /** Name, address. Shortcuts only: we never copy a site's recipes, you add the ones you pick. */
+    private static final String[][] SITES = {
+            {"Slimming World", "https://www.slimmingworld.co.uk/"},
+            {"SW on goodto", "https://www.goodto.com/recipes/tag/slimming-world"},
+            {"Pinch of Nom", "https://pinchofnom.com/"},
+            {"Slimming Eats", "https://www.slimmingeats.com/blog/"},
+            {"Two Chubby Cubs", "https://twochubbycubs.com/"},
+            {"BBC Good Food (lighter)", "https://www.bbcgoodfood.com/search?q=low%20calorie%20dinner"},
+    };
+    private static final String FIND_RECIPE_JS =
+            "(function(){var s=document.querySelectorAll('script[type=\"application/ld+json\"]');"
+                    + "var o=[];for(var i=0;i<s.length;i++)o.push(s[i].textContent);return JSON.stringify(o);})()";
+
+    private WebView web;
+    private View found, loading;
+    private TextView foundName, foundCheck;
+    private RecipeWebParser.Imported current;
+    private SlimmingCheck currentCheck;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private OnBackPressedCallback back;
+
+    @Nullable
+    @Override
+    @SuppressLint("SetJavaScriptEnabled")
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        View v = inflater.inflate(R.layout.fragment_browse, container, false);
+        web = v.findViewById(R.id.web);
+        found = v.findViewById(R.id.found);
+        loading = v.findViewById(R.id.loading);
+        foundName = v.findViewById(R.id.found_name);
+        foundCheck = v.findViewById(R.id.found_check);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true); // recipe sites need it, and we read the recipe with it
+        s.setDomStorageEnabled(true);
+        CookieManager.getInstance().setAcceptCookie(true); // stay signed in to member sites
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                String scheme = request.getUrl().getScheme();
+                return !"http".equals(scheme) && !"https".equals(scheme); // ignore app links etc.
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                loading.setVisibility(View.VISIBLE);
+                found.setVisibility(View.GONE);
+                current = null;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                loading.setVisibility(View.GONE);
+                back.setEnabled(web.canGoBack());
+                lookForRecipe();
+                // some sites add the recipe a moment after loading
+                main.postDelayed(BrowseFragment.this::lookForRecipe, 1500);
+            }
+        });
+
+        ChipGroup sites = v.findViewById(R.id.sites);
+        for (String[] site : SITES) {
+            Chip chip = Ui.chip(sites, site[0], false);
+            chip.setOnClickListener(x -> web.loadUrl(site[1]));
+        }
+        Chip other = Ui.chip(sites, "🔗 Other site…", false);
+        other.setCheckable(false);
+        other.setOnClickListener(x -> askForAddress());
+
+        v.findViewById(R.id.add).setOnClickListener(x -> {
+            if (current != null) WebImport.open(requireActivity(), current);
+        });
+        v.findViewById(R.id.found_text).setOnClickListener(x -> showSwaps());
+
+        back = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                if (web.canGoBack()) web.goBack();
+            }
+        };
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), back);
+
+        if (savedInstanceState != null) web.restoreState(savedInstanceState);
+        else {
+            ((Chip) sites.getChildAt(0)).setChecked(true);
+            web.loadUrl(SITES[0][1]);
+        }
+        return v;
+    }
+
+    /** Reads the page's hidden recipe description (if any) and shows the Add bar. */
+    private void lookForRecipe() {
+        if (web == null || !isAdded()) return;
+        String url = web.getUrl();
+        web.evaluateJavascript(FIND_RECIPE_JS, result -> {
+            if (!isAdded() || result == null || result.equals("null")) return;
+            try {
+                // the result is a JSON string holding a JSON list of the scripts' text
+                Object list = Json.parse((String) Json.parse(result));
+                StringBuilder html = new StringBuilder();
+                for (Object script : Json.arr(list)) {
+                    html.append("<script type=\"application/ld+json\">").append(script).append("</script>");
+                }
+                RecipeWebParser.Imported im = RecipeWebParser.fromHtml(html.toString(), url, Store.get(requireContext()).settings);
+                if (im == null || im.recipe.ingredients.isEmpty()) return;
+                current = im;
+                List<String> staples = Store.get(requireContext()).settings.staples;
+                currentCheck = SlimmingCheck.of(im.recipe, staples);
+                foundName.setText(im.recipe.name);
+                foundCheck.setText(currentCheck.headline() + (currentCheck.swaps.isEmpty() ? "" : " · tap to see"));
+                found.setVisibility(View.VISIBLE);
+            } catch (RuntimeException ignored) {
+                // not a page we can read: no Add bar
+            }
+        });
+    }
+
+    private void showSwaps() {
+        if (currentCheck == null || current == null) return;
+        StringBuilder msg = new StringBuilder();
+        if (currentCheck.notFree.isEmpty()) {
+            msg.append("Every ingredient is Free, Speed or a Healthy Extra (by our rough guide).");
+        } else {
+            msg.append("Swaps to make it Slimming World friendly:\n");
+            for (String swap : currentCheck.swaps) msg.append("\n•  ").append(swap);
+            for (String n : currentCheck.notFree) {
+                boolean covered = false;
+                for (String swap : currentCheck.swaps) if (swap.startsWith(n + " →")) covered = true;
+                if (!covered) msg.append("\n•  ").append(n).append(": no easy swap");
+            }
+        }
+        Sheet.of(requireContext(), current.recipe.name, msg.toString())
+                .button("➕ Add this recipe", () -> WebImport.open(requireActivity(), current))
+                .show();
+    }
+
+    private void askForAddress() {
+        LinearLayout form = Ui.form(requireContext());
+        EditText url = Ui.field(form, "Web address", "", InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_CLASS_TEXT);
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Open a site")
+                .setView(form)
+                .setPositiveButton("Open", (d, w) -> {
+                    String u = Ui.text(url);
+                    if (!u.startsWith("http")) u = "https://" + u;
+                    web.loadUrl(u);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        if (web != null) web.saveState(out);
+    }
+
+    @Override
+    public void onDestroyView() {
+        main.removeCallbacksAndMessages(null);
+        if (web != null) web.destroy();
+        web = null;
+        super.onDestroyView();
+    }
+}

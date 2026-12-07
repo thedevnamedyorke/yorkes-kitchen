@@ -34,6 +34,7 @@ public final class CoreTests {
         portionsAndAutoPlan();
         webImport();
         batchTwo();
+        slimmingCheck();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -456,6 +457,26 @@ public final class CoreTests {
         KitchenData other = new KitchenData();
         SyncParts.apply(other, SyncParts.STATE, SyncParts.STATE_ID, SyncParts.split(d).get(SyncParts.STATE).get(SyncParts.STATE_ID));
         eq(true, other.priceOverrides.get(lemon.ingredient).ignore, "fixes sync to the other phone");
+    }
+
+    static void slimmingCheck() {
+        java.util.List<String> staples = new Settings().staples;
+        Recipe good = new Recipe();
+        for (String l : new String[]{"500g chicken breast", "1 red pepper", "200g rice", "Low calorie cooking spray"})
+            good.ingredients.add(Ingredient.of(l));
+        eq(SlimmingCheck.GREAT, SlimmingCheck.of(good, staples).level, "free and speed only");
+        yes(SlimmingCheck.of(good, staples).headline().startsWith("✓"), "tick");
+
+        Recipe nearly = new Recipe();
+        for (String l : new String[]{"500g chicken breast", "2 tbsp olive oil", "1 onion"}) nearly.ingredients.add(Ingredient.of(l));
+        SlimmingCheck n = SlimmingCheck.of(nearly, new java.util.ArrayList<>());
+        eq(SlimmingCheck.NEARLY, n.level, "one easy swap");
+        eq("olive oil → low-calorie cooking spray", n.swaps.get(0), "swap suggested");
+
+        Recipe heavy = new Recipe();
+        for (String l : new String[]{"300ml double cream", "100g butter", "50g sugar", "1 pack puff pastry"})
+            heavy.ingredients.add(Ingredient.of(l));
+        eq(SlimmingCheck.SWAPS, SlimmingCheck.of(heavy, staples).level, "needs swaps");
     }
 
     static void batchTwo() {

@@ -23,7 +23,9 @@ losing weight the Slimming World way.
   download is deleted afterwards.
 - **Plan it for me**: dinners for the next few days with days set, mixing cuisines and
   using up the fridge first. People per meal, portion scaling and "make double".
-- **Add from a web link**, or Share → Yorke's Kitchen from the browser.
+- **Browse** Slimming World-friendly recipe sites in the app; on any recipe page, see how
+  SW-friendly it is (with swaps) and add it in one tap. Or add from a web link, or
+  Share → Yorke's Kitchen from the browser. Recipes are only added one at a time, by you.
 - **Recipe cards**: print an A4 card, share it as a PDF or picture, or send the recipe
   to someone else's Yorke's Kitchen.
 - **Notes for next time**, **collections**, **barcode scanning** for the kitchen.
