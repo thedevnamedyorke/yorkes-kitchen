@@ -3,6 +3,8 @@ name: Build APK
 on:
   push:
     branches: [main]
+    # notes and docs don't need a new app version
+    paths-ignore: ['docs/**', '**/*.md']
   pull_request:
   workflow_dispatch:
 
