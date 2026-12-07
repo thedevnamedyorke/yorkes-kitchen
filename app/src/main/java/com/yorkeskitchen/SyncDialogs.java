@@ -122,7 +122,11 @@ public final class SyncDialogs {
         Sync.get(a).checkExists(code, (exists, error) -> {
             if (a.isFinishing()) return;
             if (error != null) {
-                Ui.toast(a, "Couldn't check the code: " + error);
+                new MaterialAlertDialogBuilder(a)
+                        .setTitle("Couldn't check the code")
+                        .setMessage(error)
+                        .setPositiveButton("OK", null)
+                        .show();
             } else if (!exists) {
                 Ui.toast(a, "No kitchen found with " + code + ". Check the code on the first phone.");
             } else {

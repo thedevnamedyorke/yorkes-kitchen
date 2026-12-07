@@ -105,6 +105,23 @@ public final class Sync {
 
     public interface Check { void result(boolean exists, String error); }
 
+    /** Turns Firebase's errors into something that says what to fix. */
+    public static String explain(Exception e) {
+        String m = e == null || e.getMessage() == null ? "" : e.getMessage();
+        if (m.contains("PERMISSION_DENIED") || m.contains("insufficient permissions")) {
+            return "Firebase turned it down: the database rules need publishing "
+                    + "(Firestore Database → Rules, see firestore.rules in the repo).";
+        }
+        if (m.contains("ADMIN_ONLY_OPERATION") || m.contains("restricted to administrators")) {
+            return "Anonymous sign-in is switched off in Firebase "
+                    + "(Authentication → Sign-in method → Anonymous → Enable).";
+        }
+        if (m.contains("UNAVAILABLE") || m.contains("network")) {
+            return "No connection to Firebase. Check you're online.";
+        }
+        return m;
+    }
+
     /** Looks up a household before joining, so a typo doesn't start an empty kitchen. */
     public void checkExists(String code, Check check) {
         if (!isAvailable()) { check.result(false, "Sync isn't set up in this version of the app"); return; }
@@ -112,12 +129,12 @@ public final class Sync {
                 .collection("households").document(code)
                 .collection(SyncParts.STATE).document(SyncParts.STATE_ID).get()
                 .addOnSuccessListener(doc -> check.result(doc.exists(), null))
-                .addOnFailureListener(e -> check.result(false, e.getMessage()));
+                .addOnFailureListener(e -> check.result(false, explain(e)));
         FirebaseAuth auth = FirebaseAuth.getInstance();
         if (auth.getCurrentUser() != null) look.run();
         else auth.signInAnonymously()
                 .addOnSuccessListener(r -> look.run())
-                .addOnFailureListener(e -> check.result(false, e.getMessage()));
+                .addOnFailureListener(e -> check.result(false, explain(e)));
     }
 
     public void addListener(Runnable r) { onChange.add(r); }
@@ -139,7 +156,7 @@ public final class Sync {
             auth.signInAnonymously()
                     .addOnSuccessListener(r -> listen())
                     .addOnFailureListener(e -> {
-                        status = "Couldn't connect: " + e.getMessage();
+                        status = "Couldn't connect: " + explain(e);
                         Log.w(TAG, "Sign-in failed", e);
                         notifyChanged();
                     });
@@ -164,7 +181,7 @@ public final class Sync {
         for (String name : SyncParts.COLLECTIONS) {
             registrations.add(collection(name).addSnapshotListener((snap, error) -> {
                 if (error != null) {
-                    status = "Sync problem: " + error.getMessage();
+                    status = "Sync problem: " + explain(error);
                     Log.w(TAG, "Listen failed for " + name, error);
                     notifyChanged();
                     return;
@@ -243,7 +260,7 @@ public final class Sync {
         batches.add(batch);
         for (WriteBatch b : batches) {
             b.commit().addOnFailureListener(e -> {
-                status = "Couldn't send changes: " + e.getMessage();
+                status = "Couldn't send changes: " + explain(e);
                 Log.w(TAG, "Push failed", e);
                 notifyChanged();
             });
