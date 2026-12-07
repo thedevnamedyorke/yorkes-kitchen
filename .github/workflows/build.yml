@@ -69,7 +69,7 @@ jobs:
           path: out/*.apk
 
       - name: Publish release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.apk.outputs.release == 'true'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.apk.outputs.release == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.apk.outputs.version }}
@@ -84,7 +84,7 @@ jobs:
       # A branch build goes up as a "preview": a pre-release that phones never offer as an
       # update. Install it by hand from the Releases page to try changes before they ship.
       - name: Publish preview
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -100,7 +100,7 @@ jobs:
             --title "Preview: ${{ steps.apk.outputs.version }} (${GITHUB_REF_NAME})" --notes-file out/preview-notes.md
 
       - name: Send to the family (Firebase App Distribution)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.apk.outputs.release == 'true' && env.HAS_FIREBASE == 'true'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.apk.outputs.release == 'true' && env.HAS_FIREBASE == 'true'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
