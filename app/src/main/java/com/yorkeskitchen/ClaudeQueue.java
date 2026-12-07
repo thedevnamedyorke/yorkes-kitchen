@@ -42,24 +42,21 @@ public final class ClaudeQueue {
     /** Asks how to read the photo(s), explaining both ways. */
     public static void ask(Activity a, boolean several, Choice then) {
         boolean syncing = !Sync.get(a).code().isEmpty();
-        String photos = several ? "these photos" : "this photo";
-        String[] items = {
-                "📱  Read on this phone\nReady straight away. It can misread things (and gets tables wrong), so check it before using it.",
-                syncing
-                        ? "✨  Read with Claude on the laptop\nMuch more accurate. Waits in a queue until the laptop is on, then fills itself in. You'll get a notification when it's ready to check."
-                        : "✨  Read with Claude on the laptop\nNeeds the household sync (Settings → Household code) and the PC reader on the laptop."
-        };
-        new MaterialAlertDialogBuilder(a)
-                .setTitle("How should we read " + photos + "?")
-                .setItems(items, (d, which) -> {
-                    if (which == 1 && !syncing) {
-                        Ui.toast(a, "Set up the household sync first (Settings → Household code)");
-                        return;
-                    }
-                    if (which == 1) askForNotifications(a);
-                    then.chose(which == 1);
-                })
-                .setNegativeButton("Cancel", null)
+        Sheet.of(a, several ? "How should we read these photos?" : "How should we read this photo?")
+                .action("📱", "Read on this phone",
+                        "Ready straight away. It can misread things, so check it.",
+                        () -> then.chose(false))
+                .action("✨", "Read with Claude on the laptop",
+                        syncing ? "More accurate. Fills itself in next time the laptop is on; you'll get a notification."
+                                : "Needs the household sync first (Settings → Household code).",
+                        () -> {
+                            if (!syncing) {
+                                Ui.toast(a, "Set up the household sync first (Settings → Household code)");
+                                return;
+                            }
+                            askForNotifications(a);
+                            then.chose(true);
+                        })
                 .show();
     }
 

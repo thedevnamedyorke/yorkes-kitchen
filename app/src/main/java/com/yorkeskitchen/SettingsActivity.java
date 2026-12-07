@@ -130,6 +130,14 @@ public class SettingsActivity extends ListActivity {
             rows.add(Row.item("Household code", sync.code() + " · tap to show or send it", "",
                     () -> SyncDialogs.showCode(this, sync.code())));
             rows.add(Row.item("Status", sync.status().isEmpty() ? "Starting…" : sync.status(), "", null));
+            rows.add(Row.item("Switch household", "Make a new household, or join a different one", "",
+                    () -> SyncDialogs.switchHousehold(this, () -> scanQr.launch(
+                            SyncDialogs.scanOptions("Scan the household code on the other phone")))));
+            int waiting = ClaudeQueue.waiting(Store.get(this));
+            if (waiting > 0) {
+                rows.add(Row.item("Waiting for Claude on the laptop", waiting + (waiting == 1 ? " photo" : " photos")
+                        + " · the laptop reads them when it's on (PC reader, household " + sync.code() + ")", "", null));
+            }
             rows.add(Row.item("Stop syncing on this phone", "Everything stays on this phone, it just stops updating", "",
                     () -> Ui.confirm(this, "Stop syncing?",
                             "This phone keeps what it has but won't get changes from the others. "

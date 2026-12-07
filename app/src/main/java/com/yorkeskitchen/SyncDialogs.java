@@ -53,6 +53,16 @@ public final class SyncDialogs {
                 .show();
     }
 
+    /** For a phone already in a household: make a new one, or join a different one. */
+    public static void switchHousehold(Activity a, Runnable scan) {
+        Sheet.of(a, "Switch household", "This phone is in " + Sync.get(a).code() + ". The other phones stay where they are.")
+                .action("✨", "Make a new household", "A new code; you choose whether this phone's recipes come too",
+                        () -> confirmCreate(a))
+                .action("🔗", "Join a different household", "With the code from a phone that's in it",
+                        () -> join(a, scan))
+                .show();
+    }
+
     private static void confirmCreate(Activity a) {
         KitchenData d = Store.get(a);
         if (d.recipes.isEmpty() && d.pantry.isEmpty() && d.history.isEmpty()) {
