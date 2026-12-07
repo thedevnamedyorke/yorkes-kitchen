@@ -20,4 +20,6 @@ README.md and docs/architecture.md.
 
 - `tools/test.sh`: compile the core with javac and run its tests (no downloads)
 - `./gradlew assembleRelease`: build the APK (needs the Android SDK)
-- Pushing to `main` builds the APK and publishes a GitHub release
+- Pushing to `main` builds the APK. A GitHub release (which phones offer as an update)
+  is only made when `version.txt` has a new number: 1.0.1 for fixes, 1.1.0 for features.
+  Optional hand-written notes go in `notes/<version>.md`.

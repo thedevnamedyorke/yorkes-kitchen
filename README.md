@@ -58,7 +58,8 @@ New versions install over the old one and keep your recipes.
 
 - `tools/test.sh` runs the core tests with plain `javac` (JDK 17+).
 - Open the folder in Android Studio, or run `./gradlew assembleRelease`.
-- Every push to `main` builds an APK on GitHub Actions and publishes a release.
+- Every push to `main` builds an APK on GitHub Actions. To release it, bump `version.txt`
+  (1.0.1 for fixes, 1.1.0 for new features); phones then offer the update.
 
 ## How it's put together
 
