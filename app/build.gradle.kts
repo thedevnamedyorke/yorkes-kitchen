@@ -24,7 +24,8 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = appVersionCode
-        versionName = appVersion
+        // preview builds (from a branch, for trying out) say so: "1.1.0-preview"
+        versionName = if (System.getenv("YK_PREVIEW") == "true") "$appVersion-preview" else appVersion
     }
 
     // One shared key so every build (yours, CI's) can update the installed app.

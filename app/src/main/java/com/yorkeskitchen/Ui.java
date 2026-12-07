@@ -33,6 +33,11 @@ public final class Ui {
         return MaterialColors.getColor(c, com.google.android.material.R.attr.colorPrimary, 0xFF2F7D4F);
     }
 
+    /** Text colour that reads on top of the theme's main colour. */
+    public static int onPrimaryColor(Context c) {
+        return MaterialColors.getColor(c, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
+    }
+
     public static String today() {
         return LocalDate.now().toString();
     }
@@ -96,6 +101,7 @@ public final class Ui {
     public static String badges(Recipe r) {
         String s = r.rating > 0 ? "★" + r.rating : "";
         if (r.favourite) s = s.isEmpty() ? "♥" : s + "  ♥";
+        if (!r.checked) s = s.isEmpty() ? "To check" : "To check  " + s; // added in a batch, not looked over
         return s;
     }
 
@@ -147,6 +153,29 @@ public final class Ui {
         TextInputLayout til = new TextInputLayout(c);
         TextInputEditText et = new TextInputEditText(til.getContext());
         et.setInputType(inputType);
+        et.setText(value);
+        til.addView(et);
+        til.setHint(hint);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(c, 8);
+        form.addView(til, lp);
+        return et;
+    }
+
+    /**
+     * A box for ingredient names that suggests the ones the household already uses as you
+     * type, so everyone picks the same spelling. Several can be typed with commas.
+     */
+    public static android.widget.MultiAutoCompleteTextView ingredientField(LinearLayout form, String hint,
+                                                                           String value, List<String> known) {
+        Context c = form.getContext();
+        TextInputLayout til = new TextInputLayout(c);
+        android.widget.MultiAutoCompleteTextView et = new android.widget.MultiAutoCompleteTextView(til.getContext());
+        et.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE);
+        et.setAdapter(new android.widget.ArrayAdapter<>(c, android.R.layout.simple_dropdown_item_1line, known));
+        et.setTokenizer(new android.widget.MultiAutoCompleteTextView.CommaTokenizer());
+        et.setThreshold(1);
         et.setText(value);
         til.addView(et);
         til.setHint(hint);

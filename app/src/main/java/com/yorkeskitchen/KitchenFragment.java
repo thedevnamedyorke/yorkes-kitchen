@@ -133,9 +133,11 @@ public class KitchenFragment extends TabFragment {
     private void editItem(PantryItem existing, String presetName, String presetAmount) {
         KitchenData d = data();
         LinearLayout form = Ui.form(requireContext());
-        TextInputEditText name = Ui.textField(form,
+        // suggests names already used in recipes and the kitchen, so they match up
+        java.util.List<String> known = com.yorkeskitchen.core.IngredientBook.known(d);
+        android.widget.MultiAutoCompleteTextView name = Ui.ingredientField(form,
                 existing == null ? "What is it? (add several with commas)" : "What is it?",
-                existing == null ? presetName : existing.name);
+                existing == null ? presetName : existing.name, known);
         MaterialAutoCompleteTextView where = Ui.dropDown(form, "Where", existing == null
                 ? (d.settings.pantryLocations.isEmpty() ? "Fridge" : d.settings.pantryLocations.get(0))
                 : existing.location, d.settings.pantryLocations);
@@ -147,14 +149,15 @@ public class KitchenFragment extends TabFragment {
                 .setPositiveButton("Save", (dlg, w) -> {
                     String loc = Ui.text(where).isEmpty() ? "Fridge" : Ui.text(where);
                     if (existing != null) {
-                        existing.name = Ui.text(name);
+                        existing.name = com.yorkeskitchen.core.IngredientBook.tidy(
+                                Ui.text(name).replaceAll(",\\s*$", ""), known);
                         existing.location = loc;
                         existing.amount = Ui.text(amount);
                     } else {
                         for (String n : Ui.text(name).split("[,\\n]")) {
                             if (n.trim().isEmpty()) continue;
                             PantryItem p = new PantryItem();
-                            p.name = n.trim();
+                            p.name = com.yorkeskitchen.core.IngredientBook.tidy(n.trim(), known);
                             p.location = loc;
                             p.amount = Ui.text(amount);
                             p.addedOn = Ui.today();

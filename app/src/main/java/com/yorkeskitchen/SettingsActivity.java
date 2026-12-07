@@ -90,6 +90,7 @@ public class SettingsActivity extends ListActivity {
         rows.add(Row.item("Cooking time choices", timesText(s.timeChoices), "", this::editTimes));
         rows.add(Row.item("Kitchen places", String.join(", ", s.pantryLocations), "", () ->
                 editList("Kitchen places", s.pantryLocations)));
+        rows.add(Row.item("Tidy ingredient names", tidyStatus(), "", this::tidyNames));
         rows.add(Row.item("Always in the cupboard",
                 "Left off shopping lists: " + String.join(", ", s.staples), "", () ->
                 editList("Always in the cupboard", s.staples)));
@@ -464,6 +465,46 @@ public class SettingsActivity extends ListActivity {
                             Ui.toast(this, "Replaced");
                         }))
                 .setNeutralButton("Cancel", null)
+                .show();
+    }
+
+    // ---------- one spelling per ingredient ----------
+
+    private String tidyStatus() {
+        int n = com.yorkeskitchen.core.IngredientBook.lookAlikes(Store.get(this)).size();
+        return n == 0 ? "All tidy: one spelling for each ingredient"
+                : n + (n == 1 ? " ingredient is" : " ingredients are") + " spelt more than one way";
+    }
+
+    /** Lists ingredients spelt more than one way ("onion", "onions"); pick one to use everywhere. */
+    private void tidyNames() {
+        KitchenData d = Store.get(this);
+        java.util.List<java.util.List<String>> groups = com.yorkeskitchen.core.IngredientBook.lookAlikes(d);
+        if (groups.isEmpty()) {
+            Ui.toast(this, "All tidy: every ingredient has one spelling");
+            return;
+        }
+        String[] labels = new String[groups.size()];
+        for (int i = 0; i < groups.size(); i++) labels[i] = String.join("  ·  ", groups.get(i));
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Spelt more than one way")
+                .setItems(labels, (dlg, which) -> {
+                    java.util.List<String> group = groups.get(which);
+                    String[] choices = group.toArray(new String[0]);
+                    new MaterialAlertDialogBuilder(this)
+                            .setTitle("Which one should it be?")
+                            .setItems(choices, (dlg2, pick) -> {
+                                int n = com.yorkeskitchen.core.IngredientBook.rename(d, group, choices[pick]);
+                                Store.save(this);
+                                Ui.toast(this, "Changed " + n + (n == 1 ? " ingredient" : " ingredients")
+                                        + " to \"" + choices[pick] + "\"");
+                                refresh();
+                                tidyNames(); // on to the next one
+                            })
+                            .setNegativeButton("Cancel", null)
+                            .show();
+                })
+                .setNegativeButton("Close", null)
                 .show();
     }
 }

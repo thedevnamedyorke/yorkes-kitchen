@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
@@ -21,6 +22,19 @@
             android:layout_height="wrap_content"
             android:text="Take a photo of a recipe and the app will fill in the form. Check it before saving. Recipes over two pages? Scan each page in turn."
             android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <!-- shown after a scan, or for a recipe added in a batch -->
+        <TextView
+            android:id="@+id/check_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/check_note_bg"
+            android:padding="12dp"
+            android:text="Read from your photo. Give it a quick look, then save."
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnTertiaryContainer"
+            android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -158,21 +172,26 @@
             
 
         </LinearLayout>
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        <!-- Ingredients: one row each (amount, ingredient, prep), filled in by IngredientRows -->
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:hint="Ingredients, one per line">
+            android:layout_marginTop="20dp"
+            android:text="Ingredients"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/ingredients"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textMultiLine|textCapSentences"
-                android:gravity="top"
-                android:minLines="6" />
-        </com.google.android.material.textfield.TextInputLayout>
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="Amount, ingredient, and how it's prepared (if it says, like chopped). Pick a name from the list as you type to keep them all the same."
+            android:textAppearance="?attr/textAppearanceBodySmall" />
+
+        <LinearLayout
+            android:id="@+id/ingredient_rows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/food_types"
@@ -182,21 +201,28 @@
             android:layout_marginTop="4dp"
             android:text="Speed / Free / Healthy Extra" />
 
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        <!-- Method: one numbered box per step, filled in by StepRows -->
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:hint="Method, one step per line">
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="8dp"
+            android:text="Method"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/method"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textMultiLine|textCapSentences"
-                android:gravity="top"
-                android:minLines="6" />
-        </com.google.android.material.textfield.TextInputLayout>
+        <LinearLayout
+            android:id="@+id/step_rows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/add_step"
+            style="@style/Widget.Material3.Button.TextButton.Icon"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Add step"
+            app:icon="@drawable/ic_add" />
 
         <com.google.android.material.textfield.TextInputLayout
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"

@@ -63,6 +63,17 @@ public class RecipeDetailActivity extends BaseActivity {
         setTitle("");
         ((TextView) findViewById(R.id.name)).setText(recipe.name);
 
+        // added in a batch: look it over, then mark it checked (or fix it, which also checks it)
+        findViewById(R.id.to_check).setVisibility(recipe.checked ? View.GONE : View.VISIBLE);
+        findViewById(R.id.to_check_edit).setOnClickListener(v -> startActivity(
+                new Intent(this, RecipeEditActivity.class).putExtra(RecipeEditActivity.EXTRA_ID, recipe.id)));
+        findViewById(R.id.to_check_ok).setOnClickListener(v -> {
+            recipe.checked = true;
+            Store.save(this);
+            findViewById(R.id.to_check).setVisibility(View.GONE);
+            Ui.toast(this, "Marked as checked");
+        });
+
         // little facts under the picture
         com.google.android.material.chip.ChipGroup facts = findViewById(R.id.facts);
         facts.removeAllViews();

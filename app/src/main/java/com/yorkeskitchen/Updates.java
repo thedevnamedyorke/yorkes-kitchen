@@ -132,7 +132,8 @@ public final class Updates {
             int p = i < x.length ? parse(x[i]) : 0, q = i < y.length ? parse(y[i]) : 0;
             if (p != q) return p > q;
         }
-        return false;
+        // the release of a version is newer than its preview: 1.1.0 > 1.1.0-preview
+        return b.contains("preview") && !a.contains("preview");
     }
 
     private static int parse(String s) {

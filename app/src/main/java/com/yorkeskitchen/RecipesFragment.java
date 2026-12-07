@@ -20,6 +20,7 @@ public class RecipesFragment extends TabFragment {
     private static final String ALL = "All";
     private static final String FAVOURITES = "Favourites";
     private static final String NEVER = "Not tried yet";
+    private static final String TO_CHECK = "To check";
 
     private String query = "";
     private String filter = ALL;
@@ -47,6 +48,10 @@ public class RecipesFragment extends TabFragment {
         labels.add(ALL);
         labels.add(FAVOURITES);
         labels.add(NEVER);
+        // only while there are batch-added recipes nobody has looked over
+        for (Recipe r : data().recipes) {
+            if (!r.checked) { labels.add(1, TO_CHECK); break; }
+        }
         java.util.Set<String> collections = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (Recipe r : data().recipes) collections.addAll(r.collections);
         for (String c : collections) labels.add("📁 " + c);
@@ -70,6 +75,8 @@ public class RecipesFragment extends TabFragment {
                         WebImport.askForLink(requireActivity()))
                 .action("📷", "Take a photo of it", () -> addRecipe("camera"))
                 .action("🖼", "Choose a photo from the gallery", () -> addRecipe("gallery"))
+                .action("📚", "Lots of recipe cards at once", "Pick a photo of each; check them later", () ->
+                        startActivity(new Intent(requireContext(), BatchImportActivity.class)))
                 .action("⌨", "Type it in", () -> addRecipe(""))
                 .show());
     }
@@ -139,6 +146,7 @@ public class RecipesFragment extends TabFragment {
         if (filter.equals(ALL)) return true;
         if (filter.equals(FAVOURITES)) return r.favourite;
         if (filter.equals(NEVER)) return d.timesCooked(r.id) == 0;
+        if (filter.equals(TO_CHECK)) return !r.checked;
         if (filter.startsWith("📁 ")) {
             String c = filter.substring(3);
             for (String x : r.collections) if (x.equalsIgnoreCase(c)) return true;

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Give it a quick look" note on scanned recipes -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/colorTertiaryContainer" />
+    <corners android:radius="12dp" />
+</shape>

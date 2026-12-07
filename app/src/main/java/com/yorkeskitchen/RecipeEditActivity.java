@@ -58,6 +58,9 @@ public class RecipeEditActivity extends BaseActivity {
     private static final String STATE_SCANNED = "scanned";
     private static final String STATE_PHOTO = "photo";
 
+    private static final String STATE_ROWS = "rows";
+    private static final String STATE_CHECK_NOTE = "checkNote";
+
     private Recipe recipe;
     private boolean isNew;
     private final StringBuilder scanned = new StringBuilder();
@@ -66,14 +69,16 @@ public class RecipeEditActivity extends BaseActivity {
     /** Photos of each page scanned this time, kept as the recipe's reference pictures. */
     private ArrayList<String> pendingPages = new ArrayList<>();
 
-    private EditText name, prep, cook, serves, ingredients, method, notes, collections;
+    private EditText name, prep, cook, serves, notes, collections;
+    /** The ingredient rows (amount, ingredient, prep) and the numbered method steps. */
+    private IngredientRows ingredientRows;
+    private StepRows stepRows;
+    private android.widget.TextView checkNote;
     private MaterialAutoCompleteTextView cuisine, protein;
     private View progress;
     private MaterialButton takePhoto, fromGallery, fixText;
 
     private TextRecognizer recognizer;
-    /** Food types you picked, by ingredient name (see core/FoodTypes). Others use the guess. */
-    private final java.util.HashMap<String, String> chosenTypes = new java.util.HashMap<>();
 
     private final ActivityResultLauncher<String> cameraPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> {
@@ -115,8 +120,15 @@ public class RecipeEditActivity extends BaseActivity {
         prep = findViewById(R.id.prep);
         cook = findViewById(R.id.cook);
         serves = findViewById(R.id.serves);
-        ingredients = findViewById(R.id.ingredients);
-        method = findViewById(R.id.method);
+        ingredientRows = new IngredientRows(this, findViewById(R.id.ingredient_rows),
+                com.yorkeskitchen.core.IngredientBook.known(d));
+        stepRows = new StepRows(this, findViewById(R.id.step_rows));
+        findViewById(R.id.add_step).setOnClickListener(v -> stepRows.addEmpty());
+        checkNote = findViewById(R.id.check_note);
+        if (!recipe.checked) {
+            checkNote.setText("Added with a batch of photos and not checked yet. Look it over against the card, then save.");
+            checkNote.setVisibility(View.VISIBLE);
+        }
         notes = findViewById(R.id.notes);
         collections = findViewById(R.id.collections);
         // tap a collection you've used before to add it
@@ -146,9 +158,6 @@ public class RecipeEditActivity extends BaseActivity {
         fixText.setOnClickListener(v -> editScannedText());
         findViewById(R.id.save).setOnClickListener(v -> save());
         findViewById(R.id.food_types).setOnClickListener(v -> editFoodTypes());
-        for (Ingredient i : recipe.ingredients) {
-            if (!i.foodType.isEmpty()) chosenTypes.put(com.yorkeskitchen.core.Names.normalise(i.name), i.foodType);
-        }
 
         recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
 
@@ -161,7 +170,11 @@ public class RecipeEditActivity extends BaseActivity {
             titleHint = savedInstanceState.getString("titleHint", "");
             pages = Math.max(pendingPages.size(), scanned.length() > 0 ? 1 : 0);
             updateScanButtons();
-            // the form fields restore themselves
+            // the boxes with ids restore themselves; the ingredient and step rows are made in code
+            Recipe rows = com.yorkeskitchen.core.Codec.recipeFromJson(savedInstanceState.getString(STATE_ROWS, "{}"));
+            ingredientRows.set(rows.ingredients);
+            stepRows.set(rows.method);
+            if (savedInstanceState.getBoolean(STATE_CHECK_NOTE)) checkNote.setVisibility(View.VISIBLE);
         } else {
             fill(recipe);
             String start = getIntent().getStringExtra(EXTRA_START);
@@ -184,6 +197,11 @@ public class RecipeEditActivity extends BaseActivity {
         out.putString(STATE_SCANNED, scanned.toString());
         out.putStringArrayList(STATE_PHOTO, pendingPages);
         out.putString("titleHint", titleHint);
+        Recipe rows = new Recipe();
+        rows.ingredients.addAll(ingredientRows.get());
+        rows.method.addAll(stepRows.get());
+        out.putString(STATE_ROWS, com.yorkeskitchen.core.Json.write(com.yorkeskitchen.core.Codec.recipeJson(rows)));
+        out.putBoolean(STATE_CHECK_NOTE, checkNote.getVisibility() == View.VISIBLE);
     }
 
     @Override
@@ -261,20 +279,17 @@ public class RecipeEditActivity extends BaseActivity {
      * Also notes the biggest text as the likely name (see titleHint).
      */
     String inReadingOrder(Text text) {
-        List<PageLayout.Piece> pieces = new ArrayList<>();
-        for (Text.TextBlock b : text.getTextBlocks()) {
-            for (Text.Line l : b.getLines()) {
-                Rect r = l.getBoundingBox();
-                if (r != null) pieces.add(new PageLayout.Piece(l.getText(), r.left, r.top, r.right, r.bottom));
-            }
-        }
-        if (pieces.isEmpty()) return text.getText();
-        if (titleHint.isEmpty()) titleHint = PageLayout.biggest(pieces);
-        return PageLayout.order(pieces);
+        String[] read = CardReader.read(text);
+        if (titleHint.isEmpty()) titleHint = read[1];
+        return read[0];
     }
 
     private void reparse() {
         Recipe parsed = RecipeTextParser.parse(scanned.toString(), Store.get(this).settings, titleHint);
+        // one spelling per ingredient, prep split off ("onions chopped" -> onion, chopped)
+        com.yorkeskitchen.core.IngredientBook.tidy(parsed, com.yorkeskitchen.core.IngredientBook.known(Store.get(this)));
+        checkNote.setText("Read from your photo. Give it a quick look against the card, then save.");
+        checkNote.setVisibility(View.VISIBLE);
         for (String c : Ui.text(collections).split(",")) if (!c.trim().isEmpty()) parsed.collections.add(c.trim());
         // keep anything already typed in the notes, plus any note found in the scan
         String typed = Ui.text(notes);
@@ -317,15 +332,12 @@ public class RecipeEditActivity extends BaseActivity {
     private void editFoodTypes() {
         LinearLayout form = Ui.form(this);
         java.util.List<String> staples = Store.get(this).settings.staples;
+        java.util.Set<String> done = new java.util.HashSet<>();
         int shown = 0;
-        for (String line : Ui.text(ingredients).split("\n")) {
-            if (line.trim().isEmpty()) continue;
-            Ingredient ing = IngredientParser.parse(line);
-            String name = ing.name.isEmpty() ? ing.text : ing.name;
-            if (com.yorkeskitchen.core.Names.isStaple(name, staples)) continue;
-            String key = com.yorkeskitchen.core.Names.normalise(ing.name);
-            String current = chosenTypes.containsKey(key) ? chosenTypes.get(key)
-                    : com.yorkeskitchen.core.FoodTypes.guess(name);
+        for (Ingredient ing : ingredientRows.get()) {
+            String name = ing.name;
+            if (com.yorkeskitchen.core.Names.isStaple(name, staples) || !done.add(name)) continue;
+            String current = !ing.foodType.isEmpty() ? ing.foodType : com.yorkeskitchen.core.FoodTypes.guess(name);
 
             android.widget.TextView label = new android.widget.TextView(this);
             label.setText(name);
@@ -338,8 +350,8 @@ public class RecipeEditActivity extends BaseActivity {
                 com.google.android.material.chip.Chip chip =
                         Ui.chip(group, com.yorkeskitchen.core.FoodTypes.label(type), type.equals(current));
                 chip.setOnCheckedChangeListener((b, checked) -> {
-                    if (checked) chosenTypes.put(key, type);
-                    else if (type.equals(chosenTypes.get(key))) chosenTypes.put(key, "");
+                    if (checked) ingredientRows.setFoodType(name, type);
+                    else ingredientRows.setFoodType(name, "");
                 });
             }
             form.addView(group);
@@ -368,10 +380,8 @@ public class RecipeEditActivity extends BaseActivity {
         prep.setText(r.prepMinutes > 0 ? String.valueOf(r.prepMinutes) : "");
         cook.setText(r.cookMinutes > 0 ? String.valueOf(r.cookMinutes) : "");
         serves.setText(r.serves > 0 ? String.valueOf(r.serves) : "");
-        StringBuilder ing = new StringBuilder();
-        for (Ingredient i : r.ingredients) ing.append(i.text).append('\n');
-        ingredients.setText(ing.toString().trim());
-        method.setText(String.join("\n", r.method));
+        ingredientRows.set(r.ingredients);
+        stepRows.set(r.method);
         notes.setText(r.notes);
         collections.setText(String.join(", ", r.collections));
     }
@@ -389,15 +399,10 @@ public class RecipeEditActivity extends BaseActivity {
         recipe.cookMinutes = Ui.number(cook, 0);
         recipe.serves = Ui.number(serves, 0);
         recipe.ingredients.clear();
-        for (String line : Ui.text(ingredients).split("\n")) {
-            if (line.trim().isEmpty()) continue;
-            Ingredient ing = IngredientParser.parse(line);
-            String chosen = chosenTypes.get(com.yorkeskitchen.core.Names.normalise(ing.name));
-            ing.foodType = chosen == null ? "" : chosen;
-            recipe.ingredients.add(ing);
-        }
+        recipe.ingredients.addAll(ingredientRows.get());
+        recipe.checked = true; // someone has looked it over
         recipe.method.clear();
-        for (String line : Ui.text(method).split("\n")) {
+        for (String line : stepRows.get()) {
             String step = line.trim().replaceFirst("^(?i)(step\\s*)?\\d{1,2}\\s*[.):\\-]\\s*", "");
             if (!step.isEmpty()) recipe.method.add(step);
         }
@@ -431,7 +436,7 @@ public class RecipeEditActivity extends BaseActivity {
     }
 
     private boolean hasWork() {
-        return scanned.length() > 0 || (isNew && (!Ui.text(name).isEmpty() || !Ui.text(ingredients).isEmpty()));
+        return scanned.length() > 0 || (isNew && (!Ui.text(name).isEmpty() || !ingredientRows.isEmpty()));
     }
 
     private void confirmLeave() {
