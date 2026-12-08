@@ -169,7 +169,7 @@ public final class Sync {
 
     /** Call when the app starts. Does nothing if not set up. */
     public void start() {
-        if (!isAvailable() || code().isEmpty() || !registrations.isEmpty()) return;
+        if (!isAvailable() || code().isEmpty() || !registrations.isEmpty() || Store.isDemo()) return;
         status = "Connecting…";
         FirebaseAuth auth = FirebaseAuth.getInstance();
         if (auth.getCurrentUser() != null) {
@@ -183,6 +183,13 @@ public final class Sync {
                         notifyChanged();
                     });
         }
+    }
+
+    /** Stops listening for a while (demo mode), keeping the household code. */
+    public void pause() {
+        stop();
+        status = "Paused while demo mode is on";
+        notifyChanged();
     }
 
     private void stop() {

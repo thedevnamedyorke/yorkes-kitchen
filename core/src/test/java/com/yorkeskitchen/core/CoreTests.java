@@ -41,6 +41,8 @@ public final class CoreTests {
         jumbledTable();
         ingredientBook();
         claudeCard();
+        wizardWishes();
+        demoKitchen();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -508,6 +510,45 @@ public final class CoreTests {
     static PageLayout.Piece at(String text, int x, int y, int w) {
         int tilt = x * 3 / 100;
         return new PageLayout.Piece(text, x, y - tilt, x + w, y - tilt + 25);
+    }
+
+    static void demoKitchen() {
+        java.time.LocalDate today = java.time.LocalDate.of(2026, 12, 8);
+        KitchenData d = DemoKitchen.make(today);
+        eq(8, d.recipes.size(), "demo recipes");
+        eq(4, d.plan.meals.size(), "a week planned");
+        yes(!d.history.isEmpty() && !d.pantry.isEmpty() && !d.prepared.isEmpty(), "history, kitchen, ready meals");
+        for (Recipe r : d.recipes) yes(!r.ingredients.isEmpty() && !r.method.isEmpty(), "complete: " + r.name);
+        for (PlannedMeal m : d.plan.meals) yes(d.recipe(m.recipeId) != null, "planned recipe exists");
+        eq("onion", d.recipes.get(0).ingredients.get(1).name, "ingredients read as usual");
+        // it saves and loads like any kitchen
+        KitchenData back = Codec.fromJson(Codec.toJson(d));
+        eq(8, back.recipes.size(), "saves");
+    }
+
+    static void wizardWishes() {
+        Wishes w = Wishes.parse("No mushrooms, something quick on Tuesday and chicken");
+        eq(java.util.List.of("mushrooms"), w.avoid, "avoid");
+        eq(java.util.List.of("chicken"), w.want, "want");
+        yes(w.quick, "quick");
+        eq("Leaving out mushrooms · Looking for quick, chicken", w.summary(), "summary");
+
+        KitchenData d = new KitchenData();
+        Recipe a = new Recipe(); a.name = "Creamy mushroom pasta"; a.cookMinutes = 20;
+        a.ingredients.add(Ingredient.of("250g mushroom"));
+        Recipe b = new Recipe(); b.name = "Chicken traybake"; b.protein = "Chicken"; b.cookMinutes = 25;
+        Recipe c = new Recipe(); c.name = "Beef stew"; c.protein = "Beef"; c.cookMinutes = 120;
+        d.recipes.addAll(java.util.List.of(a, b, c));
+        WizardChoices ch = new WizardChoices();
+        ch.allowRecent = true;
+        ch.wishes = "no mushrooms";
+        java.util.List<Recipe> pool = Planner.matches(d, ch, java.time.LocalDate.of(2026, 12, 8));
+        yes(!pool.contains(a), "mushroom recipe left out");
+        eq(2, pool.size(), "the others stay");
+        java.util.List<Recipe> picked = Planner.suggest(pool, 1, new java.util.Random(1), "something with chicken");
+        eq(b, picked.get(0), "chicken first");
+        eq(2, Planner.suggest(pool, 2, new java.util.Random(1), "chicken").size(), "then the rest");
+        yes(Wishes.parse("").isEmpty(), "nothing typed");
     }
 
     static void claudeCard() {

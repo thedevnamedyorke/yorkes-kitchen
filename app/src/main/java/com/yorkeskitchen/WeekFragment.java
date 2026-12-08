@@ -239,8 +239,24 @@ public class WeekFragment extends TabFragment {
             String num = String.valueOf(today.plusDays(i).getDayOfMonth());
             sheet.action(num, label, i <= 1 ? Ui.prettyDate(value) : Ui.prettyDate(value), () -> setDay(m, value));
         }
+        sheet.action("📅", "Pick a date…", "Any day, next week or later", () -> pickAnyDate(m));
         sheet.action("–", "No set day", () -> setDay(m, ""));
         sheet.show();
+    }
+
+    /** A calendar, for a date beyond this week. */
+    private void pickAnyDate(PlannedMeal m) {
+        long start = m.day.isEmpty()
+                ? com.google.android.material.datepicker.MaterialDatePicker.todayInUtcMilliseconds()
+                : java.time.LocalDate.parse(m.day).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+        com.google.android.material.datepicker.MaterialDatePicker<Long> picker =
+                com.google.android.material.datepicker.MaterialDatePicker.Builder.datePicker()
+                        .setTitleText("When are you having it?")
+                        .setSelection(start)
+                        .build();
+        picker.addOnPositiveButtonClickListener(ms -> setDay(m,
+                java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString()));
+        picker.show(getChildFragmentManager(), "date");
     }
 
     private void setDay(PlannedMeal m, String day) {

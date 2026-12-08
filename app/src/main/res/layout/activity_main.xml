@@ -5,6 +5,21 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
+    <!-- captions while the demo tour plays (Settings → Make a demo video) -->
+    <TextView
+        android:id="@+id/tour_caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/tour_caption_bg"
+        android:gravity="center"
+        android:paddingStart="20dp"
+        android:paddingTop="18dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="18dp"
+        android:textAppearance="?attr/textAppearanceTitleLarge"
+        android:textColor="?attr/colorOnPrimaryContainer"
+        android:visibility="gone" />
+
     <FrameLayout
         android:id="@+id/container"
         android:layout_width="match_parent"

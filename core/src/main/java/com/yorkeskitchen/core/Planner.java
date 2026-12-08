@@ -13,7 +13,9 @@ public final class Planner {
     public static List<Recipe> matches(KitchenData data, WizardChoices c, LocalDate today) {
         List<Recipe> out = new ArrayList<>();
         LocalDate cutoff = today.minusDays(Math.max(0, data.settings.avoidRepeatDays));
+        Wishes wishes = Wishes.parse(c.wishes);
         for (Recipe r : data.recipes) {
+            if (wishes.rulesOut(r)) continue;
             if (!c.cuisines.isEmpty() && !containsIgnoreCase(c.cuisines, r.cuisine)) continue;
             if (!c.proteins.isEmpty() && !containsIgnoreCase(c.proteins, r.protein)) continue;
             // recipes with no time recorded are kept, so new scans aren't hidden
@@ -41,6 +43,22 @@ public final class Planner {
             out.add(pick);
             left.remove(pick);
         }
+        return out;
+    }
+
+    /**
+     * Like {@link #suggest(List, int, Random)}, but recipes that fit what was asked for
+     * in the wizard's box ("something quick, chicken") are picked first.
+     */
+    public static List<Recipe> suggest(List<Recipe> pool, int count, Random random, String wishesText) {
+        Wishes w = Wishes.parse(wishesText);
+        if (w.want.isEmpty() && !w.quick) return suggest(pool, count, random);
+        List<Recipe> best = new ArrayList<>(), rest = new ArrayList<>();
+        int top = 0;
+        for (Recipe r : pool) top = Math.max(top, w.score(r));
+        for (Recipe r : pool) (top > 0 && w.score(r) == top ? best : rest).add(r);
+        List<Recipe> out = suggest(best, count, random);
+        out.addAll(suggest(rest, count - out.size(), random));
         return out;
     }
 

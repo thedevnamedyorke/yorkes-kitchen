@@ -22,6 +22,8 @@ import com.yorkeskitchen.core.Recipe;
 
 public class RecipeDetailActivity extends BaseActivity {
     public static final String EXTRA_ID = "recipe_id";
+    /** Part of the demo tour: show this caption, scroll a little, then close by itself. */
+    public static final String EXTRA_TOUR_CAPTION = "tourCaption";
     private static final int MENU_EDIT = 1, MENU_DELETE = 2, MENU_SHARE = 3;
 
     private Recipe recipe;
@@ -52,6 +54,23 @@ public class RecipeDetailActivity extends BaseActivity {
     private void reload() {
         KitchenData d = Store.get(this);
         recipe = d.recipe(getIntent().getStringExtra(EXTRA_ID));
+        String tour = getIntent().getStringExtra(EXTRA_TOUR_CAPTION);
+        if (tour != null) {
+            android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+            h.postDelayed(() -> {
+                if (isFinishing()) return;
+                com.google.android.material.snackbar.Snackbar bar = com.google.android.material.snackbar.Snackbar
+                        .make(findViewById(android.R.id.content), tour, com.google.android.material.snackbar.Snackbar.LENGTH_INDEFINITE);
+                android.widget.TextView t = bar.getView().findViewById(com.google.android.material.R.id.snackbar_text);
+                if (t != null) { t.setMaxLines(4); t.setTextSize(17); }
+                bar.show();
+            }, 300);
+            h.postDelayed(() -> {
+                View scroll = findViewById(R.id.scroll);
+                if (scroll != null) scroll.scrollBy(0, Ui.dp(this, 420));
+            }, 3000);
+            h.postDelayed(this::finish, 6700);
+        }
         if (recipe == null) {
             finish();
             return;

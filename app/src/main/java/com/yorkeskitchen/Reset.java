@@ -15,6 +15,7 @@ public final class Reset {
     private Reset() {}
 
     public static void everything(Context c) {
+        Store.endDemo(c); // reset your own kitchen, not the demo one
         Sync.get(c).leave(); // first, so the empty kitchen isn't sent to the old household
         File photos = new File(c.getFilesDir(), "photos");
         File[] files = photos.listFiles();

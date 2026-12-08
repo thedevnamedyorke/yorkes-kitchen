@@ -147,6 +147,22 @@ public class SettingsActivity extends ListActivity {
                             })));
         }
 
+        rows.add(Row.header("Show it off"));
+        rows.add(Row.item("Demo mode", Store.isDemo()
+                        ? "On · showing made-up recipes. Tap to go back to your own kitchen"
+                        : "Off · tap to show made-up recipes instead of yours (yours are kept safe)", "", () -> {
+                    if (Store.isDemo()) {
+                        Store.endDemo(this);
+                        Ui.toast(this, "Back to your own kitchen");
+                    } else {
+                        Store.startDemo(this);
+                        Ui.toast(this, "Demo mode on. Nothing you do now is saved or synced.");
+                    }
+                    refresh();
+                }));
+        rows.add(Row.item("Make a demo video", "A 40-second captioned tour to screen-record and send", "",
+                this::demoVideo));
+
         rows.add(Row.header("Start again"));
         rows.add(Row.item("Reset the app", "Removes everything on this phone and leaves the household", "", () ->
                 Ui.confirm(this, "Reset the app?",
@@ -524,6 +540,29 @@ public class SettingsActivity extends ListActivity {
                             .show();
                 })
                 .setNegativeButton("Close", null)
+                .show();
+    }
+
+    // ---------- demo video ----------
+
+    /** Explains how to record the tour, then plays it in demo mode. */
+    private void demoVideo() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Make a demo video")
+                .setMessage("1. Swipe down from the top of the screen and start your phone's Screen recorder "
+                        + "(in the quick settings tiles).\n\n"
+                        + "2. Come back here and tap Play the tour. It switches to demo mode (made-up recipes, "
+                        + "yours are kept safe) and shows each part of the app with a caption, for about 40 seconds.\n\n"
+                        + "3. Stop the recording. The video is in your Gallery, ready to send.\n\n"
+                        + "Turn demo mode off in Settings afterwards.")
+                .setPositiveButton("Play the tour", (d, w) -> {
+                    Store.startDemo(this);
+                    startActivity(new Intent(this, MainActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK)
+                            .putExtra(MainActivity.EXTRA_TOUR, true));
+                    finish();
+                })
+                .setNegativeButton("Cancel", null)
                 .show();
     }
 }

@@ -18,4 +18,6 @@ public class WizardChoices {
     public int minRating;
     /** Allow meals cooked in the last few days (see Settings.avoidRepeatDays). */
     public boolean allowRecent;
+    /** Typed in "Anything to avoid or want?", e.g. "no mushrooms, something quick" (see Wishes). */
+    public String wishes = "";
 }

@@ -22,8 +22,35 @@ public final class Store {
     private static final String TAG = "Store";
     private static final String FILE = "kitchen.json";
     private static KitchenData data;
+    /**
+     * Demo mode: a made-up kitchen (core/DemoKitchen) to show the app off. While it's on,
+     * nothing is saved to the phone or sent to the household, and the household sync is
+     * paused, so your own recipes are untouched and come back when it's turned off.
+     */
+    private static boolean demo;
 
     private Store() {}
+
+    public static synchronized boolean isDemo() {
+        return demo;
+    }
+
+    public static synchronized void startDemo(Context context) {
+        if (demo) return;
+        get(context); // make sure the real kitchen is loaded before it's set aside
+        Sync.get(context).pause();
+        demo = true;
+        data = com.yorkeskitchen.core.DemoKitchen.make(java.time.LocalDate.now());
+        Sync.get(context).changed();
+    }
+
+    public static synchronized void endDemo(Context context) {
+        if (!demo) return;
+        demo = false;
+        data = load(context.getApplicationContext()); // your own kitchen, as it was saved
+        Sync.get(context).start();
+        Sync.get(context).changed();
+    }
 
     public static synchronized KitchenData get(Context context) {
         if (data == null) data = load(context.getApplicationContext());
@@ -38,13 +65,14 @@ public final class Store {
 
     /** Saves on this phone and sends the changes to the rest of the household. */
     public static synchronized void save(Context context) {
+        if (demo) return; // demo changes live only until demo mode is turned off
         saveLocal(context);
         if (data != null) Sync.get(context).push(data);
     }
 
     /** Saves on this phone only. Used when the changes came from another phone. */
     public static synchronized void saveLocal(Context context) {
-        if (data == null) return;
+        if (data == null || demo) return;
         Context app = context.getApplicationContext();
         File dir = app.getFilesDir();
         File tmp = new File(dir, FILE + ".tmp");

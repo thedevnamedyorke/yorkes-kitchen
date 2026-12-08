@@ -208,6 +208,19 @@ public class WizardActivity extends BaseActivity {
                 choices.allowRecent);
         recent.setOnCheckedChangeListener((b, checked) -> { choices.allowRecent = checked; updateMatchCount(); });
         body.addView(more);
+
+        // anything to avoid or want, in your own words (see core/Wishes)
+        addLabel("Anything to avoid or want?");
+        com.google.android.material.textfield.TextInputEditText wishes =
+                Ui.textField(body, "e.g. no mushrooms, something quick, chicken", choices.wishes);
+        wishes.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence t, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence t, int a, int b, int c) {}
+            @Override public void afterTextChanged(android.text.Editable e) {
+                choices.wishes = e.toString();
+                updateMatchCount();
+            }
+        });
     }
 
     private void addLabel(String text) {
@@ -223,7 +236,7 @@ public class WizardActivity extends BaseActivity {
     private void resultsStep() {
         pool = Planner.matches(data(), choices, LocalDate.now());
         picks.clear();
-        picks.addAll(Planner.suggest(pool, choices.mealCount, random));
+        picks.addAll(Planner.suggest(pool, choices.mealCount, random, choices.wishes));
         renderResults();
     }
 
@@ -235,9 +248,10 @@ public class WizardActivity extends BaseActivity {
             next.setEnabled(false);
             return;
         }
-        hint.setText(picks.size() < choices.mealCount
+        String asked = com.yorkeskitchen.core.Wishes.parse(choices.wishes).summary();
+        hint.setText((picks.size() < choices.mealCount
                 ? "Only " + pool.size() + " recipes fit, so here they all are."
-                : "Swap any you don't fancy, then save.");
+                : "Swap any you don't fancy, then save.") + (asked.isEmpty() ? "" : "\n" + asked + "."));
         next.setEnabled(!picks.isEmpty());
 
         for (int i = 0; i < picks.size(); i++) {
@@ -294,7 +308,7 @@ public class WizardActivity extends BaseActivity {
         shuffle.setText("Shuffle all");
         shuffle.setOnClickListener(v -> {
             picks.clear();
-            picks.addAll(Planner.suggest(pool, choices.mealCount, random));
+            picks.addAll(Planner.suggest(pool, choices.mealCount, random, choices.wishes));
             renderResults();
         });
         MaterialButton add = new MaterialButton(this, null,
