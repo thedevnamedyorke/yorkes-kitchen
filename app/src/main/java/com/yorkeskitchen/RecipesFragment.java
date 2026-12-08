@@ -21,6 +21,7 @@ public class RecipesFragment extends TabFragment {
     private static final String FAVOURITES = "Favourites";
     private static final String NEVER = "Not tried yet";
     private static final String TO_CHECK = "To check";
+    private static final String CUISINE = "🌍 ";
 
     private String query = "";
     private String filter = ALL;
@@ -55,6 +56,9 @@ public class RecipesFragment extends TabFragment {
         java.util.Set<String> collections = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (Recipe r : data().recipes) collections.addAll(r.collections);
         for (String c : collections) labels.add("📁 " + c);
+        // every cuisine set up in Settings → Cuisines, marked with a globe so it can't be
+        // mistaken for a main ingredient
+        for (String c : data().settings.cuisines) labels.add(CUISINE + c);
         labels.addAll(data().settings.proteins);
         for (String l : labels) Ui.chip(chips, l, l.equals(filter));
         chips.setOnCheckedStateChangeListener((group, ids) -> {
@@ -151,6 +155,7 @@ public class RecipesFragment extends TabFragment {
         if (filter.equals(FAVOURITES)) return r.favourite;
         if (filter.equals(NEVER)) return d.timesCooked(r.id) == 0;
         if (filter.equals(TO_CHECK)) return !r.checked;
+        if (filter.startsWith(CUISINE)) return filter.substring(CUISINE.length()).equalsIgnoreCase(r.cuisine);
         if (filter.startsWith("📁 ")) {
             String c = filter.substring(3);
             for (String x : r.collections) if (x.equalsIgnoreCase(c)) return true;
