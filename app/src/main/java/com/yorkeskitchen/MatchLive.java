@@ -193,6 +193,24 @@ public final class MatchLive {
         changed();
     }
 
+    /**
+     * Clears the game away on every phone (the game, everyone's swipes and the picks), for
+     * when one gets stuck or you want a fresh start.
+     */
+    public void reset() {
+        Sync s = Sync.get(app);
+        for (String player : new ArrayList<>(players.keySet())) s.deleteMatchPiece(PREFIX + "-" + player);
+        s.deleteMatchPiece(PREFIX + "-" + myId());
+        s.deleteMatchPiece(PICKS);
+        s.deleteMatchPiece(GAME);
+        game = null;
+        players.clear();
+        announced.clear();
+        picks = null;
+        cancelNotification();
+        changed();
+    }
+
     /** Adds the shared picks to this week's plan and ends the game. Returns how many were added. */
     public int addPicksToPlan() {
         List<String> chosen = picks();

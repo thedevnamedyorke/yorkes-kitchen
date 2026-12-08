@@ -46,7 +46,8 @@ Chrome in app mode). If the laptop's PC reader is set up, it starts on that hous
   only fetch photos by name), so older app versions leave them alone and the Firestore
   rules don't change: `device-<id>` and `devicewant-<id>` (core/Devices, app/DeviceReport),
   `reader-status`, `reader-log`, `reader-runs` and `reader-config` (pc-reader.ps1), and
-  `suggestion-<id>` (core/Suggestion, app/Ideas).
+  `suggestion-<id>` (core/Suggestion, app/Ideas), and Who said it?: `quiz`, `quiz-<player>`,
+  `quiz-history` (core/QuizGame, app/QuizLive).
 - The manager's own settings are kept in the browser's storage on this computer.
 - `manager/manager.ps1` is the launcher and installer; `tools/build-manager.sh` packs the
   page and icon into it as `out/Yorkes-Kitchen-Manager.ps1`, with the Firebase web key.

@@ -92,6 +92,7 @@ public class SettingsActivity extends ListActivity {
         rows.add(Row.item("Kitchen places", String.join(", ", s.pantryLocations), "", () ->
                 editList("Kitchen places", s.pantryLocations)));
         rows.add(Row.item("Tidy ingredient names", tidyStatus(), "", this::tidyNames));
+        countLookAlikes();
         rows.add(Row.item("Always in the cupboard",
                 "Left off shopping lists: " + String.join(", ", s.staples), "", () ->
                 editList("Always in the cupboard", s.staples)));
@@ -190,6 +191,22 @@ public class SettingsActivity extends ListActivity {
         }));
         rows.add(Row.item("Import from a file", "A settings or everything file", "", () ->
                 openFile.launch(new String[]{"application/json", "application/octet-stream", "text/plain", "*/*"})));
+
+        rows.add(Row.header("Games"));
+        rows.add(Row.item("Who said it?", "How well do you know each other? A food quiz for two phones", "",
+                () -> startActivity(new Intent(this, QuizActivity.class))));
+        rows.add(Row.item("Reset Who said it?", "Ends the game on both phones; scores are kept", "",
+                () -> QuizActivity.confirmReset(this, QuizLive.get(this))));
+        rows.add(Row.item("Reset Swipe to match", "Clears the game, swipes and picks on every phone", "",
+                () -> new MaterialAlertDialogBuilder(this)
+                        .setTitle("Reset Swipe to match?")
+                        .setMessage("Clears the game away on every phone, so you can start a fresh one. Nothing is added to the week.")
+                        .setPositiveButton("Reset", (d, w) -> {
+                            MatchLive.get(this).reset();
+                            Ui.toast(this, "Swipe to match reset");
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show()));
 
         rows.add(Row.header("Ideas"));
         rows.add(Row.item("Suggest a feature", "Send Lewis an idea; you'll hear back on this phone", "",
@@ -510,10 +527,39 @@ public class SettingsActivity extends ListActivity {
 
     // ---------- one spelling per ingredient ----------
 
+    /** How many ingredients are spelt more than one way, from the last count (-1: not counted yet). */
+    private int lookAlikes = -1;
+    private boolean counting;
+
     private String tidyStatus() {
-        int n = com.yorkeskitchen.core.IngredientBook.lookAlikes(Store.get(this)).size();
+        int n = lookAlikes;
+        if (n < 0) return "Checking spellings…";
         return n == 0 ? "All tidy: one spelling for each ingredient"
                 : n + (n == 1 ? " ingredient is" : " ingredients are") + " spelt more than one way";
+    }
+
+    /**
+     * Counts look-alike spellings in the background: comparing every ingredient name takes
+     * a moment, and doing it while drawing the screen made Settings slow to open. The screen
+     * is drawn again only if the number changed.
+     */
+    private void countLookAlikes() {
+        if (counting) return;
+        counting = true;
+        KitchenData d = Store.get(this);
+        int[] n = {lookAlikes};
+        Background.run(() -> {
+            try {
+                n[0] = com.yorkeskitchen.core.IngredientBook.lookAlikes(d).size();
+            } catch (RuntimeException e) {
+                // the recipes changed while counting (a sync came in): the next refresh counts again
+            }
+        }, () -> {
+            counting = false;
+            boolean changed = n[0] != lookAlikes;
+            lookAlikes = n[0];
+            if (changed && !isFinishing()) refresh();
+        });
     }
 
     /** Lists ingredients spelt more than one way ("onion", "onions"); pick one to use everywhere. */

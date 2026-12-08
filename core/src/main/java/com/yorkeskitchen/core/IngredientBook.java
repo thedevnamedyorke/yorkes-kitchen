@@ -207,16 +207,26 @@ public final class IngredientBook {
         Set<String> seen = new HashSet<>();
         for (Recipe r : d.recipes) for (Ingredient i : r.ingredients) addName(names, seen, i.name);
         for (PantryItem p : d.pantry) addName(names, seen, p.name);
+        // each name's key worked out once (it was once per pair, which made Settings slow)
+        String[] keys = new String[names.size()];
+        for (int i = 0; i < keys.length; i++) keys[i] = key(names.get(i));
+        // only names whose keys start with the same letter can be look-alikes (see typo),
+        // so each name is only compared with others in its letter's bucket
+        Map<Character, List<Integer>> byLetter = new HashMap<>();
+        for (int i = 0; i < keys.length; i++) {
+            char first = keys[i].isEmpty() ? ' ' : keys[i].charAt(0);
+            byLetter.computeIfAbsent(first, k -> new ArrayList<>()).add(i);
+        }
         List<List<String>> groups = new ArrayList<>();
         boolean[] used = new boolean[names.size()];
         for (int a = 0; a < names.size(); a++) {
             if (used[a]) continue;
             List<String> g = new ArrayList<>();
             g.add(names.get(a));
-            String ka = key(names.get(a));
-            for (int b = a + 1; b < names.size(); b++) {
-                if (used[b]) continue;
-                String kb = key(names.get(b));
+            String ka = keys[a];
+            for (int b : byLetter.get(ka.isEmpty() ? ' ' : ka.charAt(0))) {
+                if (b <= a || used[b]) continue;
+                String kb = keys[b];
                 if (ka.equals(kb) || typo(ka, kb)) {
                     g.add(names.get(b));
                     used[b] = true;

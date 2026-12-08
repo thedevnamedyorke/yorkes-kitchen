@@ -158,6 +158,9 @@
         <activity
             android:screenOrientation="portrait" android:name=".IdeasActivity" android:label="Suggest a feature" />
         <activity
+            android:screenOrientation="portrait" android:name=".QuizActivity" android:label="Who said it?"
+            android:launchMode="singleTop" />
+        <activity
             android:screenOrientation="portrait" android:name=".IdeaNewsActivity" android:label="News about your idea" />
         <activity
             android:screenOrientation="portrait" android:name=".MatchActivity" android:label="Swipe to match"

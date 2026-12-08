@@ -22,6 +22,8 @@ public abstract class BaseActivity extends AppCompatActivity {
         DeviceReport.opened(this);
         // news about ideas you've suggested shows over this screen
         Ideas.shown(this);
+        // hear about a game of Who said it? started on the other phone
+        QuizLive.get(this).watch();
     }
 
     @Override

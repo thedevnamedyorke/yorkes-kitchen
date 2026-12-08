@@ -230,7 +230,7 @@ $('#hh').onchange = e => { if (e.target.value === '+') { drawHouseholds(); openH
 // ---------- the data ----------
 let D = {recipes: {}, history: {}, pantry: {}, prepared: {}, state: {}, photos: {}};
 // what the laptop and the phones report (see the top)
-let R = {status: null, log: [], runs: [], config: {}, devices: [], wanted: {}, ideas: []};
+let R = {status: null, log: [], runs: [], config: {}, devices: [], wanted: {}, ideas: [], quiz: null, quizHistory: []};
 let latestRelease = store.get('latestRelease', {version: '', at: 0});
 let loadErrors = [];
 async function load() {
@@ -252,6 +252,10 @@ async function loadReports(names) {
   const deviceIds = names.filter(n => n.startsWith('device-')).map(n => n.slice(7));
   const wantIds = names.filter(n => n.startsWith('devicewant-')).map(n => n.slice(11));
   const ideaIds = names.filter(n => n.startsWith('suggestion-'));
+  const [quiz, quizHistory] = await Promise.all([get('quiz'), get('quiz-history')]);
+  R.quiz = J(quiz);
+  R.quizHistory = (J(quizHistory) || {}).results || [];
+  R.quizDocs = names.filter(n => n === 'quiz' || n.startsWith('quiz-') && n !== 'quiz-history');
   const [status, log, runs, config, ...rest] = await Promise.all([get('reader-status'), get('reader-log'), get('reader-runs'), get('reader-config'),
     ...deviceIds.map(id => get('device-' + id)), ...wantIds.map(id => get('devicewant-' + id)), ...ideaIds.map(get)]);
   R.status = J(status);
@@ -400,12 +404,22 @@ function pOverview() {
    <div class="section">Swipe to match</div>
    ${!game ? '<p class="muted">No game.</p>' : `<p>${game.done ? 'Finished' : '<span class="tag ok">Live</span>'} · started by ${esc(game.byName || '?')} · ${game.deck.length} cards · looking for ${game.target}
      · players: ${players.filter(pl => pl.game === game.id).map(pl => esc(pl.name || '?') + ' (' + (pl.likes.length + pl.nopes.length) + ' swiped)').join(', ') || 'none yet'}
-     ${!game.done ? ' <button class="small danger" id="endgame">End the game</button>' : ''}</p>`}
+     ${!game.done ? ' <button class="small danger" id="endgame">End the game</button>' : ''} <button class="small danger" id="resetmatch">Reset</button></p>`}
+   <div class="section">Who said it?</div>
+   ${!R.quiz ? '<p class="muted">No game.</p>' : `<p>${R.quiz.recorded ? 'Finished' : '<span class="tag ok">Live</span>'} · ${esc(R.quiz.byName || '?')}${R.quiz.joinedName ? ' and ' + esc(R.quiz.joinedName) : ' (waiting for someone to join)'}
+     · ${R.quiz.questions.length} questions · started ${ago(R.quiz.startedAt)} <button class="small danger" id="resetquiz">Reset</button></p>`}
+   ${R.quizHistory.length ? `<p class="muted">${R.quizHistory.length} games played · last: ${R.quizHistory.slice(-1).map(r => `${esc(r.nameA)} ${r.scoreA} – ${r.scoreB} ${esc(r.nameB)}`)}
+     <button class="small" id="resetscores">Clear scores</button></p>` : ''}
    <div class="section">Household settings</div>
    <p class="muted">Cooking for ${s.householdSize || 2} · up to ${s.maxMealsPerWeek || '?'} meals a week · no repeats within ${s.avoidRepeatDays ?? '?'} days · ${(s.staples || []).length} cupboard staples
      · <a href="#" data-go="Settings" class="muted">change</a></p>`;
   bindGo();
   const end = $('#endgame'); if (end) end.onclick = async () => { game.done = true; await put('state', 'match', game); toast('Game ended'); load(); };
+  const rm = $('#resetmatch'); if (rm) rm.onclick = async () => { if (!ask('Clear Swipe to match away on every phone?')) return;
+    for (const id of Object.keys(D.state).filter(k => k.startsWith('match'))) await del('state', id); toast('Swipe to match reset'); load(); };
+  const rq = $('#resetquiz'); if (rq) rq.onclick = async () => { if (!ask('End Who said it? on both phones? Scores are kept.')) return;
+    for (const id of R.quizDocs) await del('photodata', id); toast('Who said it? reset'); load(); };
+  const rs2 = $('#resetscores'); if (rs2) rs2.onclick = async () => { if (!ask('Clear the all-time Who said it? scores?')) return; await del('photodata', 'quiz-history'); toast('Scores cleared'); load(); };
 }
 function bindGo() { $('#main').querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.go); }); }
 

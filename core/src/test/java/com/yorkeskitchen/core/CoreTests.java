@@ -48,6 +48,7 @@ public final class CoreTests {
         devices();
         puddingsAreNotMains();
         suggestions();
+        quizGame();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -669,6 +670,63 @@ public final class CoreTests {
         WizardChoices c = new WizardChoices();
         c.proteins.add("Vegetarian");
         eq(1, Planner.matches(d, c, java.time.LocalDate.of(2026, 12, 8)).size(), "wizard: vegetarian leaves out desserts");
+    }
+
+    static void quizGame() {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (QuizGame.Question q : QuizGame.BANK) {
+            yes(ids.add(q.id), "question ids are unique: " + q.id);
+            yes(q.options.size() >= 2, "a question has a choice: " + q.id);
+        }
+        QuizGame g = QuizGame.start(new java.util.Random(7), 5, "a", "Alex", 100);
+        eq(5, g.questions.size(), "five questions");
+        eq(5, new java.util.HashSet<>(g.questions).size(), "no repeats");
+        yes(g.canJoin("b"), "room for a second player");
+        g.joined = "b"; g.joinedName = "Sam";
+        yes(!g.canJoin("c"), "only two");
+        eq("b", g.otherOf("a"), "other player");
+        eq("Alex", g.nameOf("a"), "names");
+
+        QuizGame.Player a = new QuizGame.Player(); a.id = "a"; a.name = "Alex"; a.game = g.id;
+        QuizGame.Player b = new QuizGame.Player(); b.id = "b"; b.name = "Sam"; b.game = g.id;
+        String q0 = g.questions.get(0);
+        yes(!g.answer(a, q0, 99, 0), "no such option");
+        yes(!g.answer(a, "nope", 0, 0), "not in this game");
+        yes(g.answer(a, q0, 0, 1), "answered");
+        yes(!QuizGame.revealed(a, b, q0), "hidden until both answer");
+        yes(g.answer(b, q0, 1, 0), "b answers");
+        yes(QuizGame.revealed(a, b, q0), "revealed");
+        eq(1, g.score(a, b), "a guessed b's answer");
+        eq(1, g.score(b, a), "b guessed a's answer");
+        eq(0, g.agreed(a, b), "different answers");
+        eq(1, g.next(a), "on to question 2");
+        for (int i = 1; i < 5; i++) {
+            String q = g.questions.get(i);
+            g.answer(a, q, 0, 0);
+            g.answer(b, q, 0, 1);
+        }
+        yes(g.over(a, b), "both finished");
+        eq(-1, g.next(a), "nothing left");
+        eq(5, g.score(a, b), "a: all right");
+        eq(1, g.score(b, a), "b: only the first");
+        eq(4, g.agreed(a, b), "agreed on 4");
+        eq("Soulmates. Spooky.", QuizGame.verdict(5, 5), "verdict");
+
+        QuizGame back = QuizGame.fromJson(g.toJson());
+        eq(g.questions, back.questions, "questions kept");
+        eq("Sam", back.joinedName, "joiner kept");
+        QuizGame.Player pb = QuizGame.playerFromJson(QuizGame.playerJson(a));
+        eq(a.mine, pb.mine, "answers kept");
+        eq(a.guess, pb.guess, "guesses kept");
+
+        QuizGame.Result r = g.result(a, b, 500);
+        eq(5, r.scoreA, "result a"); eq(1, r.scoreB, "result b");
+        java.util.List<QuizGame.Result> hist = QuizGame.historyFromJson(QuizGame.historyJson(java.util.List.of(r, r)));
+        eq(2, hist.size(), "history kept");
+        eq(2, (int) QuizGame.wins(hist).get("Alex"), "wins");
+        eq(0, (int) QuizGame.wins(hist).get("Sam"), "no wins");
+        g.done = true;
+        yes(!g.answer(a, q0, 0, 0), "no answers after it's over");
     }
 
     static void suggestions() {

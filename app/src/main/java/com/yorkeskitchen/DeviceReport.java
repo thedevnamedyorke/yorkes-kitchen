@@ -113,7 +113,17 @@ public final class DeviceReport {
         Sync sync = Sync.get(c);
         if (!sync.isAvailable() || sync.code().isEmpty()) return;
         lastSent = System.currentTimeMillis();
-        Devices.Report r = build(c);
+        // adding up the photos' sizes takes a moment: done off the screen's thread
+        Background.run(() -> {
+            try {
+                upload(c, sync, build(c));
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Check-in failed", e);
+            }
+        }, null);
+    }
+
+    private static void upload(Context c, Sync sync, Devices.Report r) {
         Map<String, Object> doc = new HashMap<>();
         doc.put("json", Json.write(Devices.toJson(r)));
         doc.put("updatedAt", FieldValue.serverTimestamp());
