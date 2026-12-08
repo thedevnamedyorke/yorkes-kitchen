@@ -29,7 +29,7 @@ public final class MassDelete {
         String[] labels = new String[all.size()];
         for (int i = 0; i < all.size(); i++) {
             Recipe r = all.get(i);
-            labels[i] = r.name + (!r.checked ? "  (to check)" : "");
+            labels[i] = r.name + (r.photoLabel().isEmpty() ? "" : "  (" + r.photoLabel().toLowerCase() + ")");
         }
         pick(a, "Delete recipes", labels, chosen -> {
             for (int i : chosen) {

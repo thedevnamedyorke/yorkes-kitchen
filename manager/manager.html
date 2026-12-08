@@ -3,59 +3,103 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Yorke's Kitchen · Manager</title>
 <style>
-:root{--bg:#120f10;--panel:#1b1718;--card:#231e1d;--line:#342b28;--text:#f2e9e4;--dim:#a8988f;--acc:#FF8A50;--acc2:#FF6A3D;--ok:#3ccf8e;--bad:#ff5d5d}
+:root{--bg:#120f10;--panel:#1b1718;--card:#231e1d;--line:#342b28;--text:#f2e9e4;--dim:#a8988f;--head:#161213;--th:#1f1a1a;--hover:#211b1b;
+  --acc:#FF8A50;--on-acc:#2a1206;--ok:#3ccf8e;--warn:#f2b552;--bad:#ff5d5d;--fs:15px;--pad:9px}
+:root[data-mode=light]{--bg:#f6f3f1;--panel:#ffffff;--card:#f3eeeb;--line:#e3dad5;--text:#231b18;--dim:#75645b;--head:#ffffff;--th:#f6f1ee;--hover:#fbf7f5;
+  --ok:#1f9d63;--warn:#b7791f;--bad:#d64545}
+:root[data-density=compact]{--pad:5px}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",Inter,system-ui,sans-serif}
-header{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line);background:#161213;position:sticky;top:0;z-index:5}
-.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,#FFD0A8,#FF6A3D);display:flex;align-items:center;justify-content:center;font-weight:800;color:#2a1206;font-size:21px}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs)/1.45 "Segoe UI",Inter,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:12px 24px;border-bottom:1px solid var(--line);background:var(--head);position:sticky;top:0;z-index:5}
+.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,#FFD0A8,var(--acc));display:flex;align-items:center;justify-content:center;font-weight:800;color:#2a1206;font-size:21px}
 h1{font-size:19px;margin:0;font-weight:700}
 .grow{flex:1}
-select,input,textarea{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 10px;font:inherit}
+select,input,textarea{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:7px 10px;font:inherit}
+input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 textarea{width:100%;min-height:90px;resize:vertical}
-button{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}
+button{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:7px 14px;font:inherit;cursor:pointer}
 button:hover{border-color:var(--acc)}
-button.primary{background:var(--acc);border-color:var(--acc);color:#2a1206;font-weight:700}
-button.danger{border-color:#6b2a2a;color:#ffb3b3}
-button.small{padding:4px 10px;font-size:13px}
-nav{display:flex;gap:4px;padding:10px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-nav button{border:none;background:none;color:var(--dim);border-radius:20px;padding:8px 16px}
-nav button.on{background:var(--acc);color:#2a1206;font-weight:700}
-main{padding:22px 24px;max-width:1300px;margin:0 auto}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
-.stat b{font-size:30px;display:block}
-.stat span{color:var(--dim)}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:700}
+button.danger{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));color:var(--bad)}
+button.small{padding:3px 10px;font-size:13px}
+nav{display:flex;gap:4px;padding:8px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--head)}
+nav button{border:none;background:none;color:var(--dim);border-radius:20px;padding:7px 15px}
+nav button.on{background:var(--acc);color:var(--on-acc);font-weight:700}
+nav .count{display:inline-block;min-width:18px;padding:0 6px;margin-left:6px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:700}
+main{padding:20px 24px 60px;max-width:1400px;margin:0 auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.stat b{font-size:28px;display:block;line-height:1.2}
+.stat span{color:var(--dim);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px}
 table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:14px;overflow:hidden}
-th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--dim);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.5px;background:#1f1a1a}
-tr:hover td{background:#211b1b}
-.tag{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;background:#2d2522;color:var(--dim);margin:0 4px 2px 0}
-.tag.warn{background:#4a3212;color:#ffcf8a}.tag.bad{background:#4a1d1d;color:#ffb3b3}.tag.ok{background:#173d2c;color:#a6f0cb}
+th,td{text-align:left;padding:var(--pad) 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px;background:var(--th)}
+tr:hover td{background:var(--hover)}
+.tag{display:inline-block;padding:1px 9px;border-radius:12px;font-size:12px;background:var(--card);color:var(--dim);margin:0 4px 2px 0;white-space:nowrap}
+.tag.warn{background:color-mix(in srgb,var(--warn) 22%,var(--panel));color:var(--warn)}
+.tag.bad{background:color-mix(in srgb,var(--bad) 20%,var(--panel));color:var(--bad)}
+.tag.ok{background:color-mix(in srgb,var(--ok) 20%,var(--panel));color:var(--ok)}
+.tag.info{background:color-mix(in srgb,var(--acc) 18%,var(--panel));color:var(--acc)}
 .bar{display:flex;gap:10px;align-items:center;margin:0 0 14px;flex-wrap:wrap}
-.muted{color:var(--dim)}
-.section{margin:26px 0 10px;font-size:17px;font-weight:700}
+.muted{color:var(--dim)}.small-t{font-size:13px}
+a{color:var(--acc)}
+.section{margin:24px 0 10px;font-size:17px;font-weight:700;display:flex;align-items:center;gap:10px}
+.section:first-child{margin-top:0}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:0;width:min(900px,94vw);max-height:90vh}
 dialog::backdrop{background:rgba(0,0,0,.6)}
-.dlg{padding:20px 22px;overflow:auto;max-height:80vh}
+.dlg{padding:20px 22px;overflow:auto;max-height:78vh}
 .dlg h2{margin:0 0 12px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.grid4 input,.grid4 select{width:100%}
+.grid2 input,.grid2 select,.grid3 input,.grid3 select,.grid4 input,.grid4 select{width:100%}
 label{display:block;font-size:13px;color:var(--dim);margin:8px 0 4px}
+label.inline{display:flex;gap:8px;align-items:center;color:var(--text);font-size:inherit}
 .irow{display:grid;grid-template-columns:110px 1fr 180px 36px;gap:8px;margin:6px 0}
 .foot{display:flex;gap:10px;justify-content:flex-end;padding:14px 22px;border-top:1px solid var(--line)}
-#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#2f2a2a;border:1px solid var(--line);padding:10px 18px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none}
-.empty{padding:50px;text-align:center;color:var(--dim)}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);padding:10px 18px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none;z-index:20}
+.empty{padding:40px;text-align:center;color:var(--dim)}
 .photo{max-width:260px;border-radius:12px;border:1px solid var(--line)}
 .pill{display:inline-flex;align-items:center;gap:8px}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--dim)}
-.dot.on{background:var(--ok)}.dot.err{background:var(--bad)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--dim);flex:none}
+.dot.on{background:var(--ok)}.dot.err{background:var(--bad)}.dot.warn{background:var(--warn)}
+.big-dot{width:14px;height:14px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;max-height:420px;overflow:auto;margin:8px 0 0}
+details.log{border-bottom:1px solid var(--line);padding:var(--pad) 12px;background:var(--panel)}
+details.log:first-of-type{border-radius:14px 14px 0 0}
+details.log summary{cursor:pointer;display:grid;grid-template-columns:150px 82px 1fr;gap:10px;align-items:baseline;list-style:none}
+details.log summary::-webkit-details-marker{display:none}
+details.log[open]{background:var(--hover)}
+details.dev-log summary{grid-template-columns:130px 1fr}
+details.dev-log{border-radius:10px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 14px;font-size:14px}
+.kv div:nth-child(odd){color:var(--dim)}
+.devices{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:14px}
+.dev h3{margin:0;font-size:17px}
+.attention li{margin:6px 0}
+.hbar{display:grid;grid-template-columns:150px 1fr 60px;gap:10px;align-items:center;margin:5px 0;font-size:14px}
+.hbar .track{height:14px;border-radius:4px;background:var(--card);overflow:hidden}
+.hbar .fill{height:100%;border-radius:0 4px 4px 0;background:var(--acc)}
+.hbar .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .val{text-align:right;color:var(--dim)}
+.chart svg{width:100%;height:auto;display:block}
+.chart .axis{fill:var(--dim);font-size:11px}
+.chart rect.hit:hover+rect,.chart rect:hover{opacity:.85}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--dim);margin:6px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.swatch{width:34px;height:34px;border-radius:10px;border:2px solid transparent;cursor:pointer;padding:0}
+.swatch.on{border-color:var(--text)}
+.tabs-pick{display:flex;gap:14px;flex-wrap:wrap}
 </style></head>
 <body>
 <header>
   <div class="logo">Y</div><h1>Yorke's Kitchen <span class="muted" style="font-weight:400">· Manager</span></h1>
   <div class="grow"></div>
-  <span class="pill"><span class="dot" id="dot"></span><span id="state" class="muted">Not connected</span></span>
+  <span class="pill" title="The laptop that processes recipe photos"><span class="dot" id="rdot"></span><span id="rstate" class="muted small-t">Laptop: …</span></span>
+  <span class="pill"><span class="dot" id="dot"></span><span id="state" class="muted small-t">Not connected</span></span>
   <select id="hh" title="Household"></select>
   <button id="refresh">Refresh</button>
 </header>
@@ -68,8 +112,18 @@ label{display:block;font-size:13px;color:var(--dim);margin:8px 0 4px}
 // It talks to the same Firebase household sync as the phones (signed in the same way,
 // anonymously, with the household code), reads every piece and writes changes back in
 // the phones' own format, so they show up on the phones within a second or two.
+//
+// It also shows what the phones and the laptop report about themselves. Those reports
+// live in the household's "photodata" collection (which the phones never list):
+//   device-<id>      a phone's check-in (core Devices.Report)
+//   devicewant-<id>  settings sent from here for that phone (core Devices.Wanted)
+//   reader-status    what the laptop reader (pc-reader.ps1) is doing right now
+//   reader-log       its log, with every error in full
+//   reader-runs      one entry per photo it read, for the metrics
+//   reader-config    its settings, set from here
 const PROJECT = 'yorkes-kitchen';
 const KEY = '@@FIREBASE_KEY@@';
+const REPO = 'thedevnamedyorke/yorkes-kitchen';
 const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/households/`;
 const CODE_RE = /^YK-[2-9A-Z]{4}-[2-9A-Z]{4}$/;
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -77,7 +131,46 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('yk.' + k)) ?? d; } catch { return d; } },
                 set(k, v) { localStorage.setItem('yk.' + k, JSON.stringify(v)); } };
-function toast(t) { const e = $('#toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(e.t); e.t = setTimeout(() => e.style.opacity = 0, 2600); }
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(e.t); e.t = setTimeout(() => e.style.opacity = 0, 2800); }
+const J = s => { try { return JSON.parse(s); } catch { return null; } };
+
+// ---------- the manager's own settings (this computer only) ----------
+const PAGES = ['Overview', 'Processing', 'Devices', 'Metrics', 'Recipes', 'This week', 'Kitchen', 'History', 'Settings', 'Households'];
+const ACCENTS = {Ember: '#FF8A50', Raspberry: '#E0447A', Ocean: '#2F8FD8', Forest: '#3FA66A', Sunset: '#F2A33A', Midnight: '#7C6CF0', Slate: '#8A9BB0'};
+const DEFAULTS = {mode: 'dark', accent: 'Ember', density: 'comfortable', fontSize: 15, refresh: 20, startPage: 'Overview',
+  relative: true, confirmDeletes: true, hidden: [], logLevel: 'all', logLimit: 100, onlineMinutes: 3};
+let CFG = {...DEFAULTS, ...store.get('cfg', {})};
+function saveCfg() { store.set('cfg', CFG); applyLook(); }
+function applyLook() {
+  const root = document.documentElement;
+  const dark = CFG.mode === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : CFG.mode === 'dark';
+  root.dataset.mode = dark ? 'dark' : 'light';
+  root.dataset.density = CFG.density;
+  const acc = ACCENTS[CFG.accent] || CFG.accent || ACCENTS.Ember;
+  root.style.setProperty('--acc', acc);
+  root.style.setProperty('--on-acc', luminance(acc) > 0.45 ? '#20110a' : '#ffffff');
+  root.style.setProperty('--fs', (+CFG.fontSize || 15) + 'px');
+}
+function luminance(hex) { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+  return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
+applyLook();
+
+// ---------- times ----------
+function ago(ms) {
+  if (!ms) return 'never';
+  const s = Math.round((Date.now() - ms) / 1000);
+  if (!CFG.relative) return new Date(ms).toLocaleString();
+  if (s < 0) return 'in ' + until(ms);
+  if (s < 45) return 'just now';
+  if (s < 3600) return Math.round(s / 60) + ' min ago';
+  if (s < 86400) return Math.round(s / 3600) + ' h ago';
+  return Math.round(s / 86400) + ' days ago';
+}
+function until(ms) { const m = Math.max(0, Math.round((ms - Date.now()) / 60000)); return m < 60 ? m + ' min' : Math.round(m / 60) + ' h'; }
+const clock = ms => ms ? new Date(ms).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '';
+const bytes = n => !n ? '0' : n < 1e6 ? Math.round(n / 1e3) + ' KB' : n < 1e9 ? (n / 1e6).toFixed(1) + ' MB' : (n / 1e9).toFixed(1) + ' GB';
+const secs = s => s == null ? '' : s < 90 ? (+s).toFixed(s < 10 ? 1 : 0) + 's' : (s / 60).toFixed(1) + ' min';
 
 // ---------- signing in, like a phone ----------
 let token = '', tokenExpires = 0;
@@ -99,18 +192,20 @@ async function api(path, opts = {}) {
   await signIn();
   const r = await fetch(FS + code + '/' + path, {...opts, headers: {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', ...(opts.headers || {})}});
   if (r.status === 404) return null;
-  if (!r.ok) throw new Error('Household sync said ' + r.status + ': ' + (await r.text()).slice(0, 200));
+  if (!r.ok) throw new Error('Household sync said ' + r.status + ': ' + (await r.text()).slice(0, 300));
   return r.status === 204 ? {} : r.json();
 }
-async function list(col) {
+async function list(col, field = 'json') {
   const out = {}; let page = '';
   do {
-    const j = await api(`${col}?pageSize=300${page ? '&pageToken=' + page : ''}&mask.fieldPaths=json`);
-    for (const d of (j && j.documents) || []) { const id = d.name.split('/').pop(); const s = d.fields?.json?.stringValue; if (s != null) out[id] = s; }
+    const j = await api(`${col}?pageSize=300${page ? '&pageToken=' + page : ''}&mask.fieldPaths=${field}`);
+    for (const d of (j && j.documents) || []) { const id = d.name.split('/').pop(); out[id] = field === 'json' ? d.fields?.json?.stringValue : (d.fields?.[field]?.timestampValue || ''); }
     page = j && j.nextPageToken;
   } while (page);
+  if (field === 'json') for (const k of Object.keys(out)) if (out[k] == null) delete out[k];
   return out;
 }
+async function getJson(col, id) { const d = await api(`${col}/${encodeURIComponent(id)}`); return d?.fields?.json?.stringValue ?? null; }
 async function put(col, id, obj) {
   const json = typeof obj === 'string' ? obj : JSON.stringify(obj);
   await api(`${col}/${encodeURIComponent(id)}?updateMask.fieldPaths=json&updateMask.fieldPaths=updatedAt`, {method: 'PATCH',
@@ -134,78 +229,477 @@ $('#hh').onchange = e => { if (e.target.value === '+') { drawHouseholds(); openH
 
 // ---------- the data ----------
 let D = {recipes: {}, history: {}, pantry: {}, prepared: {}, state: {}, photos: {}};
-const J = s => { try { return JSON.parse(s); } catch { return null; } };
+// what the laptop and the phones report (see the top)
+let R = {status: null, log: [], runs: [], config: {}, devices: [], wanted: {}};
+let latestRelease = store.get('latestRelease', {version: '', at: 0});
+let loadErrors = [];
 async function load() {
   if (!code) { show(); return; }
   setState('Loading…', '');
+  loadErrors = [];
   try {
-    const [recipes, history, pantry, prepared, state, photos] = await Promise.all(
-      ['recipes', 'history', 'pantry', 'prepared', 'state', 'photos'].map(list));
+    const [recipes, history, pantry, prepared, state, photos, names] = await Promise.all(
+      [...['recipes', 'history', 'pantry', 'prepared', 'state', 'photos'].map(c => list(c)), list('photodata', 'updatedAt')]);
     D = {recipes, history, pantry, prepared, state, photos};
+    await loadReports(Object.keys(names));
     setState('Connected · ' + new Date().toLocaleTimeString(), 'on');
-  } catch (e) { setState(e.message, 'err'); }
+  } catch (e) { setState(e.message, 'err'); loadErrors.push(e.message); }
+  checkRelease();
   show();
+}
+async function loadReports(names) {
+  const get = id => getJson('photodata', id).catch(e => { loadErrors.push(id + ': ' + e.message); return null; });
+  const deviceIds = names.filter(n => n.startsWith('device-')).map(n => n.slice(7));
+  const wantIds = names.filter(n => n.startsWith('devicewant-')).map(n => n.slice(11));
+  const [status, log, runs, config, ...rest] = await Promise.all([get('reader-status'), get('reader-log'), get('reader-runs'), get('reader-config'),
+    ...deviceIds.map(id => get('device-' + id)), ...wantIds.map(id => get('devicewant-' + id))]);
+  R.status = J(status);
+  R.log = (J(log) || {}).entries || [];
+  R.runs = (J(runs) || {}).runs || [];
+  R.config = J(config) || {};
+  R.devices = rest.slice(0, deviceIds.length).map(J).filter(Boolean).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+  R.wanted = {};
+  rest.slice(deviceIds.length).forEach((w, i) => { const x = J(w); if (x) R.wanted[wantIds[i]] = x; });
+}
+async function checkRelease() {
+  if (Date.now() - latestRelease.at < 15 * 60000) return;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`);
+    if (r.ok) { const j = await r.json(); latestRelease = {version: (j.tag_name || '').replace(/^v/, ''), at: Date.now()}; store.set('latestRelease', latestRelease); }
+  } catch { }
 }
 function setState(t, cls) { $('#state').textContent = t; $('#dot').className = 'dot ' + cls; }
 const recipes = () => Object.entries(D.recipes).map(([id, s]) => ({id, raw: s, r: J(s) || {}})).sort((a, b) => (a.r.name || '').localeCompare(b.r.name || ''));
-const settings = () => (J(D.state.main || '{}') || {}).settings || {};
+const mainState = () => J(D.state.main || '{}') || {};
+const settings = () => mainState().settings || {};
 const plan = () => J(D.state.plan || 'null');
 
-// ---------- pages ----------
-const PAGES = ['Overview', 'Recipes', 'This week', 'Kitchen', 'History', 'Households'];
-let page = store.get('page', 'Overview');
-function nav() { $('#nav').innerHTML = PAGES.map(p => `<button class="${p === page ? 'on' : ''}" data-p="${p}">${p}</button>`).join('');
-  $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { page = b.dataset.p; store.set('page', page); show(); }); }
-function show() {
-  nav();
-  if (!code && page !== 'Households') { page = 'Households'; nav(); }
-  ({'Overview': pOverview, 'Recipes': pRecipes, 'This week': pWeek, 'Kitchen': pKitchen, 'History': pHistory, 'Households': pHouseholds})[page]();
+// a recipe from a photo: the same as Recipe.awaitingPhoto / photoLabel in the app
+const status = r => r.aiStatus || '';
+const awaiting = r => status(r) === 'waiting' || status(r) === 'read' || (status(r).startsWith('failed') && !(r.ingredients || []).length && !(r.method || []).length);
+function photoLabel(r) {
+  if (status(r) === 'waiting' || status(r) === 'read') return 'Awaiting processing';
+  if (status(r).startsWith('failed')) return 'Couldn\'t be read';
+  if (r.checked === false) return 'Ready to check';
+  return '';
 }
+function photoTag(r) {
+  const l = photoLabel(r);
+  if (!l) return '';
+  const cls = l === 'Awaiting processing' ? 'warn' : l === 'Ready to check' ? 'info' : 'bad';
+  return `<span class="tag ${cls}" title="${esc(status(r))}">${l}</span>`;
+}
+const hasPhoto = id => Object.keys(D.photos).some(p => p.startsWith(id + '-page'));
+const versionParts = v => String(v || '').replace(/^v/, '').split('-')[0].split('.').map(n => +n || 0);
+function isBehind(v, latest) { // same as core Devices.isBehind
+  if (!v || !latest) return false;
+  const a = versionParts(v), b = versionParts(latest);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i];
+  return v.includes('-') && !latest.includes('-');
+}
+
+// the laptop: online if it reported in the last few minutes
+function readerState() {
+  const s = R.status;
+  if (!s) return {cls: '', text: 'Laptop reader: never seen', online: false};
+  const online = Date.now() - (s.lastSeen || 0) < (CFG.onlineMinutes || 3) * 60000 + (s.config?.checkEveryMinutes > 3 ? s.config.checkEveryMinutes * 60000 : 0);
+  if (!online) return {cls: 'err', text: 'Laptop offline · last seen ' + ago(s.lastSeen), online};
+  const cls = {idle: 'on', reading: 'on', paused: 'warn', limit: 'warn', error: 'err'}[s.state] || 'on';
+  return {cls, text: 'Laptop: ' + (s.text || s.state), online};
+}
+const deviceOnline = d => Date.now() - (d.lastSeen || 0) < 6 * 60000;
+
+// things that need looking at, for the Overview and the tab badges
+function attention() {
+  const out = [];
+  const rs = recipes();
+  const waiting = rs.filter(x => awaiting(x.r) && !status(x.r).startsWith('failed'));
+  const failed = rs.filter(x => status(x.r).startsWith('failed'));
+  const rd = readerState();
+  if (waiting.length && !rd.online) out.push({level: 'bad', page: 'Processing', text: `${waiting.length} recipe photo(s) waiting, but the laptop reader isn't running (last seen ${ago(R.status?.lastSeen)}). Turn the laptop on.`});
+  if (R.status?.state === 'limit') out.push({level: 'warn', page: 'Processing', text: R.status.text});
+  if (R.status?.state === 'paused') out.push({level: 'warn', page: 'Processing', text: 'The laptop reader is paused from here.'});
+  if (failed.length) out.push({level: 'bad', page: 'Processing', text: `${failed.length} recipe photo(s) couldn't be read.`});
+  const noPhoto = waiting.filter(x => !hasPhoto(x.id));
+  if (noPhoto.length) out.push({level: 'warn', page: 'Processing', text: `${noPhoto.length} waiting recipe(s) have no photo uploaded yet: the phone that took them needs to open the app while online.`});
+  const dayAgo = Date.now() - 86400000;
+  const readerErrors = R.log.filter(e => e.level === 'error' && e.at > dayAgo).length;
+  if (readerErrors) out.push({level: 'bad', page: 'Processing', text: `${readerErrors} error(s) from the laptop reader in the last 24 hours.`});
+  for (const d of R.devices) {
+    if (isBehind(d.appVersion, latestRelease.version)) out.push({level: 'warn', page: 'Devices', text: `${d.name} is on ${d.appVersion}; the latest is ${latestRelease.version}.`});
+    if (!d.notifications) out.push({level: 'warn', page: 'Devices', text: `${d.name} has notifications off, so it won't hear when recipes are ready or a game starts.`});
+    if (d.demo) out.push({level: 'warn', page: 'Devices', text: `${d.name} is in demo mode: it isn't syncing.`});
+    const errs = (d.problems || []).filter(p => p.at > dayAgo).length;
+    if (errs) out.push({level: 'bad', page: 'Devices', text: `${d.name} reported ${errs} error(s) in the last 24 hours.`});
+    if (d.lastSeen && Date.now() - d.lastSeen > 7 * 86400000) out.push({level: 'info', page: 'Devices', text: `${d.name} hasn't opened the app for ${ago(d.lastSeen).replace(' ago', '')}.`});
+  }
+  for (const e of loadErrors) out.push({level: 'bad', page: 'Overview', text: 'Loading: ' + e});
+  return out;
+}
+
+// ---------- pages ----------
+let page = store.get('page', CFG.startPage || 'Overview');
+function visiblePages() { return PAGES.filter(p => !(CFG.hidden || []).includes(p) || p === 'Settings'); }
+function nav() {
+  const att = attention();
+  const badge = p => { const n = att.filter(a => a.page === p && a.level === 'bad').length; return n ? `<span class="count">${n}</span>` : ''; };
+  $('#nav').innerHTML = visiblePages().map(p => `<button class="${p === page ? 'on' : ''}" data-p="${p}">${p}${badge(p)}</button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { page = b.dataset.p; store.set('page', page); show(); });
+  const rd = readerState(); $('#rdot').className = 'dot ' + rd.cls; $('#rstate').textContent = rd.text;
+}
+function show() {
+  if (!visiblePages().includes(page)) page = 'Overview';
+  if (!code && page !== 'Households' && page !== 'Settings') page = 'Households';
+  nav();
+  ({'Overview': pOverview, 'Processing': pProcessing, 'Devices': pDevices, 'Metrics': pMetrics, 'Recipes': pRecipes, 'This week': pWeek,
+    'Kitchen': pKitchen, 'History': pHistory, 'Settings': pSettings, 'Households': pHouseholds})[page]();
+}
+const go = p => { page = p; store.set('page', p); show(); };
+const ask = text => !CFG.confirmDeletes || confirm(text);
 
 function pOverview() {
   const rs = recipes(), p = plan(), s = settings();
-  const waiting = rs.filter(x => x.r.aiStatus === 'waiting'), failed = rs.filter(x => (x.r.aiStatus || '').startsWith('failed')), toCheck = rs.filter(x => x.r.checked === false);
+  const att = attention();
+  const waiting = rs.filter(x => awaiting(x.r) && !status(x.r).startsWith('failed'));
+  const ready = rs.filter(x => photoLabel(x.r) === 'Ready to check');
   const game = J(D.state.match || 'null');
   const players = Object.entries(D.state).filter(([k]) => k.startsWith('match-') && k !== 'match-picks').map(([, v]) => J(v)).filter(Boolean);
+  const rd = readerState();
+  const today = new Date().toDateString();
+  const readToday = R.runs.filter(x => new Date(x.at).toDateString() === today && x.ok).length;
   $('#main').innerHTML = `
    <div class="cards">
     <div class="stat"><b>${rs.length}</b><span>recipes</span></div>
     <div class="stat"><b>${p ? p.meals.length : 0}</b><span>meals planned</span></div>
+    <div class="stat"><b>${waiting.length}</b><span>awaiting processing</span></div>
+    <div class="stat"><b>${ready.length}</b><span>ready to check</span></div>
+    <div class="stat"><b>${readToday}</b><span>photos read today</span></div>
+    <div class="stat"><b>${R.devices.filter(deviceOnline).length} / ${R.devices.length}</b><span>phones open now / known</span></div>
     <div class="stat"><b>${Object.keys(D.pantry).length + Object.keys(D.prepared).length}</b><span>things in the kitchen</span></div>
     <div class="stat"><b>${Object.keys(D.history).length}</b><span>meals cooked</span></div>
-    <div class="stat"><b>${toCheck.length}</b><span>recipes to check</span></div>
-    <div class="stat"><b>${Object.keys(D.photos).length}</b><span>recipe photos</span></div>
    </div>
-   <div class="section">Waiting for Claude on the laptop</div>
-   ${waiting.length + failed.length === 0 ? '<p class="muted">Nothing in the queue.</p>' : `<table><tr><th>Recipe</th><th>Status</th><th></th></tr>${
-     [...waiting, ...failed].map(x => `<tr><td>${esc(x.r.name)}</td><td>${x.r.aiStatus === 'waiting' ? '<span class="tag warn">Waiting</span>' : '<span class="tag bad">' + esc(x.r.aiStatus) + '</span>'}</td>
-       <td>${x.r.aiStatus !== 'waiting' ? `<button class="small" data-retry="${x.id}">Try Claude again</button>` : ''}</td></tr>`).join('')}</table>`}
+   <div class="section">Needs attention ${att.length ? `<span class="tag ${att.some(a => a.level === 'bad') ? 'bad' : 'warn'}">${att.length}</span>` : '<span class="tag ok">All good</span>'}</div>
+   ${att.length ? `<div class="panel"><ul class="attention" style="margin:0;padding-left:18px">${att.map(a => `<li><span class="tag ${a.level}">${a.level === 'bad' ? 'Problem' : a.level === 'warn' ? 'Check' : 'Note'}</span> ${esc(a.text)} <a href="#" data-go="${a.page}" class="muted">${a.page} →</a></li>`).join('')}</ul></div>`
+     : '<p class="muted">Nothing needs doing.</p>'}
+   <div class="split" style="margin-top:14px">
+    <div class="panel"><div class="section" style="margin-top:0"><span class="dot big-dot ${rd.cls}"></span>Laptop reader</div>
+      <p style="margin:0">${esc(rd.text)}</p>
+      <p class="muted small-t">${R.status ? `${esc(R.status.machine || '')} · last seen ${ago(R.status.lastSeen)} · ${esc(R.status.claudeVersion || '')}` : 'Install it on the laptop: see docs/pc-reader.md'}</p>
+      <button class="small" data-go="Processing">Open Processing</button></div>
+    <div class="panel"><div class="section" style="margin-top:0">Phones</div>
+      ${R.devices.length ? R.devices.map(d => `<div class="pill" style="margin:3px 0"><span class="dot ${deviceOnline(d) ? 'on' : ''}"></span><b>${esc(d.name)}</b>
+        <span class="muted small-t">${esc(d.appVersion)} · ${ago(d.lastSeen)}</span>${isBehind(d.appVersion, latestRelease.version) ? '<span class="tag warn">update</span>' : ''}${(d.problems || []).length ? `<span class="tag bad">${d.problems.length} errors</span>` : ''}</div>`).join('<br>')
+        : '<p class="muted">No phone has checked in yet. Phones check in when they open the app (from version 1.3.0).</p>'}
+      <br><button class="small" data-go="Devices">Open Devices</button></div>
+   </div>
    <div class="section">Swipe to match</div>
    ${!game ? '<p class="muted">No game.</p>' : `<p>${game.done ? 'Finished' : '<span class="tag ok">Live</span>'} · started by ${esc(game.byName || '?')} · ${game.deck.length} cards · looking for ${game.target}
      · players: ${players.filter(pl => pl.game === game.id).map(pl => esc(pl.name || '?') + ' (' + (pl.likes.length + pl.nopes.length) + ' swiped)').join(', ') || 'none yet'}
      ${!game.done ? ' <button class="small danger" id="endgame">End the game</button>' : ''}</p>`}
-   <div class="section">Settings</div>
-   <p class="muted">Cooking for ${s.householdSize || 2} · up to ${s.maxMealsPerWeek || '?'} meals a week · cupboard staples: ${esc((s.staples || []).join(', ') || 'none')}</p>`;
-  $('#main').querySelectorAll('[data-retry]').forEach(b => b.onclick = () => saveRecipe(b.dataset.retry, r => { r.aiStatus = 'waiting'; r.checked = false; delete r.aiResult; }, 'Back in the queue'));
+   <div class="section">Household settings</div>
+   <p class="muted">Cooking for ${s.householdSize || 2} · up to ${s.maxMealsPerWeek || '?'} meals a week · no repeats within ${s.avoidRepeatDays ?? '?'} days · ${(s.staples || []).length} cupboard staples
+     · <a href="#" data-go="Settings" class="muted">change</a></p>`;
+  bindGo();
   const end = $('#endgame'); if (end) end.onclick = async () => { game.done = true; await put('state', 'match', game); toast('Game ended'); load(); };
 }
+function bindGo() { $('#main').querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.go); }); }
 
-let filter = '', selected = new Set();
+// ---------- Processing: the laptop reader, the queue and the log ----------
+let logFilter = {level: CFG.logLevel || 'all', q: '', recipe: ''};
+const openLog = new Set();
+function pProcessing() {
+  const s = R.status, rd = readerState(), c = {checkEveryMinutes: 2, paused: false, model: '', maxPerRound: 0, limitPauseMinutes: 30, extraInstructions: '', ...R.config};
+  const rs = recipes();
+  const queue = rs.filter(x => photoLabel(x.r));
+  const tries = id => R.log.filter(e => e.recipeId === id && e.level === 'error').length;
+  const lastLog = id => R.log.filter(e => e.recipeId === id).slice(-1)[0];
+  const cur = s?.current;
+  $('#main').innerHTML = `
+  <div class="split">
+   <div class="panel">
+    <div class="section" style="margin-top:0"><span class="dot big-dot ${rd.cls}"></span>Laptop reader</div>
+    <p style="margin:0 0 10px;font-size:16px">${esc(rd.text)}</p>
+    ${cur && s.state === 'reading' ? `<p>Reading <b>${esc(cur.name)}</b> (${cur.pages} page${cur.pages === 1 ? '' : 's'}) for ${secs((Date.now() - cur.startedAt) / 1000)}</p>` : ''}
+    ${s ? `<div class="kv">
+      <div>Computer</div><div>${esc(s.machine)} · ${esc(s.user)}</div>
+      <div>Last seen</div><div>${ago(s.lastSeen)} <span class="muted small-t">${clock(s.lastSeen)}</span></div>
+      <div>Running since</div><div>${clock(s.startedAt)}</div>
+      <div>Next check</div><div>${s.nextCheck ? (s.nextCheck > Date.now() ? 'in ' + until(s.nextCheck) : 'due') : ''}</div>
+      ${s.pausedUntil ? `<div>Usage limit until</div><div>${clock(s.pausedUntil)}</div>` : ''}
+      <div>Waiting (at last check)</div><div>${s.waiting ?? ''}</div>
+      <div>Claude Code</div><div>${esc(s.claudeVersion)} <span class="muted small-t">${esc(s.claudePath)}</span></div>
+      <div>Reader version</div><div>${esc(s.version)}</div>
+      <div>PowerShell / Windows</div><div>${esc(s.powershell)} · ${esc(s.windows)}</div>
+    </div>` : '<p class="muted">The laptop reader has never reported in. Install it (docs/pc-reader.md); an older copy (before 2.0) doesn\'t report: run the new pc-reader.ps1 with -Install.</p>'}
+    <div class="bar" style="margin-top:14px"><button class="primary" id="checknow">Check now</button>
+      <button id="pause">${c.paused ? 'Resume' : 'Pause'}</button>
+      <button id="dl-log">Download the log</button></div>
+   </div>
+   <div class="panel">
+    <div class="section" style="margin-top:0">Reader settings</div>
+    <div class="grid2">
+     <div><label>Check for new photos every</label><select id="c-every">${[1, 2, 5, 10, 15, 30, 60].map(m => `<option value="${m}" ${+c.checkEveryMinutes === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></div>
+     <div><label>Model</label><select id="c-model">${[['', 'Claude Code\'s default'], ['sonnet', 'Sonnet'], ['opus', 'Opus (uses more of the plan)'], ['haiku', 'Haiku (quickest)']].map(([v, t]) => `<option value="${v}" ${c.model === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+     <div><label>Most photos per check (0 = all)</label><input id="c-max" type="number" min="0" value="${+c.maxPerRound || 0}"></div>
+     <div><label>After the usage limit, wait</label><select id="c-limit">${[15, 30, 60, 120, 300].map(m => `<option value="${m}" ${+c.limitPauseMinutes === m ? 'selected' : ''}>${m < 60 ? m + ' min' : m / 60 + ' h'}</option>`).join('')}</select></div>
+    </div>
+    <label>Extra instructions for reading (added to every photo)</label>
+    <textarea id="c-extra" placeholder="e.g. Write ingredient names in British English. Put 'Slimming World' recipes in the Notes.">${esc(c.extraInstructions)}</textarea>
+    <div class="bar" style="margin-top:10px"><button class="primary" id="c-save">Save reader settings</button><span class="muted small-t">The laptop picks them up within 15 seconds.</span></div>
+   </div>
+  </div>
+
+  <div class="section">Queue <span class="tag">${queue.length}</span></div>
+  ${queue.length ? `<table><tr><th>Recipe</th><th>Status</th><th>Added</th><th>Photo</th><th>Errors</th><th>Latest</th><th></th></tr>${queue.map(x => { const r = x.r; const l = lastLog(x.id);
+    return `<tr><td><b>${esc(r.name)}</b></td><td>${photoTag(r)}${status(r).startsWith('failed') ? `<div class="muted small-t">${esc(status(r).replace(/^failed:\s*/, ''))}</div>` : ''}</td>
+     <td>${ago(r.createdAt)}</td><td>${hasPhoto(x.id) ? '<span class="tag ok">uploaded</span>' : '<span class="tag bad">not uploaded yet</span>'}</td>
+     <td>${tries(x.id) || ''}</td><td class="small-t">${l ? `<a href="#" data-logfor="${x.id}">${esc(l.message.slice(0, 80))}</a>` : ''}</td>
+     <td style="white-space:nowrap"><button class="small" data-again="${x.id}">Process again</button> <button class="small" data-view="${x.id}">Photo</button> <button class="small" data-edit="${x.id}">Edit</button></td></tr>`; }).join('')}</table>`
+    : '<p class="muted">Nothing waiting, failed or left to check.</p>'}
+
+  <div class="section">Log <span class="tag">${R.log.length}</span></div>
+  <div class="bar">
+    <select id="l-level">${[['all', 'Everything'], ['error', 'Errors'], ['warn', 'Warnings and errors'], ['ok', 'Successful reads'], ['info', 'Info']].map(([v, t]) => `<option value="${v}" ${logFilter.level === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <input id="l-q" placeholder="Search the log and details" value="${esc(logFilter.q)}" style="width:280px">
+    ${logFilter.recipe ? `<span class="tag info">one recipe <a href="#" id="l-clear-r">✕</a></span>` : ''}
+    <div class="grow"></div><button id="l-expand">Open all</button><button id="l-collapse">Close all</button>
+  </div>
+  <div id="log">${logHtml()}</div>
+
+  <div class="section">Recent reads</div>
+  ${R.runs.length ? `<table><tr><th>When</th><th>Recipe</th><th>Result</th><th>Took</th><th>Pages</th><th>Turns</th><th>Tokens</th><th>Model</th></tr>${R.runs.slice(-30).reverse().map(x => `<tr>
+    <td>${clock(x.at)}</td><td>${esc(x.recipe)}</td><td>${x.ok ? '<span class="tag ok">read</span>' : `<span class="tag bad">failed</span> <span class="small-t muted">${esc(x.error)}</span>`}</td>
+    <td>${secs(x.seconds)}</td><td>${x.pages}</td><td>${x.turns || ''}</td><td>${((x.inputTokens || 0) + (x.outputTokens || 0) + (x.cacheTokens || 0)).toLocaleString()}</td><td>${esc(x.model || 'default')}</td></tr>`).join('')}</table>`
+    : '<p class="muted">No reads recorded yet.</p>'}`;
+
+  const saveConfig = async change => { const fresh = J(await getJson('photodata', 'reader-config').catch(() => null)) || {}; const next = {...c, ...fresh, ...change}; await put('photodata', 'reader-config', next); R.config = next; };
+  $('#checknow').onclick = async () => { await saveConfig({checkNow: Date.now()}); toast('Asked the laptop to check now'); };
+  $('#pause').onclick = async () => { await saveConfig({paused: !c.paused}); toast(c.paused ? 'Resumed' : 'Paused: the laptop won\'t read photos until you resume'); show(); };
+  $('#c-save').onclick = async () => { await saveConfig({checkEveryMinutes: +$('#c-every').value, model: $('#c-model').value, maxPerRound: +$('#c-max').value || 0,
+    limitPauseMinutes: +$('#c-limit').value, extraInstructions: $('#c-extra').value.trim()}); toast('Saved: the laptop uses them from its next check'); };
+  $('#dl-log').onclick = () => download(`reader-log-${code}.txt`, R.log.map(e => `${clock(e.at)}  [${e.level}]  ${e.message}${e.detail ? '\n' + e.detail.replace(/^/gm, '    ') : ''}`).join('\n'));
+  $('#main').querySelectorAll('[data-again]').forEach(b => b.onclick = () => saveRecipe(b.dataset.again, r => { r.aiStatus = 'waiting'; r.checked = false; delete r.aiResult; }, 'Back in the queue').then(load));
+  $('#main').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editRecipe(b.dataset.edit));
+  $('#main').querySelectorAll('[data-view]').forEach(b => b.onclick = () => viewPhotos(b.dataset.view));
+  $('#main').querySelectorAll('[data-logfor]').forEach(a => a.onclick = e => { e.preventDefault(); logFilter.recipe = a.dataset.logfor; drawLog(); $('#log').scrollIntoView(); });
+  $('#l-level').onchange = e => { logFilter.level = e.target.value; drawLog(); };
+  $('#l-q').oninput = e => { logFilter.q = e.target.value; drawLog(); };
+  const cr = $('#l-clear-r'); if (cr) cr.onclick = e => { e.preventDefault(); logFilter.recipe = ''; show(); };
+  $('#l-expand').onclick = () => { logEntries().forEach(e => openLog.add(logKey(e))); drawLog(); };
+  $('#l-collapse').onclick = () => { openLog.clear(); drawLog(); };
+}
+const logKey = e => e.at + '|' + e.message;
+function logEntries() {
+  const lv = logFilter.level, q = logFilter.q.toLowerCase();
+  return R.log.filter(e => lv === 'all' || e.level === lv || (lv === 'warn' && e.level === 'error'))
+    .filter(e => !logFilter.recipe || e.recipeId === logFilter.recipe)
+    .filter(e => !q || (e.message + ' ' + e.detail + ' ' + e.recipe).toLowerCase().includes(q)).slice(-(+CFG.logLimit || 100)).reverse();
+}
+function logHtml() {
+  const es = logEntries();
+  if (!es.length) return '<p class="muted">Nothing in the log' + (R.log.length ? ' matches.' : ' yet.') + '</p>';
+  const tag = {error: 'bad', warn: 'warn', ok: 'ok', info: ''};
+  return es.map((e, i) => `<details class="log" data-k="${esc(logKey(e))}" ${openLog.has(logKey(e)) ? 'open' : ''}><summary><span class="muted small-t">${clock(e.at)}</span><span><span class="tag ${tag[e.level] || ''}">${esc(e.level)}</span></span><span>${esc(e.message)}</span></summary>
+    ${e.detail ? `<pre>${esc(e.detail)}</pre><div class="bar" style="margin:6px 0 0"><button class="small" data-copy="${i}">Copy</button></div>` : '<p class="muted small-t">No more detail.</p>'}</details>`).join('');
+}
+function drawLog() {
+  $('#log').innerHTML = logHtml();
+  const es = logEntries();
+  $('#log').querySelectorAll('details').forEach(d => d.ontoggle = () => d.open ? openLog.add(d.dataset.k) : openLog.delete(d.dataset.k));
+  $('#log').querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { const e = es[+b.dataset.copy]; navigator.clipboard.writeText(`${clock(e.at)} [${e.level}] ${e.message}\n${e.detail}`); toast('Copied'); });
+}
+function download(name, text, type = 'text/plain') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function viewPhotos(id) {
+  const r = J(D.recipes[id]) || {};
+  $('#dlg').innerHTML = `<div class="dlg"><h2>${esc(r.name)}</h2><div id="pics" class="muted">Loading the photos…</div></div><div class="foot"><button id="v-close">Close</button></div>`;
+  $('#dlg').showModal(); $('#v-close').onclick = () => $('#dlg').close();
+  const pics = [];
+  for (let n = 0; n < 10; n++) { const b = await getJson('photodata', `${id}-page${n}`).catch(() => null); if (!b) break; pics.push(b); }
+  $('#pics').innerHTML = pics.length ? pics.map(b => `<img src="data:image/jpeg;base64,${b}" style="max-width:100%;border-radius:12px;margin:0 0 10px">`).join('')
+    : 'No photo has been uploaded for this recipe. The phone that took it uploads it when the app is open and online.';
+}
+
+// ---------- Devices: what each phone reports ----------
+const THEMES = ['raspberry', 'ocean', 'forest', 'sunset', 'midnight'];
+function pDevices() {
+  const tick = b => b ? '<span class="tag ok">on</span>' : '<span class="tag bad">off</span>';
+  const total = Object.keys(D.recipes).length;
+  $('#main').innerHTML = `<div class="bar"><span class="muted">Phones check in when the app is opened (at most every 5 minutes), and straight away when something goes wrong.
+    Latest release: <b>${esc(latestRelease.version || '?')}</b></span></div>
+   ${R.devices.length ? `<div class="devices">${R.devices.map(d => { const s = d.settings || {}; const w = R.wanted[d.id]; const pending = w && w.seq > (d.appliedSeq || 0);
+     return `<div class="panel dev">
+      <div class="pill" style="width:100%"><span class="dot big-dot ${deviceOnline(d) ? 'on' : ''}"></span><h3>${esc(d.name)}</h3><div class="grow"></div>
+        ${isBehind(d.appVersion, latestRelease.version) ? '<span class="tag warn">update available</span>' : '<span class="tag ok">up to date</span>'}</div>
+      <p class="muted small-t" style="margin:4px 0 10px">${esc(d.model)} · ${esc(d.android)}</p>
+      <div class="kv">
+        <div>App version</div><div>${esc(d.appVersion)}</div>
+        <div>Last opened</div><div>${ago(d.lastSeen)} <span class="muted small-t">${clock(d.lastSeen)}</span></div>
+        <div>First seen</div><div>${clock(d.firstSeen)}</div>
+        <div>Sync</div><div>${esc(d.syncStatus || '?')}${d.demo ? ' <span class="tag warn">demo mode</span>' : ''}</div>
+        <div>Recipes on it</div><div>${d.recipes} ${d.recipes !== total ? `<span class="tag warn">household has ${total}</span>` : ''}</div>
+        <div>Awaiting processing</div><div>${d.awaiting}</div>
+        <div>Notifications</div><div>${tick(d.notifications)}</div>
+        <div>Camera allowed</div><div>${tick(d.camera)}</div>
+        <div>Photos stored</div><div>${bytes(d.photoBytes)} · ${bytes(d.freeBytes)} free</div>
+        <div>Theme</div><div>${esc(s.theme || '')}</div>
+        <div>Hands-free cooking</div><div>${s.handsFree ? 'on' : 'off'}</div>
+        <div>Meal reminders</div><div>${esc(s.reminderMode || '')}${s.reminderMode && s.reminderMode !== 'off' ? ' at ' + hhmm(s.reminderMinutes) : ''}</div>
+        <div>Update alerts</div><div>${s.updateAlerts ? 'on' : 'off'}</div>
+        <div>Prices</div><div>${s.pricing ? 'on' : 'off'}</div>
+      </div>
+      ${pending ? '<p><span class="tag info">New settings sent</span> <span class="muted small-t">They apply next time the app opens on this phone.</span></p>' : ''}
+      <div class="section" style="font-size:15px">Errors <span class="tag ${(d.problems || []).length ? 'bad' : 'ok'}">${(d.problems || []).length}</span></div>
+      ${(d.problems || []).slice().reverse().map(p => `<details class="log dev-log"><summary><span class="muted small-t">${clock(p.at)}</span><span><span class="tag bad">${esc(p.where)}</span> ${esc(p.message)}</span></summary>
+        ${p.detail ? `<pre>${esc(p.detail)}</pre>` : '<p class="muted small-t">No more detail.</p>'}</details>`).join('') || '<p class="muted small-t">None.</p>'}
+      <div class="bar" style="margin-top:12px"><button class="small primary" data-dset="${d.id}">Settings…</button>
+        ${(d.problems || []).length ? `<button class="small" data-dclear="${d.id}">Clear errors</button>` : ''}
+        <div class="grow"></div><button class="small danger" data-dforget="${d.id}">Forget</button></div>
+     </div>`; }).join('')}</div>`
+   : '<div class="empty">No phone has checked in yet.<br>Phones check in when they open the app, from version 1.3.0.</div>'}`;
+  $('#main').querySelectorAll('[data-dset]').forEach(b => b.onclick = () => deviceSettings(b.dataset.dset));
+  $('#main').querySelectorAll('[data-dclear]').forEach(b => b.onclick = async () => { await sendWanted(b.dataset.dclear, {clearProblemsBefore: Date.now()}); toast('The errors clear next time the app opens on that phone'); load(); });
+  $('#main').querySelectorAll('[data-dforget]').forEach(b => b.onclick = async () => {
+    if (!ask('Forget this phone here? It reappears if the app is opened on it again.')) return;
+    await del('photodata', 'device-' + b.dataset.dforget).catch(() => {}); await del('photodata', 'devicewant-' + b.dataset.dforget).catch(() => {}); toast('Forgotten'); load(); });
+}
+const hhmm = m => String(Math.floor((m || 0) / 60)).padStart(2, '0') + ':' + String((m || 0) % 60).padStart(2, '0');
+async function sendWanted(id, settingsChange) {
+  const fresh = J(await getJson('photodata', 'devicewant-' + id).catch(() => null)) || {seq: 0, settings: {}};
+  const d = R.devices.find(x => x.id === id) || {};
+  // settings already applied stay out, so a later change on the phone isn't undone
+  const base = (fresh.seq || 0) > (d.appliedSeq || 0) ? fresh.settings || {} : {};
+  const next = {seq: Math.max(fresh.seq || 0, d.appliedSeq || 0) + 1, settings: {...base, ...settingsChange}};
+  await put('photodata', 'devicewant-' + id, next);
+}
+function deviceSettings(id) {
+  const d = R.devices.find(x => x.id === id); if (!d) return;
+  const s = d.settings || {};
+  $('#dlg').innerHTML = `<div class="dlg"><h2>${esc(d.name)}</h2>
+    <p class="muted">These are this phone's own settings. They're sent to the phone and apply the next time the app opens on it.</p>
+    <label>Name in the manager</label><input id="s-name" style="width:100%" value="${esc(d.name)}">
+    <div class="grid2">
+     <div><label>Theme (colours and app icon)</label><select id="s-theme">${THEMES.map(t => `<option ${s.theme === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+     <div><label>Hands-free cooking</label><select id="s-hands"><option value="0">Off</option><option value="1" ${s.handsFree ? 'selected' : ''}>On: reads steps aloud</option></select></div>
+     <div><label>Meal reminders</label><select id="s-rem">${[['off', 'Off'], ['night', 'The night before'], ['morning', 'The morning of']].map(([v, t]) => `<option value="${v}" ${s.reminderMode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+     <div><label>Reminder time</label><input id="s-time" type="time" value="${hhmm(s.reminderMinutes ?? 1200)}"></div>
+    </div></div>
+    <div class="foot"><button id="s-cancel">Cancel</button><button class="primary" id="s-save">Send to the phone</button></div>`;
+  $('#dlg').showModal();
+  $('#s-cancel').onclick = () => $('#dlg').close();
+  $('#s-save').onclick = async () => {
+    const change = {};
+    if ($('#s-name').value.trim() !== d.name) change.name = $('#s-name').value.trim();
+    if ($('#s-theme').value !== s.theme) change.theme = $('#s-theme').value;
+    if (($('#s-hands').value === '1') !== !!s.handsFree) change.handsFree = $('#s-hands').value === '1';
+    const [h, m] = $('#s-time').value.split(':').map(Number); const mins = h * 60 + m;
+    if ($('#s-rem').value !== s.reminderMode || mins !== s.reminderMinutes) { change.reminderMode = $('#s-rem').value; change.reminderMinutes = mins; }
+    if (!Object.keys(change).length) { $('#dlg').close(); return; }
+    await sendWanted(id, change); $('#dlg').close(); toast('Sent: it applies next time the app opens on that phone'); load();
+  };
+}
+
+// ---------- Metrics ----------
+function hbars(rows, fmt = v => v) {
+  const max = Math.max(1, ...rows.map(r => r.value));
+  return rows.length ? rows.map(r => `<div class="hbar" title="${esc(r.label)}: ${esc(fmt(r.value))}"><span class="name">${esc(r.label)}</span>
+    <span class="track"><span class="fill" style="display:block;width:${(r.value / max * 100).toFixed(1)}%"></span></span><span class="val">${esc(fmt(r.value))}</span></div>`).join('')
+    : '<p class="muted">No data yet.</p>';
+}
+/** Columns over time; series: [{name, color, values}] stacked. Hover a column for its numbers. */
+function columns(labels, series, height = 170) {
+  const W = 700, H = height, pad = 26, n = labels.length;
+  const totals = labels.map((_, i) => series.reduce((s, x) => s + (x.values[i] || 0), 0));
+  const max = Math.max(1, ...totals);
+  const bw = (W - pad) / n, gap = Math.min(6, bw * .25);
+  let svg = `<svg viewBox="0 0 ${W} ${H + 22}" role="img">`;
+  svg += `<line x1="${pad}" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)"/><text class="axis" x="0" y="12">${max}</text><text class="axis" x="0" y="${H}">0</text>`;
+  labels.forEach((l, i) => {
+    let y = H; const x = pad + i * bw + gap / 2, w = bw - gap;
+    const tip = `${l}: ` + series.map((s, k) => `${s.name} ${s.values[i] || 0}`).join(', ');
+    series.forEach((s, k) => { const v = s.values[i] || 0; if (!v) return; const h = v / max * (H - 10); y -= h;
+      svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0, h - (k ? 2 : 0)).toFixed(1)}" rx="3" fill="${s.color}"><title>${esc(tip)}</title></rect>`; });
+    svg += `<rect x="${x}" y="0" width="${w}" height="${H}" fill="transparent"><title>${esc(tip)}</title></rect>`;
+    if (n <= 16 || i % Math.ceil(n / 12) === 0) svg += `<text class="axis" x="${(x + w / 2).toFixed(1)}" y="${H + 15}" text-anchor="middle">${esc(l)}</text>`;
+  });
+  return `<div class="chart">${series.length > 1 ? `<div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>` : ''}${svg}</svg></div>`;
+}
+function countBy(items, key) { const m = {}; for (const i of items) { const k = key(i) || 'Not set'; m[k] = (m[k] || 0) + 1; }
+  return Object.entries(m).map(([label, value]) => ({label, value})).sort((a, b) => b.value - a.value); }
+const dayKey = ms => new Date(ms).toISOString().slice(0, 10);
+function lastDays(n) { const out = []; for (let i = n - 1; i >= 0; i--) out.push(dayKey(Date.now() - i * 86400000)); return out; }
+function pMetrics() {
+  const rs = recipes().map(x => x.r);
+  const hs = Object.values(D.history).map(J).filter(Boolean);
+  const runs = R.runs;
+  const cooked = countBy(hs, h => h.recipeName).slice(0, 10);
+  const never = rs.filter(r => !hs.some(h => h.recipeId === r.id) && !awaiting(r)).length;
+  const rated = rs.filter(r => r.rating > 0);
+  // meals cooked per week, last 12 weeks
+  const weeks = []; for (let i = 11; i >= 0; i--) { const start = new Date(Date.now() - (i * 7 + new Date().getDay()) * 86400000); weeks.push(start.toISOString().slice(0, 10)); }
+  const perWeek = weeks.map((w, i) => hs.filter(h => h.date >= w && (i === 11 || h.date < weeks[i + 1])).length);
+  // recipes added per month
+  const months = []; for (let i = 11; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(d.toISOString().slice(0, 7)); }
+  const added = months.map(m => rs.filter(r => r.createdAt && new Date(r.createdAt).toISOString().slice(0, 7) === m).length);
+  // processing
+  const days = lastDays(14);
+  const okPer = days.map(d => runs.filter(x => x.ok && dayKey(x.at) === d).length);
+  const badPer = days.map(d => runs.filter(x => !x.ok && dayKey(x.at) === d).length);
+  const okRuns = runs.filter(x => x.ok);
+  const times = okRuns.map(x => +x.seconds).filter(Boolean).sort((a, b) => a - b);
+  const median = times.length ? times[Math.floor(times.length / 2)] : 0;
+  const tokens = x => (x.inputTokens || 0) + (x.outputTokens || 0) + (x.cacheTokens || 0);
+  const avgTokens = okRuns.length ? Math.round(okRuns.reduce((s, x) => s + tokens(x), 0) / okRuns.length) : 0;
+  const reasons = countBy(runs.filter(x => !x.ok), x => (x.error || 'unknown').slice(0, 60)).slice(0, 8);
+  const sources = countBy(rs, r => r.sourceUrl ? 'From a web page' : r.photoPath ? 'From a photo' : 'Typed in');
+  const okColor = 'var(--ok)', badColor = 'var(--bad)';
+  $('#main').innerHTML = `
+  <div class="cards">
+    <div class="stat"><b>${rs.length}</b><span>recipes</span></div>
+    <div class="stat"><b>${hs.length}</b><span>meals cooked</span></div>
+    <div class="stat"><b>${never}</b><span>recipes never cooked</span></div>
+    <div class="stat"><b>${rated.length ? (rated.reduce((s, r) => s + r.rating, 0) / rated.length).toFixed(1) : '–'}★</b><span>average rating (${rated.length} rated)</span></div>
+    <div class="stat"><b>${runs.length ? Math.round(okRuns.length / runs.length * 100) + '%' : '–'}</b><span>photos read first time (${runs.length} reads)</span></div>
+    <div class="stat"><b>${secs(median) || '–'}</b><span>typical time to read a photo</span></div>
+    <div class="stat"><b>${avgTokens ? avgTokens.toLocaleString() : '–'}</b><span>tokens per photo, on average</span></div>
+    <div class="stat"><b>${bytes(R.devices.reduce((s, d) => s + (d.photoBytes || 0), 0))}</b><span>photos stored across phones</span></div>
+  </div>
+  <div class="split" style="margin-top:14px">
+   <div class="panel"><div class="section" style="margin-top:0">Photos read, last 14 days</div>${columns(days.map(d => d.slice(8)), [{name: 'Read', color: okColor, values: okPer}, {name: 'Failed', color: badColor, values: badPer}])}</div>
+   <div class="panel"><div class="section" style="margin-top:0">Why reads failed</div>${hbars(reasons)}</div>
+   <div class="panel"><div class="section" style="margin-top:0">Meals cooked per week</div>${columns(weeks.map(w => w.slice(5)), [{name: 'Meals', color: 'var(--acc)', values: perWeek}])}</div>
+   <div class="panel"><div class="section" style="margin-top:0">Recipes added per month</div>${columns(months.map(m => m.slice(2)), [{name: 'Recipes', color: 'var(--acc)', values: added}])}</div>
+   <div class="panel"><div class="section" style="margin-top:0">Most cooked</div>${hbars(cooked)}</div>
+   <div class="panel"><div class="section" style="margin-top:0">Recipes by cuisine</div>${hbars(countBy(rs.filter(r => !awaiting(r)), r => r.cuisine))}</div>
+   <div class="panel"><div class="section" style="margin-top:0">Recipes by main ingredient</div>${hbars(countBy(rs.filter(r => !awaiting(r)), r => r.protein))}</div>
+   <div class="panel"><div class="section" style="margin-top:0">Where recipes came from</div>${hbars(sources)}
+     <div class="section" style="font-size:15px">Slowest reads</div>${hbars(okRuns.slice().sort((a, b) => b.seconds - a.seconds).slice(0, 5).map(x => ({label: x.recipe, value: +x.seconds})), secs)}</div>
+   <div class="panel"><div class="section" style="margin-top:0">Photo storage per phone</div>${hbars(R.devices.map(d => ({label: d.name, value: d.photoBytes || 0})), bytes)}</div>
+  </div>`;
+}
+
+// ---------- Recipes ----------
+let filter = '', statusFilter = '', selected = new Set();
 function pRecipes() {
-  const rs = recipes().filter(x => !filter || JSON.stringify([x.r.name, x.r.cuisine, x.r.protein, x.r.collections]).toLowerCase().includes(filter.toLowerCase()));
-  $('#main').innerHTML = `<div class="bar"><input id="q" placeholder="Search recipes" value="${esc(filter)}" style="width:280px">
+  const rs = recipes().filter(x => !filter || JSON.stringify([x.r.name, x.r.cuisine, x.r.protein, x.r.collections]).toLowerCase().includes(filter.toLowerCase()))
+    .filter(x => !statusFilter || (statusFilter === 'none' ? !photoLabel(x.r) : photoLabel(x.r) === statusFilter));
+  $('#main').innerHTML = `<div class="bar"><input id="q" placeholder="Search recipes" value="${esc(filter)}" style="width:260px">
+     <select id="sf"><option value="">Any status</option>${['Awaiting processing', 'Ready to check', 'Couldn\'t be read'].map(s => `<option ${statusFilter === s ? 'selected' : ''}>${s}</option>`).join('')}<option value="none" ${statusFilter === 'none' ? 'selected' : ''}>Checked</option></select>
      <span class="muted">${rs.length} recipes</span><div class="grow"></div>
-     <button id="sel-all">Select all</button><button id="mark">Mark checked</button><button id="queue">Send to Claude</button><button class="danger" id="delsel">Delete selected</button></div>
-   <table><tr><th style="width:30px"></th><th>Name</th><th>Cuisine</th><th>Main</th><th>Time</th><th>Serves</th><th>Rating</th><th>Status</th><th></th></tr>
+     <button id="sel-all">Select all</button><button id="mark">Mark checked</button><button id="queue">Process the photo again</button><button id="export">Export</button><button class="danger" id="delsel">Delete selected</button></div>
+   <table><tr><th style="width:30px"></th><th>Name</th><th>Cuisine</th><th>Main</th><th>Time</th><th>Serves</th><th>Rating</th><th>Added</th><th>Status</th><th></th></tr>
    ${rs.map(x => { const r = x.r; const t = (r.prepMinutes || 0) + (r.cookMinutes || 0);
-     return `<tr><td><input type="checkbox" data-sel="${x.id}" ${selected.has(x.id) ? 'checked' : ''}></td><td><b>${esc(r.name)}</b>${(r.collections || []).map(c => ` <span class="tag">${esc(c)}</span>`).join('')}</td>
+     return `<tr style="${awaiting(r) ? 'opacity:.6' : ''}"><td><input type="checkbox" data-sel="${x.id}" ${selected.has(x.id) ? 'checked' : ''}></td><td><b>${esc(r.name)}</b>${(r.collections || []).map(c => ` <span class="tag">${esc(c)}</span>`).join('')}</td>
       <td>${esc(r.cuisine)}</td><td>${esc(r.protein)}</td><td>${t ? t + ' min' : ''}</td><td>${r.serves || ''}</td><td>${'★'.repeat(r.rating || 0)}${r.favourite ? ' ♥' : ''}</td>
-      <td>${r.checked === false ? '<span class="tag warn">To check</span>' : ''}${r.aiStatus === 'waiting' ? '<span class="tag warn">Claude</span>' : ''}${(r.aiStatus || '').startsWith('failed') ? '<span class="tag bad">Claude failed</span>' : ''}</td>
-      <td><button class="small" data-edit="${x.id}">Edit</button></td></tr>`; }).join('')}</table>
+      <td class="small-t muted">${r.createdAt ? new Date(r.createdAt).toLocaleDateString() : ''}</td><td>${photoTag(r)}</td>
+      <td style="white-space:nowrap"><button class="small" data-edit="${x.id}">Edit</button>${hasPhoto(x.id) ? ` <button class="small" data-view="${x.id}">Photo</button>` : ''}</td></tr>`; }).join('')}</table>
    ${rs.length ? '' : '<div class="empty">No recipes here.</div>'}`;
   $('#q').oninput = e => { filter = e.target.value; const pos = e.target.selectionStart; pRecipes(); $('#q').focus(); $('#q').setSelectionRange(pos, pos); };
+  $('#sf').onchange = e => { statusFilter = e.target.value; pRecipes(); };
   $('#main').querySelectorAll('[data-sel]').forEach(c => c.onchange = () => c.checked ? selected.add(c.dataset.sel) : selected.delete(c.dataset.sel));
   $('#main').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editRecipe(b.dataset.edit));
+  $('#main').querySelectorAll('[data-view]').forEach(b => b.onclick = () => viewPhotos(b.dataset.view));
   $('#sel-all').onclick = () => { const all = rs.every(x => selected.has(x.id)); rs.forEach(x => all ? selected.delete(x.id) : selected.add(x.id)); pRecipes(); };
   $('#delsel').onclick = async () => {
     if (!selected.size) return toast('Tick some recipes first');
@@ -215,11 +709,14 @@ function pRecipes() {
   };
   $('#mark').onclick = async () => { for (const id of selected) await saveRecipe(id, r => { r.checked = true; }, null); toast('Marked as checked'); load(); };
   $('#queue').onclick = async () => {
-    const withPhoto = [...selected].filter(id => Object.keys(D.photos).some(p => p.startsWith(id + '-page')));
-    if (!withPhoto.length) return toast('None of those have a recipe photo to read');
+    const withPhoto = [...selected].filter(hasPhoto);
+    if (!withPhoto.length) return toast('None of those have a recipe photo to process');
+    if (!confirm(`Process ${withPhoto.length} photo(s) again? What's on those recipes now is replaced by the new reading (until someone checks it).`)) return;
     for (const id of withPhoto) await saveRecipe(id, r => { r.aiStatus = 'waiting'; r.checked = false; delete r.aiResult; }, null);
-    toast(`${withPhoto.length} sent to the laptop's Claude queue`); load();
+    toast(`${withPhoto.length} back in the laptop's queue`); load();
   };
+  $('#export').onclick = () => { const pick = selected.size ? rs.filter(x => selected.has(x.id)) : rs;
+    download(`recipes-${code}.json`, JSON.stringify(pick.map(x => x.r), null, 2), 'application/json'); };
 }
 
 // ---------- editing a recipe ----------
@@ -252,7 +749,8 @@ async function editRecipe(id) {
   const r = J(D.recipes[id]); if (!r) return;
   const known = [...new Set(recipes().flatMap(x => (x.r.ingredients || []).map(i => i.name)).filter(Boolean))].sort();
   const dlg = $('#dlg');
-  dlg.innerHTML = `<div class="dlg"><h2>Edit recipe</h2>
+  dlg.innerHTML = `<div class="dlg"><h2>Edit recipe ${photoTag(r)}</h2>
+    ${status(r) ? `<p class="muted small-t">Photo status: ${esc(status(r))}</p>` : ''}
     <div id="pic"></div>
     <label>Name</label><input id="e-name" style="width:100%" value="${esc(r.name)}">
     <div class="grid4"><div><label>Cuisine</label><input id="e-cuisine" value="${esc(r.cuisine)}"></div><div><label>Main ingredient</label><input id="e-protein" value="${esc(r.protein)}"></div>
@@ -264,7 +762,7 @@ async function editRecipe(id) {
     <div id="ings"></div><button class="small" id="add-ing">+ Add ingredient</button>
     <label>Method · one step per line</label><textarea id="e-method" style="min-height:160px">${esc((r.method || []).join('\n'))}</textarea>
     <label>Notes</label><textarea id="e-notes">${esc(r.notes)}</textarea>
-    <label><input type="checkbox" id="e-checked" ${r.checked === false ? '' : 'checked'}> Checked (looked over against the card)</label></div>
+    <label class="inline"><input type="checkbox" id="e-checked" ${r.checked === false ? '' : 'checked'}> Checked (looked over against the card)</label></div>
     <div class="foot"><button class="danger" id="e-del">Delete recipe</button><div class="grow"></div><button id="e-cancel">Cancel</button><button class="primary" id="e-save">Save</button></div>`;
   const rows = $('#ings');
   const addRow = (i = {}) => { const d = document.createElement('div'); d.className = 'irow';
@@ -285,18 +783,21 @@ async function editRecipe(id) {
         .map(({d, n}) => ingredientFrom(d.querySelector('.i-amt').value, n, d.querySelector('.i-prep').value, d._old));
       x.method = $('#e-method').value.split('\n').map(s => s.trim()).filter(Boolean);
       x.notes = $('#e-notes').value;
-      if ($('#e-checked').checked) { x.checked = true; delete x.checked; } else x.checked = false;
+      if ($('#e-checked').checked) {
+        delete x.checked;
+        // typed in or fixed here while its photo was waiting: the laptop needn't read it now
+        if (x.aiStatus && x.aiStatus !== 'done') { delete x.aiStatus; delete x.aiResult; }
+      } else x.checked = false;
     }, 'Saved: it\'s on the phones now');
     dlg.close(); load();
   };
   dlg.showModal();
-  const photo = await api('photodata/' + encodeURIComponent(id + '-page0')).catch(() => null);
-  const b64 = photo?.fields?.json?.stringValue;
+  const b64 = await getJson('photodata', id + '-page0').catch(() => null);
   if (b64) $('#pic').innerHTML = `<img class="photo" src="data:image/jpeg;base64,${b64}" alt="Recipe photo">`;
 }
 async function saveRecipe(id, change, message) {
-  const fresh = await api('recipes/' + encodeURIComponent(id));   // the latest, in case a phone just changed it
-  const r = J(fresh?.fields?.json?.stringValue) || J(D.recipes[id]);
+  const fresh = await getJson('recipes', id);   // the latest, in case a phone just changed it
+  const r = J(fresh) || J(D.recipes[id]);
   change(r);
   await put('recipes', id, r);
   D.recipes[id] = JSON.stringify(r);
@@ -339,8 +840,8 @@ function pKitchen() {
   $('#k-add').onclick = async () => { const name = $('#k-name').value.trim().toLowerCase(); if (!name) return;
     const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     await put('pantry', id, {id, name, location: $('#k-where').value, amount: $('#k-amt').value.trim(), addedOn: new Date().toISOString().slice(0, 10)}); toast('Added'); load(); };
-  $('#main').querySelectorAll('[data-kdel]').forEach(b => b.onclick = async () => { await del('pantry', b.dataset.kdel); toast('Removed'); load(); });
-  $('#main').querySelectorAll('[data-pdel]').forEach(b => b.onclick = async () => { await del('prepared', b.dataset.pdel); toast('Removed'); load(); });
+  $('#main').querySelectorAll('[data-kdel]').forEach(b => b.onclick = async () => { if (!ask('Remove it?')) return; await del('pantry', b.dataset.kdel); toast('Removed'); load(); });
+  $('#main').querySelectorAll('[data-pdel]').forEach(b => b.onclick = async () => { if (!ask('Remove it?')) return; await del('prepared', b.dataset.pdel); toast('Removed'); load(); });
   $('#k-clear').onclick = async () => { const t = [...$('#main').querySelectorAll('[data-k]:checked')].map(c => c.dataset.k); if (!t.length) return toast('Tick some first');
     if (!confirm(`Remove ${t.length} item(s) from the kitchen?`)) return; for (const id of t) await del('pantry', id); toast('Removed'); load(); };
 }
@@ -349,25 +850,104 @@ function pHistory() {
   const hs = Object.entries(D.history).map(([id, s]) => ({id, h: J(s) || {}})).sort((a, b) => (b.h.date || '').localeCompare(a.h.date || ''));
   $('#main').innerHTML = hs.length ? `<table><tr><th>Date</th><th>Meal</th><th>Rating</th><th>Note</th><th></th></tr>${hs.map(x => `<tr><td>${esc(x.h.date)}</td><td>${esc(x.h.recipeName)}</td><td>${'★'.repeat(x.h.rating || 0)}</td><td>${esc(x.h.note)}</td>
      <td><button class="small danger" data-h="${x.id}">Remove</button></td></tr>`).join('')}</table>` : '<div class="empty">Nothing cooked yet.</div>';
-  $('#main').querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { await del('history', b.dataset.h); toast('Removed'); load(); });
+  $('#main').querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { if (!ask('Remove it from the history?')) return; await del('history', b.dataset.h); toast('Removed'); load(); });
+}
+
+// ---------- Settings: the household's, and this manager's ----------
+function pSettings() {
+  const st = mainState(), s = st.settings || {};
+  const listBox = (id, label, arr, hint = 'one per line') => `<div><label>${label} <span class="muted">(${hint})</span></label><textarea id="${id}" style="min-height:130px">${esc((arr || []).join('\n'))}</textarea></div>`;
+  $('#main').innerHTML = `
+  <div class="split">
+   <div class="panel">
+    <div class="section" style="margin-top:0">Household settings <span class="muted small-t" style="font-weight:400">· shared by every phone</span></div>
+    ${code ? `<div class="grid2">
+      <div><label>People you cook for</label><input id="h-size" type="number" min="1" max="20" value="${s.householdSize ?? 2}"></div>
+      <div><label>Most meals in a week</label><input id="h-max" type="number" min="1" max="14" value="${s.maxMealsPerWeek ?? 5}"></div>
+      <div><label>Meals to start the wizard on</label><input id="h-def" type="number" min="1" max="14" value="${s.defaultMealsPerWeek ?? 3}"></div>
+      <div><label>Don't repeat a meal within (days)</label><input id="h-rep" type="number" min="0" max="90" value="${s.avoidRepeatDays ?? 14}"></div>
+      <div><label>Shopping list heading</label><input id="h-head" value="${esc(s.shoppingListHeader || '')}"></div>
+      <div><label>Show things you already have</label><select id="h-owned"><option value="1">Yes, listed separately</option><option value="0" ${s.showOwnedOnShoppingList === false ? 'selected' : ''}>No</option></select></div>
+      ${listBox('h-cuis', 'Cuisines', s.cuisines)}
+      ${listBox('h-prot', 'Meat, fish and veggie', s.proteins)}
+      ${listBox('h-places', 'Kitchen places', s.pantryLocations)}
+      ${listBox('h-staples', 'Always in the cupboard', s.staples, 'not on the shopping list')}
+      <div><label>Cooking time choices <span class="muted">(minutes, 0 = any)</span></label><input id="h-times" value="${esc((s.timeChoices || []).join(', '))}"></div>
+    </div>
+    <div class="bar" style="margin-top:12px"><button class="primary" id="h-save">Save to every phone</button></div>` : '<p class="muted">Pick a household first.</p>'}
+   </div>
+   <div class="panel">
+    <div class="section" style="margin-top:0">Look <span class="muted small-t" style="font-weight:400">· this computer</span></div>
+    <label>Mode</label><select id="m-mode">${[['dark', 'Dark'], ['light', 'Light'], ['system', 'Same as Windows']].map(([v, t]) => `<option value="${v}" ${CFG.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <label>Accent colour</label><div class="swatches">${Object.entries(ACCENTS).map(([n, c]) => `<button class="swatch ${CFG.accent === n ? 'on' : ''}" data-acc="${n}" title="${n}" style="background:${c}"></button>`).join('')}
+      <input type="color" id="m-custom" value="${ACCENTS[CFG.accent] || CFG.accent}" title="Your own colour" style="width:44px;height:34px;padding:2px"></div>
+    <div class="grid2">
+     <div><label>Text size</label><select id="m-font">${[13, 14, 15, 16, 17, 18].map(n => `<option ${+CFG.fontSize === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+     <div><label>Spacing</label><select id="m-density"><option value="comfortable">Comfortable</option><option value="compact" ${CFG.density === 'compact' ? 'selected' : ''}>Compact</option></select></div>
+    </div>
+    <div class="section">Behaviour</div>
+    <div class="grid2">
+     <div><label>Refresh every</label><select id="m-refresh">${[[10, '10 seconds'], [20, '20 seconds'], [60, 'minute'], [300, '5 minutes'], [0, 'Never (use Refresh)']].map(([v, t]) => `<option value="${v}" ${+CFG.refresh === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+     <div><label>Open on</label><select id="m-start">${PAGES.map(p => `<option ${CFG.startPage === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+     <div><label>Times</label><select id="m-rel"><option value="1">Relative ("5 min ago")</option><option value="0" ${CFG.relative ? '' : 'selected'}>Date and time</option></select></div>
+     <div><label>Log entries shown</label><select id="m-loglim">${[50, 100, 200].map(n => `<option ${+CFG.logLimit === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+     <div><label>Laptop counts as offline after</label><select id="m-online">${[2, 3, 5, 10].map(n => `<option value="${n}" ${+CFG.onlineMinutes === n ? 'selected' : ''}>${n} min without a report</option>`).join('')}</select></div>
+     <div><label>Ask before removing things</label><select id="m-confirm"><option value="1">Yes</option><option value="0" ${CFG.confirmDeletes ? '' : 'selected'}>No</option></select></div>
+    </div>
+    <label>Tabs to show</label><div class="tabs-pick">${PAGES.filter(p => p !== 'Settings').map(p => `<label class="inline"><input type="checkbox" data-tab="${p}" ${(CFG.hidden || []).includes(p) ? '' : 'checked'}>${p}</label>`).join('')}</div>
+    <div class="section">Data</div>
+    <div class="bar"><button id="m-backup">Download a backup of this household</button><button id="m-export">Export these manager settings</button><button id="m-import">Import</button>
+      <button class="danger" id="m-reset">Reset the manager</button></div>
+    <p class="muted small-t">The backup has every recipe, the plan, history, kitchen and settings (not photos). Resetting the manager only clears this computer's settings and remembered households.</p>
+   </div>
+  </div>`;
+  const set = (k, v) => { CFG[k] = v; saveCfg(); };
+  const bind = (id, k, conv = v => v, redraw = false) => { const e = $(id); if (e) e.onchange = () => { set(k, conv(e.value)); if (redraw) show(); }; };
+  bind('#m-mode', 'mode'); bind('#m-font', 'fontSize', Number); bind('#m-density', 'density');
+  bind('#m-refresh', 'refresh', v => { const n = Number(v); setTimeout(startTimer); return n; }); bind('#m-start', 'startPage');
+  bind('#m-rel', 'relative', v => v === '1'); bind('#m-loglim', 'logLimit', Number); bind('#m-online', 'onlineMinutes', Number, true); bind('#m-confirm', 'confirmDeletes', v => v === '1');
+  $('#main').querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { set('accent', b.dataset.acc); show(); });
+  $('#m-custom').onchange = e => { set('accent', e.target.value); show(); };
+  $('#main').querySelectorAll('[data-tab]').forEach(c => c.onchange = () => { const h = new Set(CFG.hidden || []); c.checked ? h.delete(c.dataset.tab) : h.add(c.dataset.tab); set('hidden', [...h]); nav(); });
+  $('#m-backup').onclick = () => download(`yorkes-kitchen-backup-${code}-${new Date().toISOString().slice(0, 10)}.json`,
+    JSON.stringify({household: code, madeAt: new Date().toISOString(), data: Object.fromEntries(Object.entries(D).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([id, s]) => [id, J(s) ?? s]))]))}, null, 2), 'application/json');
+  $('#m-export').onclick = () => download('yorkes-kitchen-manager-settings.json', JSON.stringify({cfg: CFG, households}, null, 2), 'application/json');
+  $('#m-import').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => {
+    const j = J(await i.files[0].text()); if (!j?.cfg) return toast('That isn\'t a manager settings file');
+    CFG = {...DEFAULTS, ...j.cfg}; saveCfg(); if (Array.isArray(j.households)) { for (const h of j.households) if (!households.find(x => x.code === h.code)) households.push(h); store.set('households', households); drawHouseholds(); }
+    toast('Imported'); show(); }; i.click(); };
+  $('#m-reset').onclick = () => { if (!confirm('Reset the manager on this computer? Your households aren\'t touched, only forgotten here.')) return;
+    localStorage.clear(); location.reload(); };
+  const save = $('#h-save'); if (save) save.onclick = async () => {
+    const lines = id => $(id).value.split('\n').map(x => x.trim()).filter(Boolean);
+    const fresh = J(await getJson('state', 'main')) || st;   // the latest, in case a phone just changed something
+    fresh.settings = {...(fresh.settings || {}),
+      householdSize: Math.max(1, +$('#h-size').value || 2), maxMealsPerWeek: Math.max(1, +$('#h-max').value || 5),
+      defaultMealsPerWeek: Math.max(1, +$('#h-def').value || 3), avoidRepeatDays: Math.max(0, +$('#h-rep').value || 0),
+      shoppingListHeader: $('#h-head').value.trim(), showOwnedOnShoppingList: $('#h-owned').value === '1',
+      cuisines: lines('#h-cuis'), proteins: lines('#h-prot'), pantryLocations: lines('#h-places'), staples: lines('#h-staples').map(x => x.toLowerCase()),
+      timeChoices: $('#h-times').value.split(',').map(x => parseInt(x)).filter(n => !isNaN(n))};
+    await put('state', 'main', fresh); D.state.main = JSON.stringify(fresh); toast('Saved: the phones have it now');
+  };
 }
 
 function pHouseholds() { openHouseholds(true); }
 function openHouseholds(inPage) {
   const html = `<h2>Households</h2>
     <p class="muted">Each household is a code. Phones join one in the app (Settings → Household code); this computer can look after several.</p>
-    <table><tr><th>Name</th><th>Code</th><th></th></tr>${households.map((h, i) => `<tr><td><input data-hname="${i}" value="${esc(h.name || '')}" placeholder="e.g. Home"></td><td><b>${h.code}</b></td>
-      <td><button class="small" data-open="${i}">Open</button> <button class="small danger" data-forget="${i}">Forget here</button></td></tr>`).join('')}</table>
+    <table><tr><th>Name</th><th>Code</th><th></th></tr>${households.map((h, i) => `<tr><td><input data-hname="${i}" value="${esc(h.name || '')}" placeholder="e.g. Home"></td><td><b>${h.code}</b>${h.code === code ? ' <span class="tag ok">open</span>' : ''}</td>
+      <td><button class="small" data-open="${i}">Open</button> <button class="small" data-copyc="${i}">Copy code</button> <button class="small danger" data-forget="${i}">Forget here</button></td></tr>`).join('')}</table>
     <div class="section">Add one</div>
     <div class="bar"><input id="h-code" placeholder="YK-ABCD-EFGH" style="text-transform:uppercase"><input id="h-name" placeholder="Name (optional)"><button class="primary" id="h-add">Add</button></div>
     <div class="section">Make a new household</div>
     <p class="muted">Makes a fresh, empty household code. To use it, join it on the phones (Settings → Switch household → Join a different household).</p>
     <button id="h-new">Make a new code</button>`;
-  if (inPage) $('#main').innerHTML = `<div style="max-width:760px">${html}</div>`;
+  if (inPage) $('#main').innerHTML = `<div style="max-width:820px">${html}</div>`;
   else { $('#dlg').innerHTML = `<div class="dlg">${html}</div><div class="foot"><button id="h-close">Close</button></div>`; $('#dlg').showModal(); $('#h-close').onclick = () => $('#dlg').close(); }
   const root = inPage ? $('#main') : $('#dlg');
   root.querySelectorAll('[data-hname]').forEach(e => e.onchange = () => { households[+e.dataset.hname].name = e.value; store.set('households', households); drawHouseholds(); });
   root.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { code = households[+b.dataset.open].code; store.set('current', code); drawHouseholds(); if (!inPage) $('#dlg').close(); page = 'Overview'; load(); });
+  root.querySelectorAll('[data-copyc]').forEach(b => b.onclick = () => { navigator.clipboard.writeText(households[+b.dataset.copyc].code); toast('Copied'); });
   root.querySelectorAll('[data-forget]').forEach(b => b.onclick = () => { if (!confirm('Forget this household on this computer? (Nothing is deleted.)')) return;
     households.splice(+b.dataset.forget, 1); store.set('households', households); if (!households.find(h => h.code === code)) code = households[0]?.code || ''; drawHouseholds(); openHouseholds(inPage); });
   root.querySelector('#h-add').onclick = () => { const c = root.querySelector('#h-code').value.trim().toUpperCase();
@@ -386,5 +966,14 @@ const fromUrl = new URLSearchParams(location.search).get('household');
 if (fromUrl && CODE_RE.test(fromUrl) && !households.find(h => h.code === fromUrl)) { households.push({code: fromUrl, name: 'Home'}); store.set('households', households); code = code || fromUrl; store.set('current', code); }
 drawHouseholds();
 load();
-setInterval(() => { if (code && !document.querySelector('dialog[open]')) load(); }, 20000);   // keeps up with the phones
+// keeps up with the phones and the laptop, but not while you're typing or a window is open
+let timer = 0;
+function startTimer() {
+  clearInterval(timer);
+  if (+CFG.refresh > 0) timer = setInterval(() => {
+    const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && document.activeElement.id !== 'hh';
+    if (code && !document.querySelector('dialog[open]') && !typing && !document.hidden) load();
+  }, +CFG.refresh * 1000);
+}
+startTimer();
 </script></body></html>

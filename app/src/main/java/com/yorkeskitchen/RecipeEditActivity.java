@@ -1,10 +1,6 @@
 package com.yorkeskitchen;
 
-import android.Manifest;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.graphics.Rect;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.MenuItem;
@@ -13,61 +9,38 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
-import androidx.core.content.FileProvider;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.MaterialAutoCompleteTextView;
-import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.text.Text;
-import com.google.mlkit.vision.text.TextRecognition;
-import com.google.mlkit.vision.text.TextRecognizer;
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import com.yorkeskitchen.core.Guesser;
 import com.yorkeskitchen.core.Ingredient;
 import com.yorkeskitchen.core.IngredientParser;
 import com.yorkeskitchen.core.KitchenData;
-import com.yorkeskitchen.core.PageLayout;
 import com.yorkeskitchen.core.Recipe;
-import com.yorkeskitchen.core.RecipeTextParser;
 
-import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Add or edit a recipe. Photos are read on the phone with ML Kit; the text is
- * turned into a draft by {@link RecipeTextParser} and put in the form to check.
+ * Add or edit a recipe by typing, or check one that came from a photo or a web page.
+ * Photos aren't read here: they're added with {@link PhotoRecipeActivity} and read on
+ * the household laptop.
  */
 public class RecipeEditActivity extends BaseActivity {
     public static final String EXTRA_ID = "recipe_id";
-    /** "camera", "gallery" or empty: what to open straight away for a new recipe. */
-    public static final String EXTRA_START = "start";
     /** A recipe read from a web page (JSON), to check and save. */
     public static final String EXTRA_IMPORT = "import";
     /** Its picture, already downloaded. */
     public static final String EXTRA_IMPORT_PHOTO = "import_photo";
-
-    private static final String STATE_CAMERA_URI = "camera_uri";
-    private static final String STATE_SCANNED = "scanned";
-    private static final String STATE_PHOTO = "photo";
 
     private static final String STATE_ROWS = "rows";
     private static final String STATE_CHECK_NOTE = "checkNote";
 
     private Recipe recipe;
     private boolean isNew;
-    private final StringBuilder scanned = new StringBuilder();
-    private int pages;
-    private Uri cameraUri;
-    /** Photos of each page scanned this time, kept as the recipe's reference pictures. */
-    private ArrayList<String> pendingPages = new ArrayList<>();
 
     private EditText name, prep, cook, serves, notes, collections;
     /** The ingredient rows (amount, ingredient, prep) and the numbered method steps. */
@@ -75,26 +48,6 @@ public class RecipeEditActivity extends BaseActivity {
     private StepRows stepRows;
     private android.widget.TextView checkNote;
     private MaterialAutoCompleteTextView cuisine, protein;
-    private View progress;
-    private MaterialButton takePhoto, fromGallery, fixText;
-
-    private TextRecognizer recognizer;
-
-    private final ActivityResultLauncher<String> cameraPermission = registerForActivityResult(
-            new ActivityResultContracts.RequestPermission(), granted -> {
-                if (granted) launchCamera();
-                else Ui.toast(this, "The camera is needed to photograph recipes. You can pick from the gallery instead.");
-            });
-
-    private final ActivityResultLauncher<Uri> takePicture = registerForActivityResult(
-            new ActivityResultContracts.TakePicture(), ok -> {
-                if (ok != null && ok && cameraUri != null) read(cameraUri);
-            });
-
-    private final ActivityResultLauncher<String> pickImage = registerForActivityResult(
-            new ActivityResultContracts.GetContent(), uri -> {
-                if (uri != null) read(uri);
-            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -126,7 +79,9 @@ public class RecipeEditActivity extends BaseActivity {
         findViewById(R.id.add_step).setOnClickListener(v -> stepRows.addEmpty());
         checkNote = findViewById(R.id.check_note);
         if (!recipe.checked) {
-            checkNote.setText("Added with a batch of photos and not checked yet. Look it over against the card, then save.");
+            checkNote.setText(recipe.awaitingPhoto()
+                    ? "This recipe's photo hasn't been processed yet. Type it in here if you'd rather not wait: saving stops it being processed."
+                    : "Ready to check. Compare it with the photo of the card and fix anything that's wrong. Saving marks it as checked.");
             checkNote.setVisibility(View.VISIBLE);
         }
         notes = findViewById(R.id.notes);
@@ -145,31 +100,13 @@ public class RecipeEditActivity extends BaseActivity {
             });
             known.addView(chip);
         }
-        progress = findViewById(R.id.progress);
-        takePhoto = findViewById(R.id.take_photo);
-        fromGallery = findViewById(R.id.from_gallery);
-        fixText = findViewById(R.id.scanned_text);
-
         cuisine.setSimpleItems(d.settings.cuisines.toArray(new String[0]));
         protein.setSimpleItems(d.settings.proteins.toArray(new String[0]));
 
-        takePhoto.setOnClickListener(v -> startCamera());
-        fromGallery.setOnClickListener(v -> pickImage.launch("image/*"));
-        fixText.setOnClickListener(v -> editScannedText());
         findViewById(R.id.save).setOnClickListener(v -> save());
         findViewById(R.id.food_types).setOnClickListener(v -> editFoodTypes());
 
-        recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-
         if (savedInstanceState != null) {
-            String uri = savedInstanceState.getString(STATE_CAMERA_URI);
-            if (uri != null) cameraUri = Uri.parse(uri);
-            scanned.append(savedInstanceState.getString(STATE_SCANNED, ""));
-            ArrayList<String> saved = savedInstanceState.getStringArrayList(STATE_PHOTO);
-            if (saved != null) pendingPages = saved;
-            titleHint = savedInstanceState.getString("titleHint", "");
-            pages = Math.max(pendingPages.size(), scanned.length() > 0 ? 1 : 0);
-            updateScanButtons();
             // the boxes with ids restore themselves; the ingredient and step rows are made in code
             Recipe rows = com.yorkeskitchen.core.Codec.recipeFromJson(savedInstanceState.getString(STATE_ROWS, "{}"));
             ingredientRows.set(rows.ingredients);
@@ -177,9 +114,6 @@ public class RecipeEditActivity extends BaseActivity {
             if (savedInstanceState.getBoolean(STATE_CHECK_NOTE)) checkNote.setVisibility(View.VISIBLE);
         } else {
             fill(recipe);
-            String start = getIntent().getStringExtra(EXTRA_START);
-            if ("camera".equals(start)) startCamera();
-            else if ("gallery".equals(start)) pickImage.launch("image/*");
         }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -193,158 +127,11 @@ public class RecipeEditActivity extends BaseActivity {
     @Override
     protected void onSaveInstanceState(@NonNull Bundle out) {
         super.onSaveInstanceState(out);
-        if (cameraUri != null) out.putString(STATE_CAMERA_URI, cameraUri.toString());
-        out.putString(STATE_SCANNED, scanned.toString());
-        out.putStringArrayList(STATE_PHOTO, pendingPages);
-        out.putString("titleHint", titleHint);
         Recipe rows = new Recipe();
         rows.ingredients.addAll(ingredientRows.get());
         rows.method.addAll(stepRows.get());
         out.putString(STATE_ROWS, com.yorkeskitchen.core.Json.write(com.yorkeskitchen.core.Codec.recipeJson(rows)));
         out.putBoolean(STATE_CHECK_NOTE, checkNote.getVisibility() == View.VISIBLE);
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (recognizer != null) recognizer.close();
-    }
-
-    // ---------- photos ----------
-
-    private void startCamera() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            launchCamera();
-        } else {
-            cameraPermission.launch(Manifest.permission.CAMERA);
-        }
-    }
-
-    private void launchCamera() {
-        File dir = new File(getCacheDir(), "scans");
-        if (!dir.exists()) dir.mkdirs();
-        File f = new File(dir, "scan-" + System.currentTimeMillis() + ".jpg");
-        cameraUri = FileProvider.getUriForFile(this, getPackageName() + ".files", f);
-        takePicture.launch(cameraUri);
-    }
-
-    /** True when the photo is going to Claude on the laptop: save straight away, waiting. */
-    private boolean forClaude;
-
-    /** Asks whether to read on the phone or with Claude (on the first page), then reads it. */
-    private void read(Uri uri) {
-        if (pages > 0) { // more pages of the same recipe: read the same way
-            readOnPhone(uri);
-            return;
-        }
-        ClaudeQueue.ask(this, false, claude -> {
-            forClaude = claude;
-            readOnPhone(uri);
-        });
-    }
-
-    private void readOnPhone(Uri uri) {
-        InputImage image;
-        try {
-            image = InputImage.fromFilePath(this, uri);
-        } catch (IOException e) {
-            Ui.toast(this, "Couldn't open that photo");
-            return;
-        }
-        progress.setVisibility(View.VISIBLE);
-        recognizer.process(image)
-                .addOnSuccessListener(text -> {
-                    progress.setVisibility(View.GONE);
-                    String found = inReadingOrder(text);
-                    if (found.trim().isEmpty() && forClaude) found = "Recipe photo"; // Claude will read it
-                    if (found.trim().isEmpty()) {
-                        new MaterialAlertDialogBuilder(this)
-                                .setTitle("No text found")
-                                .setMessage("Try again in good light, with the phone flat above the page and the whole recipe in view.")
-                                .setPositiveButton("OK", null)
-                                .show();
-                        return;
-                    }
-                    try {
-                        pendingPages.add(Photos.keepCopyAs(this, uri, recipe.id + "-page" + (pages + 1)));
-                    } catch (IOException ignored) {
-                        // the recipe still saves without its photo
-                    }
-                    if (scanned.length() > 0) scanned.append('\n');
-                    scanned.append(found);
-                    pages++;
-                    reparse();
-                    if (forClaude) {
-                        // Claude does the real reading on the laptop: save now, marked waiting
-                        save(true);
-                        return;
-                    }
-                    String portions = Ui.number(serves, 0) > 0 && Ui.text(notes).contains("Amounts are for")
-                            ? " Using the " + Ui.number(serves, 0) + "-portion amounts." : "";
-                    Ui.toast(this, (pages == 1 ? "Done." : "Page " + pages + " added.") + portions
-                            + " Check the details below before saving.");
-                })
-                .addOnFailureListener(e -> {
-                    progress.setVisibility(View.GONE);
-                    Ui.toast(this, "Couldn't read the photo: " + e.getMessage());
-                });
-    }
-
-    /** The biggest text on the first page scanned: usually the recipe's name. */
-    private String titleHint = "";
-
-    /**
-     * Puts ML Kit's lines of text in the order a person would read the recipe (see
-     * PageLayout in the core, which is tested): two-column cards are split at the
-     * method heading, and table rows are rebuilt from their cells.
-     * Also notes the biggest text as the likely name (see titleHint).
-     */
-    String inReadingOrder(Text text) {
-        String[] read = CardReader.read(text);
-        if (titleHint.isEmpty()) titleHint = read[1];
-        return read[0];
-    }
-
-    private void reparse() {
-        Recipe parsed = RecipeTextParser.parse(scanned.toString(), Store.get(this).settings, titleHint);
-        // one spelling per ingredient, prep split off ("onions chopped" -> onion, chopped)
-        com.yorkeskitchen.core.IngredientBook.tidy(parsed, com.yorkeskitchen.core.IngredientBook.known(Store.get(this)));
-        checkNote.setText("Read from your photo. Give it a quick look against the card, then save.");
-        checkNote.setVisibility(View.VISIBLE);
-        for (String c : Ui.text(collections).split(",")) if (!c.trim().isEmpty()) parsed.collections.add(c.trim());
-        // keep anything already typed in the notes, plus any note found in the scan
-        String typed = Ui.text(notes);
-        if (!typed.isEmpty() && !typed.contains(parsed.notes)) {
-            parsed.notes = parsed.notes.isEmpty() ? typed : typed + "\n" + parsed.notes;
-        } else if (!typed.isEmpty()) {
-            parsed.notes = typed;
-        }
-        fill(parsed);
-        updateScanButtons();
-    }
-
-    private void updateScanButtons() {
-        boolean any = scanned.length() > 0;
-        fixText.setVisibility(any ? View.VISIBLE : View.GONE);
-        takePhoto.setText(any ? "Add a page" : "Take photo");
-    }
-
-    private void editScannedText() {
-        LinearLayout form = Ui.form(this);
-        EditText et = Ui.field(form, "Text read from the photo", scanned.toString(),
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        et.setMinLines(10);
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Fix the scanned text")
-                .setMessage("Correct any mistakes, put \"Ingredients\" and \"Method\" on their own lines, then read it again. This replaces what's in the form.")
-                .setView(form)
-                .setPositiveButton("Read again", (d, w) -> {
-                    scanned.setLength(0);
-                    scanned.append(Ui.text(et));
-                    reparse();
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
     }
 
     // ---------- food types ----------
@@ -408,13 +195,7 @@ public class RecipeEditActivity extends BaseActivity {
     }
 
     private void save() {
-        save(false);
-    }
-
-    /** Saves the form. {@code forClaude}: it's waiting for Claude on the laptop, so not checked yet. */
-    private void save(boolean forClaude) {
         String n = Ui.text(name);
-        if (n.isEmpty() && forClaude) n = "Recipe photo (Claude is reading it)";
         if (n.isEmpty()) {
             name.setError("Give it a name");
             name.requestFocus();
@@ -428,7 +209,10 @@ public class RecipeEditActivity extends BaseActivity {
         recipe.ingredients.clear();
         recipe.ingredients.addAll(ingredientRows.get());
         recipe.checked = true; // someone has looked it over
-        if (forClaude) ClaudeQueue.queue(recipe);
+        // typed in by hand while its photo was waiting (or couldn't be read): the laptop
+        // needn't read it now
+        if (!Recipe.AI_DONE.equals(recipe.aiStatus)) recipe.aiStatus = "";
+        recipe.aiResult = "";
         recipe.method.clear();
         for (String line : stepRows.get()) {
             String step = line.trim().replaceFirst("^(?i)(step\\s*)?\\d{1,2}\\s*[.):\\-]\\s*", "");
@@ -442,12 +226,6 @@ public class RecipeEditActivity extends BaseActivity {
         }
         recipe.cuisine = Ui.text(cuisine).isEmpty() ? Guesser.cuisine(recipe, d.settings.cuisines) : Ui.text(cuisine);
         recipe.protein = Ui.text(protein).isEmpty() ? Guesser.protein(recipe, d.settings.proteins) : Ui.text(protein);
-        if (!pendingPages.isEmpty()) {
-            // a fresh scan replaces the old pictures of the recipe
-            for (String old : recipe.pagePhotos()) Photos.delete(old);
-            recipe.photoPath = pendingPages.get(0);
-            recipe.extraPhotos = new ArrayList<>(pendingPages.subList(1, pendingPages.size()));
-        }
 
         if (isNew) {
             d.recipes.add(recipe);
@@ -457,10 +235,7 @@ public class RecipeEditActivity extends BaseActivity {
             if (idx >= 0) d.recipes.set(idx, recipe); else d.recipes.add(recipe);
         }
         Store.save(this);
-        if (forClaude) {
-            ClaudeQueue.showQueued(this);
-            Ui.toast(this, "Saved and queued for Claude. It'll fill in when the laptop is on.");
-        }
+        ClaudeQueue.showQueued(this);
         if (isNew) {
             startActivity(new Intent(this, RecipeDetailActivity.class).putExtra(RecipeDetailActivity.EXTRA_ID, recipe.id));
         }
@@ -468,7 +243,7 @@ public class RecipeEditActivity extends BaseActivity {
     }
 
     private boolean hasWork() {
-        return scanned.length() > 0 || (isNew && (!Ui.text(name).isEmpty() || !ingredientRows.isEmpty()));
+        return isNew && (!Ui.text(name).isEmpty() || !ingredientRows.isEmpty());
     }
 
     private void confirmLeave() {
@@ -479,7 +254,6 @@ public class RecipeEditActivity extends BaseActivity {
         new MaterialAlertDialogBuilder(this)
                 .setTitle("Leave without saving?")
                 .setPositiveButton("Leave", (d, w) -> {
-                    for (String path : pendingPages) Photos.delete(path);
                     if (isNew) Photos.delete(recipe.dishPhotoPath); // a picture from a web import
                     finish();
                 })

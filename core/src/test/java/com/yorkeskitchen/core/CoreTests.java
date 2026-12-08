@@ -44,6 +44,8 @@ public final class CoreTests {
         wizardWishes();
         demoKitchen();
         matchGame();
+        photoRecipes();
+        devices();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -620,6 +622,72 @@ public final class CoreTests {
         eq(b, picked.get(0), "chicken first");
         eq(2, Planner.suggest(pool, 2, new java.util.Random(1), "chicken").size(), "then the rest");
         yes(Wishes.parse("").isEmpty(), "nothing typed");
+    }
+
+    static void photoRecipes() {
+        Recipe photo = new Recipe();
+        photo.name = "Recipe photo";
+        photo.checked = false;
+        photo.aiStatus = Recipe.AI_WAITING;
+        yes(photo.awaitingPhoto(), "waiting is only a photo");
+        eq("Awaiting processing", photo.photoLabel(), "label while waiting");
+        photo.aiStatus = Recipe.AI_READ;
+        eq("Awaiting processing", photo.photoLabel(), "read but not filled in yet");
+        photo.aiStatus = "failed: too blurry";
+        yes(photo.awaitingPhoto(), "failed and empty");
+        eq("Couldn't be read", photo.photoLabel(), "failed label");
+        eq("too blurry", photo.failReason(), "reason");
+        photo.ingredients.add(Ingredient.of("1 onion"));
+        yes(!photo.awaitingPhoto(), "typed in by hand after failing");
+        photo.aiStatus = Recipe.AI_DONE;
+        eq("Ready to check", photo.photoLabel(), "ready");
+        photo.checked = true;
+        eq("", photo.photoLabel(), "checked: no label");
+
+        KitchenData d = new KitchenData();
+        Recipe real = new Recipe(); real.name = "Chilli"; real.ingredients.add(Ingredient.of("500g mince"));
+        Recipe waiting = new Recipe(); waiting.name = "Recipe photo"; waiting.aiStatus = Recipe.AI_WAITING;
+        d.recipes.add(real);
+        d.recipes.add(waiting);
+        eq(1, Planner.matches(d, new WizardChoices(), java.time.LocalDate.of(2026, 12, 8)).size(), "planner skips photos");
+        MatchGame g = MatchGame.start(d.recipes, 3, new java.util.Random(1), "a", "A", 0);
+        eq(1, g.deck.size(), "game skips photos");
+    }
+
+    static void devices() {
+        Devices.Report r = new Devices.Report();
+        r.id = "abc";
+        r.name = "Test phone";
+        r.model = "Pixel 8";
+        r.appVersion = "1.3.0";
+        r.lastSeen = 1765000000000L;
+        r.notifications = true;
+        r.photoBytes = 12345678L;
+        r.settings.put("theme", "ocean");
+        for (int i = 0; i < Devices.MAX_ERRORS + 5; i++) r.add(Devices.Problem.of(i, "Sync", "fail " + i, "x"));
+        eq(Devices.MAX_ERRORS, r.problems.size(), "errors capped");
+        eq("fail 5", r.problems.get(0).message, "oldest dropped");
+        Devices.Report back = Devices.reportFromJson(Json.write(Devices.toJson(r)));
+        eq("Pixel 8", back.model, "model");
+        eq(1765000000000L, back.lastSeen, "last seen");
+        eq(12345678L, back.photoBytes, "storage");
+        yes(back.notifications, "notifications");
+        eq("ocean", back.settings.get("theme"), "settings");
+        eq(Devices.MAX_ERRORS, back.problems.size(), "errors back");
+
+        Devices.Wanted w = new Devices.Wanted();
+        w.seq = 3;
+        w.settings.put("handsFree", true);
+        Devices.Wanted wb = Devices.wantedFromJson(Json.write(Devices.toJson(w)));
+        yes(Devices.shouldApply(wb, 2), "newer settings applied");
+        yes(!Devices.shouldApply(wb, 3), "applied once");
+        eq(true, wb.settings.get("handsFree"), "wanted setting");
+
+        yes(Devices.isBehind("1.2.2", "1.3.0"), "older version");
+        yes(!Devices.isBehind("1.3.0", "1.3.0"), "same");
+        yes(Devices.isBehind("1.3.0-preview", "1.3.0"), "preview older than release");
+        yes(!Devices.isBehind("1.10.0", "1.9.3"), "numbers, not text");
+        yes(Devices.cut("abcdef", 3).startsWith("abc\n… (3 more"), "long detail cut");
     }
 
     static void claudeCard() {

@@ -1,7 +1,8 @@
 # Yorke's Kitchen Manager
 #
-# Everything in your household on the computer: recipes (edit, delete lots at once, send to
-# Claude), this week's plan, the kitchen, history, Swipe to match, and your households.
+# Everything in your household on the computer: what the laptop reader is doing (with every
+# error in full), the phones and their settings, metrics, recipes, this week's plan, the
+# kitchen, history, the household's settings, and your households. Themes and options too.
 # It opens as its own window (Edge's or Chrome's app mode) and talks to the household sync
 # directly, so changes show up on the phones in a second or two.
 #

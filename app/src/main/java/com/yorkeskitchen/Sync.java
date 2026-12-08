@@ -234,6 +234,7 @@ public final class Sync {
                 if (error != null) {
                     status = "Sync problem: " + explain(error);
                     Log.w(TAG, "Listen failed for " + name, error);
+                    DeviceReport.problem(app, "Sync", "Couldn't receive " + name, error);
                     notifyChanged();
                     return;
                 }
@@ -349,6 +350,7 @@ public final class Sync {
             b.commit().addOnFailureListener(e -> {
                 status = "Couldn't send changes: " + explain(e);
                 Log.w(TAG, "Push failed", e);
+                DeviceReport.problem(app, "Sync", "Couldn't send changes", e);
                 notifyChanged();
             });
         }

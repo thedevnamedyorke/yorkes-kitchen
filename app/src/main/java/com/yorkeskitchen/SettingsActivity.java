@@ -136,8 +136,8 @@ public class SettingsActivity extends ListActivity {
                             SyncDialogs.scanOptions("Scan the household code on the other phone")))));
             int waiting = ClaudeQueue.waiting(Store.get(this));
             if (waiting > 0) {
-                rows.add(Row.item("Waiting for Claude on the laptop", waiting + (waiting == 1 ? " photo" : " photos")
-                        + " · the laptop reads them when it's on (PC reader, household " + sync.code() + ")", "", null));
+                rows.add(Row.item("Awaiting processing", waiting + (waiting == 1 ? " recipe photo" : " recipe photos")
+                        + " · done when the household laptop is on", "", null));
             }
             rows.add(Row.item("Stop syncing on this phone", "Everything stays on this phone, it just stops updating", "",
                     () -> Ui.confirm(this, "Stop syncing?",

@@ -33,6 +33,15 @@ jobs:
       - name: Core tests
         run: tools/test.sh
 
+      - name: Check the PowerShell scripts parse
+        shell: pwsh
+        run: |
+          foreach ($f in 'pc-reader/pc-reader.ps1', 'manager/manager.ps1') {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $errors | ForEach-Object { Write-Host "$f : $($_.Extent.StartLineNumber): $($_.Message)" }; exit 1 }
+            Write-Host "$f parses"
+          }
       - name: Desktop manager (for the computer)
         run: tools/build-manager.sh
 

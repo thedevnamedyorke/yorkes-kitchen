@@ -105,6 +105,7 @@ final class PhotoSync {
                         .addOnSuccessListener(v -> index().document(id).set(indexDoc))
                         .addOnFailureListener(err -> {
                             Log.w(TAG, "Photo upload failed: " + id, err);
+                            DeviceReport.problem(app, "Photo upload", "Couldn't upload photo " + id, err);
                             known.edit().remove(id).apply(); // try again next time
                         });
             }

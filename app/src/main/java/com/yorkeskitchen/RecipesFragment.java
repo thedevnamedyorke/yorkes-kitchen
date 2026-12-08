@@ -68,15 +68,13 @@ public class RecipesFragment extends TabFragment {
         useCards(2, 120);
 
         showFab("Add recipe", v -> Sheet.of(requireContext(), "Add a recipe",
-                        "Photograph it and the app fills in the details for you to check.")
+                        "Photograph a recipe card and it's turned into a recipe for you to check.")
                 .action("🌐", "Browse recipe sites", "Slimming World and BBC Good Food: find one, tap Add", () ->
                         startActivity(new android.content.Intent(requireContext(), BrowseActivity.class)))
                 .action("🔗", "From a web link", "BBC Good Food and most recipe sites", () ->
                         WebImport.askForLink(requireActivity()))
-                .action("📷", "Take a photo of it", () -> addRecipe("camera"))
-                .action("🖼", "Choose a photo from the gallery", () -> addRecipe("gallery"))
-                .action("📚", "Lots of recipe cards at once", "Pick a photo of each; check them later", () ->
-                        startActivity(new Intent(requireContext(), BatchImportActivity.class)))
+                .action("📷", "Take a photo of it", "Add the back of the card too, if it has one", () -> addFromPhotos("camera"))
+                .action("🖼", "Photos from the gallery", "One recipe or lots at once", () -> addFromPhotos("gallery"))
                 .action("⌨", "Type it in", () -> addRecipe(""))
                 .show());
     }
@@ -99,9 +97,10 @@ public class RecipesFragment extends TabFragment {
             c.subtitle = cardLine(r);
             c.badge = Ui.badges(r);
             c.image = RecipeArt.forRecipe(requireContext(), r, picturePx, false);
-            if (!r.dishPhotoPath.isEmpty() && Photos.peek(r.dishPhotoPath, picturePx) == null) {
-                photosToLoad.add(r.dishPhotoPath);
-            }
+            String photo = RecipeArt.photoFor(r);
+            if (!photo.isEmpty() && Photos.peek(photo, picturePx) == null) photosToLoad.add(photo);
+            // still only a photo of the card: greyed out until it's been read
+            c.dimmed = r.awaitingPhoto();
             com.yorkeskitchen.core.Pricing.Cost cost = pricing ? PriceSource.peekCost(requireContext(), r) : null;
             if (pricing && cost == null) toPrice.add(r);
             if (cost != null) {
@@ -126,6 +125,12 @@ public class RecipesFragment extends TabFragment {
     /** Redraw once photos or prices have been fetched, if this tab is still showing. */
     private void refreshIfShown() {
         if (isAdded() && getView() != null) refresh();
+    }
+
+    /** Photos go to the laptop to be read; the recipe shows "Awaiting processing" until then. */
+    private void addFromPhotos(String mode) {
+        startActivity(new Intent(requireContext(), PhotoRecipeActivity.class)
+                .putExtra(PhotoRecipeActivity.EXTRA_MODE, mode));
     }
 
     private void addRecipe(String start) {

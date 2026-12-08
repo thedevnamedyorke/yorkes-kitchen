@@ -82,38 +82,18 @@ public class RecipeDetailActivity extends BaseActivity {
         setTitle("");
         ((TextView) findViewById(R.id.name)).setText(recipe.name);
 
-        // added in a batch: look it over, then mark it checked (or fix it, which also checks it)
-        findViewById(R.id.to_check).setVisibility(recipe.checked ? View.GONE : View.VISIBLE);
-        TextView checkText = findViewById(R.id.to_check_text);
-        if (com.yorkeskitchen.core.Recipe.AI_WAITING.equals(recipe.aiStatus)) {
-            checkText.setText("⏳ Waiting for Claude on the laptop. This is the phone's quick reading for now; "
-                    + "it fills itself in next time the laptop is on, and you'll get a notification.");
-        } else if (com.yorkeskitchen.core.Recipe.AI_DONE.equals(recipe.aiStatus)) {
-            checkText.setText("✨ Read by Claude. Give it a quick look against the card.");
-        } else if (recipe.aiStatus.startsWith("failed")) {
-            checkText.setText("Claude couldn't read this one (" + recipe.aiStatus.replaceFirst("^failed:\\s*", "")
-                    + "). This is the phone's reading: fix anything that's wrong, or try Claude again.");
-        } else {
-            checkText.setText("Not checked yet. It was read from a photo, so look over the ingredients and method against the card.");
+        // from a photo: "Awaiting processing" (greyed out), "Couldn't be read" or "Ready to check"
+        showPhotoStatus();
+        // still only a photo: everything but the photo of the card is greyed out until it's read
+        boolean waiting = recipe.awaitingPhoto();
+        float alpha = waiting ? 0.4f : 1f;
+        for (int id : new int[]{R.id.hero, R.id.facts, R.id.meta, R.id.rating, R.id.favourite, R.id.cook,
+                R.id.add_to_week, R.id.people_minus, R.id.people_label, R.id.people_plus, R.id.ingredients,
+                R.id.method, R.id.notes, R.id.history, R.id.dish_photo}) {
+            View v = findViewById(id);
+            v.setAlpha(alpha);
+            if (id != R.id.dish_photo) v.setEnabled(!waiting);
         }
-        // Claude couldn't read it (e.g. the usage limit ran out): put it back in the laptop's queue
-        View retry = findViewById(R.id.to_check_retry);
-        retry.setVisibility(recipe.aiStatus.startsWith("failed") ? View.VISIBLE : View.GONE);
-        retry.setOnClickListener(v -> {
-            ClaudeQueue.queue(recipe);
-            Store.save(this);
-            ClaudeQueue.showQueued(this);
-            Ui.toast(this, "Back in the queue: the laptop reads it next time it can");
-            bind(Store.get(this));
-        });
-        findViewById(R.id.to_check_edit).setOnClickListener(v -> startActivity(
-                new Intent(this, RecipeEditActivity.class).putExtra(RecipeEditActivity.EXTRA_ID, recipe.id)));
-        findViewById(R.id.to_check_ok).setOnClickListener(v -> {
-            recipe.checked = true;
-            Store.save(this);
-            findViewById(R.id.to_check).setVisibility(View.GONE);
-            Ui.toast(this, "Marked as checked");
-        });
 
         // little facts under the picture
         com.google.android.material.chip.ChipGroup facts = findViewById(R.id.facts);
@@ -243,6 +223,59 @@ public class RecipeDetailActivity extends BaseActivity {
         String last = d.lastCooked(recipe.id);
         ((TextView) findViewById(R.id.history)).setText(times == 0 ? "Not cooked yet"
                 : "Cooked " + times + (times == 1 ? " time" : " times") + ", last on " + Ui.prettyDate(last));
+    }
+
+    /** The banner for a recipe added from a photo. Says nothing about how it's read. */
+    private void showPhotoStatus() {
+        View box = findViewById(R.id.to_check);
+        TextView text = findViewById(R.id.to_check_text);
+        MaterialButton edit = findViewById(R.id.to_check_edit);
+        MaterialButton retry = findViewById(R.id.to_check_retry);
+        MaterialButton ok = findViewById(R.id.to_check_ok);
+        String label = recipe.photoLabel();
+        box.setVisibility(label.isEmpty() ? View.GONE : View.VISIBLE);
+        if (label.isEmpty()) return;
+        edit.setOnClickListener(v -> startActivity(
+                new Intent(this, RecipeEditActivity.class).putExtra(RecipeEditActivity.EXTRA_ID, recipe.id)));
+        retry.setOnClickListener(v -> {
+            ClaudeQueue.queue(recipe);
+            Store.save(this);
+            ClaudeQueue.showQueued(this);
+            Ui.toast(this, "It'll be processed again shortly");
+            bind(Store.get(this));
+        });
+        ok.setOnClickListener(v -> {
+            recipe.checked = true;
+            Store.save(this);
+            box.setVisibility(View.GONE);
+            Ui.toast(this, "Marked as checked");
+        });
+        if (recipe.awaitingPhoto() && !recipe.aiStatus.startsWith("failed")) {
+            text.setText("⏳  Awaiting processing\n\nThe photo of the card (below) is being turned into a recipe. "
+                    + "It usually takes a few minutes, as long as the household laptop is on. "
+                    + "You'll get a notification when it's ready to check.");
+            edit.setText("Type it in instead");
+            retry.setVisibility(View.GONE);
+            ok.setVisibility(View.GONE);
+        } else if (recipe.aiStatus.startsWith("failed")) {
+            text.setText("⚠  Couldn't be read\n\n" + capitalise(recipe.failReason())
+                    + ". Try again, or retake the photo in good light with the whole card in view. You can also type it in.");
+            edit.setText("Type it in");
+            retry.setText("Try again");
+            retry.setVisibility(View.VISIBLE);
+            ok.setVisibility(View.GONE);
+        } else {
+            text.setText("✓  Ready to check\n\nCompare it with the photo of the card at the bottom. "
+                    + "If something's wrong, fix it; otherwise tap Looks right.");
+            edit.setText("Fix something");
+            retry.setVisibility(View.GONE);
+            ok.setText("Looks right");
+            ok.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private static String capitalise(String s) {
+        return s.isEmpty() ? "It couldn't be read" : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     /**

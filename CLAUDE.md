@@ -12,12 +12,15 @@ README.md and docs/architecture.md.
 - The save format is `Codec`. Add fields with defaults so older files still load;
   bump `KitchenData.FORMAT_VERSION` only for changes old versions can't read.
 - Keep the signing key (see docs/signing.md); a new key forces a reinstall.
-- Network use: household sync through Firestore (Sync, PhotoSync), update checks (Updates),
-  importing a recipe from a web link the user gives (WebImport) and barcode lookups (Barcodes).
-  Scanning on the phone stays on the phone. "Read with Claude" doesn't call any AI from the
-  phone: it marks the recipe as waiting, and the PC reader (`pc-reader/pc-reader.ps1`, run on the household's
-  laptop with Claude Code signed in to their Claude plan) reads the synced photo. No API keys in
-  the app. The app must keep working offline and with no google-services.json.
+- Network use: household sync through Firestore (Sync, PhotoSync, and DeviceReport's check-in
+  for the desktop manager), update checks (Updates), importing a recipe from a web link the
+  user gives (WebImport) and barcode lookups (Barcodes). The phone doesn't read recipe photos
+  or call any AI: a photo is saved as a recipe "Awaiting processing", and the PC reader
+  (`pc-reader/pc-reader.ps1`, run on the household's laptop with Claude Code signed in to their
+  Claude plan) reads the synced photo. The family's screens say "processing", not "Claude".
+  No API keys in the app. The app must keep working offline and with no google-services.json.
+- Reports for the desktop manager (`manager/`) live in the household's `photodata` collection
+  (`device-*`, `devicewant-*`, `reader-*`), which phones never list; see docs/manager.md.
 
 ## Commands
 

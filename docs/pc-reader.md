@@ -1,12 +1,11 @@
-# The PC reader: reading recipe photos with Claude
+# The PC reader: turning recipe photos into recipes with Claude
 
-When you add a recipe photo, the app asks how to read it:
-
-- **Read on this phone**: instant, free, works anywhere. It can misread things, so check it.
-- **Read with Claude on the laptop**: much more accurate. The recipe is saved straight away
-  with the phone's quick reading and marked "⏳ Claude". Its photo goes up with the household
-  sync. Next time the laptop is on, the PC reader has Claude read it and the recipe fills
-  itself in on every phone, with a notification: "Pad Thai is ready to check".
+When you add a recipe from a photo (camera or gallery, one recipe or lots), the app saves
+it straight away, greyed out and marked **Awaiting processing**, and its photo goes up with
+the household sync. Next time the laptop is on, the PC reader has Claude read it and the
+recipe fills itself in on every phone, marked **Ready to check**, with a notification. If it
+can't be read, it says **Couldn't be read** and why, with Try again or Type it in. The
+phones don't read photos themselves, and their screens never mention Claude.
 
 Nothing on the phones talks to an AI service and there are no API keys in the app. The
 reading is done by Claude Code on the laptop, signed in with your Claude plan, so each photo
@@ -24,7 +23,12 @@ You need **Claude Code** on the Windows laptop, signed in with your Claude plan 
    and type the household code (in the app: Settings → Household code).
    (Or double-click `install-pc-reader.cmd` next to it, which does the same.)
 3. It checks it can reach the household, then starts. From now on it starts by itself when
-   Windows does and checks for photos every two minutes.
+   Windows does and checks for photos every two minutes (change that in the desktop
+   manager). To update it, download the new `pc-reader.ps1` and run step 2 again.
+
+The desktop manager's **Processing** tab shows what it's doing, live, with every error in
+full, and has its settings: how often it checks, pause, which model, how many photos per
+check, how long to wait after Claude's usage limit, and extra instructions for reading.
 
 The log is in `%LOCALAPPDATA%\YorkesKitchen\pc-reader.log`. To stop it for good, delete
 "Yorkes Kitchen PC reader" from the Startup folder (`shell:startup` in the Run box).
@@ -41,4 +45,10 @@ The log is in `%LOCALAPPDATA%\YorkesKitchen\pc-reader.log`. To stop it for good,
 - The next phone to sync turns the answer into the recipe with `ClaudeCard.apply` (tested in
   the core; only if nobody has marked it checked meanwhile), sets `done` and saves, which
   syncs to the other phone. Both notify.
-- CI attaches the script and installer to every release and preview.
+- It reports to the household for the desktop manager: `photodata/reader-status` (what it's
+  doing, about every minute), `reader-log` (the last 200 events; each read's command, exit
+  code, Claude Code's output and stderr), `reader-runs` (the last 500 reads, with time and
+  tokens) and reads its settings from `reader-config`.
+- Claude's usage limit: the photo stays waiting and the reader pauses (30 minutes by
+  default). Any other failure is tried 3 times, then the recipe is marked "couldn't be read".
+- CI checks the script parses and attaches it and the installer to every release and preview.

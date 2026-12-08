@@ -59,7 +59,7 @@ public final class MatchGame {
         g.startedAt = now;
         List<Recipe> shuffled = new ArrayList<>(pool);
         Collections.shuffle(shuffled, random);
-        for (Recipe r : shuffled) if (!isPudding(r)) g.deck.add(r.id);
+        for (Recipe r : shuffled) if (!isPudding(r) && !r.awaitingPhoto()) g.deck.add(r.id);
         return g;
     }
 

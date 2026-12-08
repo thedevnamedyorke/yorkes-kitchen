@@ -1,6 +1,5 @@
 package com.yorkeskitchen;
 
-import android.app.Activity;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -9,11 +8,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
-import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.yorkeskitchen.core.KitchenData;
 import com.yorkeskitchen.core.Recipe;
 
@@ -21,13 +18,15 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * "Read with Claude": recipe photos waiting for the laptop.
+ * Recipe photos waiting to be processed on the household laptop.
  *
- * Choosing it saves the recipe straight away with the phone's quick read, marked as
- * waiting, and its photo goes up with the household sync. The PC reader on the laptop
- * (pc-reader/) picks it up whenever the laptop is on, has Claude read it and puts the
- * result into the recipe. When that comes back through the sync, this posts a
- * notification: "Pad thai is ready to check".
+ * A photo is saved straight away as a recipe marked waiting (greyed out, "Awaiting
+ * processing"), and its photo goes up with the household sync. The PC reader on the
+ * laptop (pc-reader/) picks it up whenever the laptop is on, has Claude Code read it
+ * and puts the answer on the recipe. When that comes back through the sync, a phone
+ * fills the recipe in and this posts a notification: "Pad thai is ready to check".
+ *
+ * The screens never say "Claude": to the family it's just "processing".
  */
 public final class ClaudeQueue {
     private ClaudeQueue() {}
@@ -35,39 +34,7 @@ public final class ClaudeQueue {
     private static final String CHANNEL = "reading";
     private static final int QUEUE_ID = 4100;
 
-    public interface Choice {
-        void chose(boolean claude);
-    }
-
-    /** Asks how to read the photo(s), explaining both ways. */
-    public static void ask(Activity a, boolean several, Choice then) {
-        boolean syncing = !Sync.get(a).code().isEmpty();
-        Sheet.of(a, several ? "How should we read these photos?" : "How should we read this photo?")
-                .action("📱", "Read on this phone",
-                        "Ready straight away. It can misread things, so check it.",
-                        () -> then.chose(false))
-                .action("✨", "Read with Claude on the laptop",
-                        syncing ? "More accurate. Fills itself in next time the laptop is on; you'll get a notification."
-                                : "Needs the household sync first (Settings → Household code).",
-                        () -> {
-                            if (!syncing) {
-                                Ui.toast(a, "Set up the household sync first (Settings → Household code)");
-                                return;
-                            }
-                            askForNotifications(a);
-                            then.chose(true);
-                        })
-                .show();
-    }
-
-    private static void askForNotifications(Activity a) {
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(a,
-                android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(a, new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 41);
-        }
-    }
-
-    /** Marks a recipe as waiting for Claude. Save afterwards. */
+    /** Marks a recipe as waiting to be processed. Save afterwards. */
     public static void queue(Recipe r) {
         r.aiStatus = Recipe.AI_WAITING;
         r.checked = false;
@@ -104,11 +71,11 @@ public final class ClaudeQueue {
             Recipe r = d.recipe(id);
             if (r == null || Recipe.AI_WAITING.equals(r.aiStatus)) continue;
             if (Recipe.AI_DONE.equals(r.aiStatus)) {
-                show(c, id.hashCode(), "✨ " + r.name + " is ready to check",
-                        "Claude has read the photo. Give it a quick look and tap \"It's all right\".", id);
+                show(c, id.hashCode(), "✓ " + r.name + " is ready to check",
+                        "Your photo has been turned into a recipe. Give it a quick look and tap \"Looks right\".", id);
             } else if (r.aiStatus.startsWith("failed")) {
-                show(c, id.hashCode(), "Claude couldn't read " + r.name,
-                        r.aiStatus.replaceFirst("^failed:\\s*", "") + ". The phone's reading is still there to fix by hand.", id);
+                show(c, id.hashCode(), "A recipe photo couldn't be read",
+                        r.failReason() + ". Open it to try again or type it in.", id);
             }
         }
         showQueued(c);
@@ -122,9 +89,8 @@ public final class ClaudeQueue {
             nm.cancel(QUEUE_ID);
             return;
         }
-        show(c, QUEUE_ID, n + (n == 1 ? " recipe photo is" : " recipe photos are") + " waiting for Claude",
-                "They'll be read next time the laptop is on (it needs the PC reader running). "
-                        + "Until then you can use the phone's reading. You'll get a message when each is ready.", null);
+        show(c, QUEUE_ID, n + (n == 1 ? " recipe is" : " recipes are") + " awaiting processing",
+                "They'll be done when the household laptop is on. You'll get a message as each is ready to check.", null);
     }
 
     private static void show(Context c, int id, String title, String text, String recipeId) {

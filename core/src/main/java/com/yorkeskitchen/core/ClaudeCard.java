@@ -41,7 +41,7 @@ public final class ClaudeCard {
     public static Recipe fromAnswer(String answer, List<String> known) {
         String t = answer == null ? "" : answer;
         int start = t.indexOf('{'), end = t.lastIndexOf('}');
-        if (start < 0 || end <= start) throw new IllegalArgumentException("no recipe in Claude's answer");
+        if (start < 0 || end <= start) throw new IllegalArgumentException("no recipe in the answer");
         Map<String, Object> m = Json.obj(Json.parse(t.substring(start, end + 1)));
         if (m.containsKey("error")) throw new IllegalArgumentException(Json.str(m, "error", "no recipe found"));
 

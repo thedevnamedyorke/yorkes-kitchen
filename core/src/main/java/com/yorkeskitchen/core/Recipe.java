@@ -53,6 +53,28 @@ public class Recipe {
 
     public int totalMinutes() { return prepMinutes + cookMinutes; }
 
+    /**
+     * Still only a photo: waiting to be read on the laptop, or it couldn't be read and
+     * nobody has typed it in. Shown greyed out, and left out of plans and games.
+     */
+    public boolean awaitingPhoto() {
+        if (AI_WAITING.equals(aiStatus) || AI_READ.equals(aiStatus)) return true;
+        return aiStatus.startsWith("failed") && ingredients.isEmpty() && method.isEmpty();
+    }
+
+    /** What to show for a photo recipe: "Awaiting processing", "Ready to check", "Couldn't be read", or "". */
+    public String photoLabel() {
+        if (AI_WAITING.equals(aiStatus) || AI_READ.equals(aiStatus)) return "Awaiting processing";
+        if (aiStatus.startsWith("failed")) return "Couldn't be read";
+        if (!checked) return "Ready to check";
+        return "";
+    }
+
+    /** Why a photo couldn't be read, without the "failed:" in front. */
+    public String failReason() {
+        return aiStatus.startsWith("failed") ? aiStatus.replaceFirst("^failed:\\s*", "") : "";
+    }
+
     public Recipe copy() {
         Recipe r = new Recipe();
         r.id = id; r.name = name; r.cuisine = cuisine; r.protein = protein;

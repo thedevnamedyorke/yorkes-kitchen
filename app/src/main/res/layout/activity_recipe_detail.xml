@@ -64,7 +64,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
 
-            <!-- a recipe added in a batch that nobody has looked over yet -->
+            <!-- a recipe from a photo: awaiting processing, couldn't be read, or ready to check -->
             <LinearLayout
                 android:id="@+id/to_check"
                 android:layout_width="match_parent"
@@ -101,7 +101,7 @@
                         style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Try Claude again"
+                        android:text="Try again"
                         android:visibility="gone" />
 
                     <com.google.android.material.button.MaterialButton
@@ -110,7 +110,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:text="It's all right" />
+                        android:text="Looks right" />
                 </LinearLayout>
             </LinearLayout>
 

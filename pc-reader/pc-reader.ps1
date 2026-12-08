@@ -1,9 +1,16 @@
 # Yorke's Kitchen PC reader
 #
-# Runs on the household's laptop and reads recipe photos queued on the phones
-# ("Read with Claude"), using Claude Code signed in to your Claude plan.
+# Runs on the household's laptop and reads recipe photos added on the phones (they show
+# "Awaiting processing"), using Claude Code signed in to your Claude plan.
 #
-# Every two minutes while the laptop is on it:
+# It reports what it's doing to the household for the desktop manager (Processing tab):
+# its status, a log with every error in full (Claude Code's own output included) and a
+# record of each read. The manager can also change its settings (how often it checks,
+# pause, which model, extra instructions) and ask it to check now. All of these live in
+# the household's "photodata" collection as reader-status, reader-log, reader-runs and
+# reader-config, which the phones never list.
+#
+# Every couple of minutes while the laptop is on it:
 #   1. lists the household's recipes and picks the ones marked "waiting";
 #   2. downloads each one's photo(s) from the household sync;
 #   3. asks Claude Code to read them;
@@ -21,6 +28,7 @@
 
 param([switch]$Once, [switch]$Install)
 $ErrorActionPreference = 'Stop'
+$ReaderVersion = '2.0'
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 # The Firebase project the app uses (from app/google-services.json). A Firebase web key
@@ -153,10 +161,124 @@ function Get-Waiting {
     return $ids
 }
 
+# ---------- what the manager sees ----------
+# Kept in memory and written to the household after each change.
+$script:Log = New-Object System.Collections.ArrayList   # newest last, up to $LogMax
+$script:Runs = New-Object System.Collections.ArrayList  # one per read, up to $RunsMax
+$LogMax = 200
+$RunsMax = 500
+$DetailMax = 8000
+# Separates an error's short message from its full detail inside one thrown message
+$Sep = [string][char]31
+$script:Status = [ordered]@{}
+$script:Config = [ordered]@{ checkEveryMinutes = 2; paused = $false; model = ''; maxPerRound = 0;
+    limitPauseMinutes = 30; extraInstructions = ''; checkNow = 0 }
+$script:LastCheckNow = 0
+$script:ClaudeVersion = ''
+
+function Now-Ms { [long]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) }
+
+function Cut($text, $max) {
+    $t = "$text"
+    if ($t.Length -le $max) { return $t }
+    return $t.Substring(0, $max) + "`n... ($($t.Length - $max) more characters)"
+}
+
+# Everything about an error: the message, the HTTP status and the server's reply
+function Describe-Error($err) {
+    $parts = @("$($err.Exception.Message)")
+    try {
+        if ($err.Exception.Response) { $parts += "HTTP status: $([int]$err.Exception.Response.StatusCode) $($err.Exception.Response.StatusDescription)" }
+    } catch { }
+    if ($err.ErrorDetails -and $err.ErrorDetails.Message) { $parts += "Server said: $($err.ErrorDetails.Message)" }
+    if ($err.InvocationInfo) { $parts += "At: $($err.InvocationInfo.PositionMessage)" }
+    if ($err.ScriptStackTrace) { $parts += "Script stack:`n$($err.ScriptStackTrace)" }
+    return ($parts -join "`n")
+}
+
+# Writes a document the phones never list, quietly: a failure here mustn't stop reading
+function Put-Report($name, $object) {
+    try {
+        $json = ConvertTo-Json -InputObject $object -Depth 8 -Compress
+        Put-Json "photodata/$name" $json
+    } catch {
+        Add-Content -Path (Join-Path $Here 'pc-reader.log') -Value "  (couldn't update $name for the manager: $($_.Exception.Message))" -Encoding UTF8
+    }
+}
+
+# One line in the log: level is info, ok, warn or error. Detail can be long (Claude's output).
+function Log-Event($level, $message, $detail = '', $recipeId = '', $recipe = '') {
+    Say $message
+    if ($detail) { Add-Content -Path (Join-Path $Here 'pc-reader.log') -Value ("    " + ($detail -replace "`n", "`n    ")) -Encoding UTF8 }
+    [void]$script:Log.Add([ordered]@{ at = (Now-Ms); level = $level; message = "$message";
+        detail = (Cut $detail $DetailMax); recipeId = "$recipeId"; recipe = "$recipe" })
+    while ($script:Log.Count -gt $LogMax) { $script:Log.RemoveAt(0) }
+    # keep the document well under Firestore's 1 MB
+    while ($script:Log.Count -gt 20 -and (ConvertTo-Json -InputObject @{ entries = $script:Log } -Depth 6 -Compress).Length -gt 800000) {
+        $script:Log.RemoveAt(0)
+    }
+    Put-Report 'reader-log' ([ordered]@{ entries = @($script:Log) })
+}
+
+function Set-Status($state, $text, $current = $null) {
+    $script:Status = [ordered]@{
+        version = $ReaderVersion
+        machine = $env:COMPUTERNAME
+        user = $env:USERNAME
+        household = $Household
+        startedAt = $script:StartedAt
+        lastSeen = (Now-Ms)
+        state = $state            # idle, reading, paused, limit, error, stopped
+        text = "$text"
+        current = $current
+        pausedUntil = $(if ($script:PauseUntil -gt (Get-Date)) { [long]([DateTimeOffset]$script:PauseUntil).ToUnixTimeMilliseconds() } else { 0 })
+        nextCheck = $script:NextCheck
+        waiting = $script:WaitingCount
+        claudeVersion = $script:ClaudeVersion
+        claudePath = "$((Get-Command claude -ErrorAction SilentlyContinue).Source)"
+        powershell = "$($PSVersionTable.PSVersion)"
+        windows = "$([Environment]::OSVersion.VersionString)"
+        config = $script:Config
+    }
+    Put-Report 'reader-status' $script:Status
+}
+
+# Loads what's already there, so the log and the record carry on after a restart
+function Load-Reports {
+    try {
+        $j = Get-Json 'photodata/reader-log'
+        if ($j) { foreach ($e in @(($j | ConvertFrom-Json).entries)) { if ($e) { [void]$script:Log.Add($e) } } }
+    } catch { }
+    try {
+        $j = Get-Json 'photodata/reader-runs'
+        if ($j) { foreach ($e in @(($j | ConvertFrom-Json).runs)) { if ($e) { [void]$script:Runs.Add($e) } } }
+    } catch { }
+}
+
+function Add-Run($run) {
+    [void]$script:Runs.Add($run)
+    while ($script:Runs.Count -gt $RunsMax) { $script:Runs.RemoveAt(0) }
+    Put-Report 'reader-runs' ([ordered]@{ runs = @($script:Runs) })
+}
+
+# Settings from the manager (photodata/reader-config); anything missing keeps its default
+function Load-Config {
+    try {
+        $j = Get-Json 'photodata/reader-config'
+        if (-not $j) { return }
+        $c = $j | ConvertFrom-Json
+        foreach ($k in @($script:Config.Keys)) {
+            if ($null -ne $c.$k) { $script:Config[$k] = $c.$k }
+        }
+    } catch { }
+}
+
 # ---------- reading with Claude ----------
 # The instructions. The answer's shape must match ClaudeCard.fromAnswer in the app.
 function Get-Prompt($files) {
     $list = ($files | ForEach-Object { "- $_" }) -join "`n"
+    $extra = "$($script:Config.extraInstructions)".Trim()
+    if ($extra) { $extra = "`nAlso, from the household:`n$extra" }
     return @"
 Open these photos with the Read tool. They are one recipe (a recipe card or a page; several photos are its pages in order):
 $list
@@ -172,88 +294,192 @@ Rules:
 - prepMinutes / cookMinutes: if given (a single total time goes in cookMinutes), else 0.
 - notes: tips or serving suggestions, else "". Leave out nutrition badges and syns.
 - Fix obvious misreadings, but don't invent anything that isn't in the photo.
-- If there's no recipe in the photos, reply {"error": "why"}.
+- If there's no recipe in the photos, reply {"error": "why"}.$extra
 "@
 }
 
 function Read-Recipe($id) {
+    $json = Get-Json "recipes/$id"
+    $name = if ($json -match '"name":"((?:[^"\\]|\\.)*)"') { $Matches[1] } else { $id }
+    $script:CurrentName = $name
     $pages = @()
     for ($n = 0; $n -lt 10; $n++) {
         $b64 = Get-Json "photodata/$id-page$n"
         if (-not $b64) { break }
         $pages += ,[Convert]::FromBase64String($b64)
     }
-    if ($pages.Count -eq 0) { Say "  $id : photo not uploaded yet, will try again"; return }
+    if ($pages.Count -eq 0) {
+        Log-Event 'warn' "$name : its photo hasn't arrived yet, will try again" `
+            "The phone that took it uploads the photo when it's online with the app open. Nothing to do here unless this stays for hours: then open the app on that phone." $id $name
+        return
+    }
 
+    $started = Get-Date
+    Set-Status 'reading' "Reading $name" ([ordered]@{ id = $id; name = $name; pages = $pages.Count; startedAt = (Now-Ms) })
     $dir = Join-Path ([IO.Path]::GetTempPath()) ("yk-card-" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $dir | Out-Null
     $files = @()
+    $bytes = 0
     for ($i = 0; $i -lt $pages.Count; $i++) {
         $f = Join-Path $dir ("page{0}.jpg" -f ($i + 1))
         [IO.File]::WriteAllBytes($f, $pages[$i])
+        $bytes += $pages[$i].Length
         $files += $f
     }
     $status = 'read'
     $answer = ''
+    $run = [ordered]@{ at = (Now-Ms); recipeId = $id; recipe = $name; pages = $pages.Count; photoBytes = $bytes;
+        ok = $false; seconds = 0; turns = 0; inputTokens = 0; outputTokens = 0; cacheTokens = 0; cost = 0;
+        model = "$($script:Config.model)"; error = '' }
+    $errFile = Join-Path $dir 'stderr.txt'
+    $text = ''; $errText = ''; $exit = 0
     try {
         Push-Location $dir
-        $out = (Get-Prompt $files) | & claude -p --output-format json --allowedTools Read 2>$null
+        $claudeArgs = @('-p', '--output-format', 'json', '--allowedTools', 'Read')
+        if ("$($script:Config.model)".Trim()) { $claudeArgs += @('--model', "$($script:Config.model)".Trim()) }
+        # Windows PowerShell turns a program's error output into errors, which 'Stop' would
+        # treat as fatal: let it run, and keep that output in a file to show the manager
+        $ErrorActionPreference = 'Continue'
+        $out = (Get-Prompt $files) | & claude @claudeArgs 2> $errFile
+        $exit = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
         Pop-Location
         $text = ($out | Out-String)
-        if (-not $text.Trim()) { throw "Claude Code didn't run (is it installed and signed in? try 'claude' in a terminal)" }
-        $limit = '(?i)usage limit|limit reached|rate limit|overloaded'
+        if (Test-Path $errFile) { $errText = (Get-Content $errFile -Raw -ErrorAction SilentlyContinue) }
+        $run.seconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
+        $full = "Command: claude $($claudeArgs -join ' ')`nExit code: $exit`nTook: $($run.seconds)s`n`n--- Claude Code output ---`n$text`n--- Claude Code errors (stderr) ---`n$errText"
+        if (-not $text.Trim()) {
+            throw "FAIL Claude Code didn't answer (is it installed and signed in? Try 'claude' in a terminal)$Sep$full"
+        }
+        $limit = '(?i)usage limit|limit reached|rate limit|overloaded|5-hour limit|weekly limit'
         if ($text.IndexOf('{') -lt 0) {
-            # out of usage for now: leave it in the queue and stop until later
-            if ($text -match $limit) { throw "LIMIT $($text.Trim())" }
-            throw "Claude Code said: $($text.Trim())"
+            if ("$text $errText" -match $limit) { throw "LIMIT $($text.Trim())$Sep$full" }
+            throw "FAIL Claude Code said: $(Cut $text.Trim() 300)$Sep$full"
         }
         $reply = $text.Substring($text.IndexOf('{')) | ConvertFrom-Json
-        if ($reply.is_error) {
-            if ("$($reply.result)" -match $limit) { throw "LIMIT $($reply.result)" }
-            $status = "failed: Claude Code said $($reply.result)"
+        $run.turns = [int]$reply.num_turns
+        $run.cost = [double]$reply.total_cost_usd
+        if ($reply.usage) {
+            $run.inputTokens = [int]$reply.usage.input_tokens
+            $run.outputTokens = [int]$reply.usage.output_tokens
+            $run.cacheTokens = [int]$reply.usage.cache_read_input_tokens + [int]$reply.usage.cache_creation_input_tokens
         }
-        else { $answer = "$($reply.result)" }
+        if ($reply.is_error) {
+            if ("$($reply.result)" -match $limit) { throw "LIMIT $($reply.result)$Sep$full" }
+            $status = "failed: $(Cut "$($reply.result)".Trim() 200)"
+            $run.error = "$($reply.result)"
+            Log-Event 'error' "$name : couldn't be read: $($reply.result)" $full $id $name
+        } else {
+            $answer = "$($reply.result)"
+            if ($answer -match '"error"\s*:\s*"([^"]*)"') {
+                $run.error = $Matches[1]
+                Log-Event 'warn' "$name : no recipe found in the photo ($($Matches[1]))" $full $id $name
+            } else {
+                $run.ok = $true
+                Log-Event 'ok' "$name : read in $($run.seconds)s ($($run.turns) turns, $($run.inputTokens + $run.outputTokens + $run.cacheTokens) tokens)" `
+                    "Claude's answer:`n$answer`n`n$full" $id $name
+            }
+        }
+    } catch {
+        $msg = $_.Exception.Message
+        if (-not $run.seconds) { $run.seconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 1) }
+        $run.error = $msg.Split([char[]]@([char]31), 2)[0]
+        if (-not ($msg.StartsWith('LIMIT'))) { Add-Run $run }
+        throw
     } finally {
+        $ErrorActionPreference = 'Stop'
+        if ((Get-Location).Path -eq $dir) { Pop-Location }
         Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
     }
+    Add-Run $run
 
-    # read the recipe again just before saving, in case a phone changed it meanwhile
-    $json = Get-Json "recipes/$id"
-    if (-not $json -or $json -notmatch $QueuedStatus) { return }
+    $script:Attempts.Remove($id)
     if ($status -eq 'read') {
-        $answerJson = ConvertTo-Json -InputObject $answer -Compress
-        $with = '"aiStatus":"read","aiResult":' + $answerJson
+        $with = '"aiStatus":"read","aiResult":' + (ConvertTo-Json -InputObject $answer -Compress)
     } else {
         $with = '"aiStatus":' + (ConvertTo-Json -InputObject $status -Compress)
     }
-    # swap the status for the result, once ('$' doubled: it's special in a replacement)
+    if (-not (Set-RecipeStatus $id $with)) {
+        Log-Event 'info' "$name : changed on a phone while it was being read, so the answer wasn't used" '' $id $name
+    }
+}
+
+# Puts the answer (or a failure) on the recipe in place of "waiting". Reads it again just
+# before, in case a phone changed it meanwhile; false if it's no longer waiting.
+function Set-RecipeStatus($id, $with) {
+    $json = Get-Json "recipes/$id"
+    if (-not $json -or $json -notmatch $QueuedStatus) { return $false }
+    # swap the status, once ('$' doubled: it's special in a replacement)
     $new = ([regex]$QueuedStatus).Replace($json, $with.Replace('$', '$$'), 1)
     Put-Json "recipes/$id" $new
-    $name = if ($json -match '"name":"((?:[^"\\]|\\.)*)"') { $Matches[1] } else { $id }
-    Say "  $name : $status"
+    return $true
 }
 
 $script:PauseUntil = [DateTime]::MinValue
+# Tries per recipe that went wrong in a way that isn't the usage limit; after
+# $MaxAttempts it's marked "couldn't be read", so it doesn't go round for ever
+$script:Attempts = @{}
+$MaxAttempts = 3
+$script:CurrentName = ''
+$script:NextCheck = 0
+$script:WaitingCount = 0
+$script:StartedAt = Now-Ms
 
 function Round {
-    if ((Get-Date) -lt $script:PauseUntil) { return }
     SignIn
+    Load-Config
+    if ($script:Config.paused) {
+        Set-Status 'paused' 'Paused from the desktop manager'
+        return
+    }
+    $forced = [long]$script:Config.checkNow -gt $script:LastCheckNow
+    if ($forced) { $script:LastCheckNow = [long]$script:Config.checkNow; $script:PauseUntil = [DateTime]::MinValue }
+    if ((Get-Date) -lt $script:PauseUntil) {
+        Set-Status 'limit' "Claude's usage limit: carrying on at $('{0:HH:mm}' -f $script:PauseUntil)"
+        return
+    }
     $waiting = @(Get-Waiting)
-    if ($waiting.Count -eq 0) { return }
-    Say "$($waiting.Count) waiting to be read"
+    $script:WaitingCount = $waiting.Count
+    if ($waiting.Count -eq 0) {
+        Set-Status 'idle' 'Nothing waiting'
+        return
+    }
+    $max = [int]$script:Config.maxPerRound
+    if ($max -gt 0 -and $waiting.Count -gt $max) { $waiting = $waiting[0..($max - 1)] }
+    Log-Event 'info' "$($script:WaitingCount) waiting to be processed$(if ($forced) { ' (checked now from the manager)' })"
     foreach ($id in $waiting) {
+        $script:CurrentName = $id
         try { Read-Recipe $id }
         catch {
             $msg = $_.Exception.Message
+            $parts = $msg.Split([char[]]@([char]31), 2)
+            $detail = if ($parts.Count -gt 1) { $parts[1] } else { Describe-Error $_ }
             if ($msg.StartsWith('LIMIT')) {
-                # Claude's usage limit: the rest stay queued; try again in half an hour
-                $script:PauseUntil = (Get-Date).AddMinutes(30)
-                Say "Claude's usage limit reached. The rest stay in the queue; trying again at $('{0:HH:mm}' -f $script:PauseUntil)."
+                # Claude's usage limit: the rest stay queued; try again later
+                $script:PauseUntil = (Get-Date).AddMinutes([int]$script:Config.limitPauseMinutes)
+                Log-Event 'warn' "Claude's usage limit reached. The rest stay in the queue; trying again at $('{0:HH:mm}' -f $script:PauseUntil)." $detail $id
+                Set-Status 'limit' "Claude's usage limit: carrying on at $('{0:HH:mm}' -f $script:PauseUntil)"
                 return
             }
-            Say "  $id : $msg"
+            $why = $parts[0] -replace '^FAIL ', ''
+            $tries = 1 + [int]$script:Attempts[$id]
+            $script:Attempts[$id] = $tries
+            Log-Event 'error' "$($script:CurrentName) : $why (try $tries of $MaxAttempts)" $detail $id $script:CurrentName
+            if ($tries -ge $MaxAttempts) {
+                $script:Attempts.Remove($id)
+                try {
+                    [void](Set-RecipeStatus $id ('"aiStatus":' + (ConvertTo-Json -InputObject "failed: $(Cut $why 200)" -Compress)))
+                    Log-Event 'error' "$($script:CurrentName) : gave up after $MaxAttempts tries; it shows 'Couldn't be read' on the phones" '' $id $script:CurrentName
+                } catch { }
+            }
         }
     }
+    $script:WaitingCount = @(Get-Waiting).Count
+    Set-Status 'idle' $(if ($script:WaitingCount) { "$($script:WaitingCount) still waiting" } else { 'Nothing waiting' })
+}
+
+function Claude-Version {
+    try { return ((& claude --version 2>&1) | Out-String).Trim() } catch { return "couldn't run claude --version: $($_.Exception.Message)" }
 }
 
 if ($Once) {
@@ -261,13 +487,40 @@ if ($Once) {
         Write-Host "Claude Code isn't installed (or isn't on the PATH). See https://claude.com/claude-code"
         exit 1
     }
-    try { Round; Say "Connected to household $Household. All working." }
-    catch { Write-Host "Couldn't reach the household: $($_.Exception.Message)"; exit 1 }
+    try {
+        SignIn
+        $script:ClaudeVersion = Claude-Version
+        Load-Reports
+        Round
+        Say "Connected to household $Household. All working."
+    }
+    catch { Write-Host "Couldn't reach the household: $(Describe-Error $_)"; exit 1 }
     exit 0
 }
 
-Say "Started. Household $Household, checking every 2 minutes."
+try { SignIn; Load-Reports } catch { Say "Couldn't sign in yet: $($_.Exception.Message)" }
+$script:ClaudeVersion = Claude-Version
+Log-Event 'info' "Started on $env:COMPUTERNAME (reader $ReaderVersion, $($script:ClaudeVersion))"
+$lastRound = [DateTime]::MinValue
+$lastBeat = Get-Date
 while ($true) {
-    try { Round } catch { Say "Couldn't check the queue: $($_.Exception.Message) (will try again)" }
-    Start-Sleep -Seconds 120
+    try {
+        Load-Config
+        $every = [math]::Max(1, [int]$script:Config.checkEveryMinutes)
+        $due = ((Get-Date) - $lastRound).TotalMinutes -ge $every -or [long]$script:Config.checkNow -gt $script:LastCheckNow
+        if ($due) {
+            $lastRound = Get-Date
+            $script:NextCheck = [long]([DateTimeOffset]$lastRound.AddMinutes($every)).ToUnixTimeMilliseconds()
+            Round
+        } elseif (((Get-Date) - $lastBeat).TotalSeconds -ge 60 -and $script:Status.Count) {
+            $lastBeat = Get-Date
+            # still here: keep "last seen" fresh for the manager
+            $script:Status.lastSeen = Now-Ms
+            Put-Report 'reader-status' $script:Status
+        }
+    } catch {
+        Log-Event 'error' "Couldn't check the queue (will try again): $($_.Exception.Message)" (Describe-Error $_)
+        Set-Status 'error' "Couldn't check the queue: $($_.Exception.Message)"
+    }
+    Start-Sleep -Seconds 15
 }

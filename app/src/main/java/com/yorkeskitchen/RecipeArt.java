@@ -49,9 +49,19 @@ public class RecipeArt extends Drawable {
 
     /** With {@code load} false, uses the dish photo only if it's already loaded (no waiting). */
     public static Drawable forRecipe(Context c, Recipe r, int maxPx, boolean load) {
-        Bitmap b = load ? Photos.cached(r.dishPhotoPath, maxPx) : Photos.peek(r.dishPhotoPath, maxPx);
+        String path = photoFor(r);
+        Bitmap b = load ? Photos.cached(path, maxPx) : Photos.peek(path, maxPx);
         if (b != null) return new BitmapDrawable(c.getResources(), b);
         return new RecipeArt(r);
+    }
+
+    /**
+     * The picture for a recipe: the dish photo, or while it's still only a photo of the
+     * card waiting to be read, the card itself (drawn art of "Recipe photo" means nothing).
+     */
+    public static String photoFor(Recipe r) {
+        if (r.dishPhotoPath.isEmpty() && r.awaitingPhoto() && !r.photoPath.isEmpty()) return r.photoPath;
+        return r.dishPhotoPath;
     }
 
     @Override

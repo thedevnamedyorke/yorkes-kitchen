@@ -66,7 +66,6 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     // Reads text from recipe photos on the phone, no internet needed
-    implementation("com.google.mlkit:text-recognition:16.0.1")
     // Shows and scans QR codes for moving settings between phones
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     // Keeps the household's phones in sync (free Spark plan)
