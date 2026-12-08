@@ -519,10 +519,9 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
 
     /** True once I've asked to see the results before the others have finished. */
     private boolean seeingResults;
-    /** Which matches are ticked to go on the week (kept as the list redraws). */
-    private final java.util.Set<String> ticked = new java.util.LinkedHashSet<>();
-    private final java.util.Set<String> offered = new java.util.HashSet<>();
-    private int shownMatches = -1;
+    /** What the results list last showed, so it's only redrawn when something changed. */
+    private String shownResults = "";
+    private boolean closing;
 
     /** I've seen every card; the others are still going. Show my matches so far. */
     private void showWaiting() {
@@ -547,15 +546,23 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
     }
 
     private void showResults() {
+        MatchGame g = live.game();
+        // someone added them to the week: that's the end, on every phone
+        if (g.done && !g.addedBy.isEmpty()) {
+            if (!closing) {
+                closing = true;
+                Ui.toast(this, g.addedBy + " added them to this week");
+                finish();
+            }
+            return;
+        }
         List<String> m = live.matches();
-        if (m.size() == shownMatches && stack.findViewWithTag("results") != null) return; // nothing new
-        shownMatches = m.size();
+        List<String> picked = live.picks();
+        String sig = m + "|" + picked + "|" + g.over(live.players());
+        if (sig.equals(shownResults)) return; // nothing new
+        shownResults = sig;
         showCard(null);
         buttons.setVisibility(View.GONE);
-        // the first "target" matches start ticked; ones that turn up later are spares
-        for (String id : m) {
-            if (offered.add(id) && ticked.size() < live.game().target) ticked.add(id);
-        }
         KitchenData d = Store.get(this);
         LinearLayout list = new LinearLayout(this);
         list.setTag("results");
@@ -566,40 +573,42 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
         list.addView(head);
         if (!m.isEmpty()) {
             TextView hint = new TextView(this);
-            hint.setText("Tick the ones to have this week. The rest are spares.");
+            hint.setText(picked.size() + " of " + g.target + " picked for the week. Ticks are shared, so you both see the same list. "
+                    + "To swap in a spare, untick one first.");
             hint.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
             hint.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 8));
             list.addView(hint);
         }
-        MaterialButton add = new MaterialButton(this);
-        Runnable label = () -> add.setText(ticked.isEmpty() ? "Tick some to add" : "Add " + ticked.size() + " to this week");
         for (String id : m) {
             Recipe r = d.recipe(id);
             if (r == null) continue;
             com.google.android.material.checkbox.MaterialCheckBox box = new com.google.android.material.checkbox.MaterialCheckBox(this);
             box.setText(r.name);
             box.setTextSize(19);
-            box.setChecked(ticked.contains(id));
+            box.setChecked(picked.contains(id));
             box.setOnCheckedChangeListener((b, on) -> {
-                if (on) ticked.add(id); else ticked.remove(id);
-                label.run();
+                if (!live.setPicked(id, on)) {
+                    b.setChecked(false);
+                    Ui.toast(this, "You're playing for " + g.target + ". Untick one to swap this in.");
+                }
             });
             list.addView(box);
         }
         if (!m.isEmpty()) {
-            label.run();
+            MaterialButton add = new MaterialButton(this);
+            add.setText(picked.isEmpty() ? "Tick some to add" : "Add " + picked.size() + " to this week");
             LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, Ui.dp(this, 56));
             al.topMargin = Ui.dp(this, 20);
             list.addView(add, al);
             add.setOnClickListener(v -> {
-                if (ticked.isEmpty()) return;
-                int n = live.addMatchesToPlan(new ArrayList<>(ticked));
-                live.finish();
+                if (live.picks().isEmpty()) return;
+                closing = true;
+                int n = live.addPicksToPlan();
                 Ui.toast(this, n == 0 ? "They're already on this week" : "Added " + n + " to this week");
                 finish();
             });
         }
-        if (!live.game().over(live.players())) {
+        if (!g.over(live.players())) {
             TextView still = new TextView(this);
             still.setText("The others are still swiping: more matches may turn up here.");
             still.setPadding(0, Ui.dp(this, 12), 0, 0);
@@ -611,9 +620,7 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
         again.setOnClickListener(v -> {
             live.finish();
             seeingResults = false;
-            ticked.clear();
-            offered.clear();
-            shownMatches = -1;
+            shownResults = "";
             startGame();
         });
         ScrollView sv = new ScrollView(this);

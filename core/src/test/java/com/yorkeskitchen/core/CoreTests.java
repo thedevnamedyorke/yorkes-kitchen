@@ -544,6 +544,20 @@ public final class CoreTests {
         yes(g.over(both), "both through the deck");
         eq(g.deck.size() - 1, g.matches(both).size(), "every card a match but the one Lewis said no to");
 
+        // the shared picks: never more than the target
+        java.util.List<String> picks = g.defaultPicks(both);
+        eq(2, picks.size(), "the first 'target' start ticked");
+        String spare = g.matches(both).get(2);
+        yes(!g.pick(picks, spare, true), "can't go over the target");
+        eq(2, picks.size(), "still two");
+        yes(g.pick(picks, picks.get(0), false), "untick one");
+        yes(g.pick(picks, spare, true), "then swap a spare in");
+        yes(picks.contains(spare) && picks.size() == 2, "swapped");
+        eq(picks, g.picksFromJson(MatchGame.picksJson(g.id, picks)), "picks saved");
+        eq(null, g.picksFromJson(MatchGame.picksJson("another-game", picks)), "picks from another game ignored");
+        g.addedBy = "Emily";
+        eq("Emily", MatchGame.fromJson(g.toJson()).addedBy, "who added them");
+
         Recipe pud = new Recipe(); pud.name = "Eton mess"; pud.cuisine = "Desserts";
         Recipe pud2 = new Recipe(); pud2.name = "Crumble"; pud2.collections.add("Deserts");
         Recipe tea = new Recipe(); tea.name = "Chilli"; tea.cuisine = "Mexican";

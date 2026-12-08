@@ -31,6 +31,8 @@ public final class MatchGame {
     public final List<String> deck = new ArrayList<>();
     /** Ended (the results were taken, or someone stopped it). */
     public boolean done;
+    /** Who added the picks to the week, when that's how it ended. */
+    public String addedBy = "";
     public long startedAt;
 
     /** One person's swipes in one game. */
@@ -129,7 +131,42 @@ public final class MatchGame {
         m.put("deck", new ArrayList<Object>(deck));
         m.put("done", done);
         m.put("startedAt", startedAt);
+        if (!addedBy.isEmpty()) m.put("addedBy", addedBy);
         return Json.write(m);
+    }
+
+    // ---------- the shared picks: which matches go on the week ----------
+
+    /**
+     * The matches that go on the week, the same list on every phone: the first "target"
+     * matches to start with. Anyone can swap one for a spare, but never more than target.
+     */
+    public List<String> defaultPicks(Iterable<Player> all) {
+        List<String> m = matches(all);
+        return new ArrayList<>(m.subList(0, Math.min(target, m.size())));
+    }
+
+    /** Ticks or unticks a match. False (and no change) if it would go over the target. */
+    public boolean pick(List<String> picks, String recipeId, boolean on) {
+        if (!on) return picks.remove(recipeId) || true;
+        if (picks.contains(recipeId)) return true;
+        if (picks.size() >= target) return false;
+        picks.add(recipeId);
+        return true;
+    }
+
+    public static String picksJson(String gameId, List<String> picks) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("game", gameId);
+        m.put("picks", new ArrayList<Object>(picks));
+        return Json.write(m);
+    }
+
+    /** The picks in this piece, or null if they're for a different game. */
+    public List<String> picksFromJson(String json) {
+        Map<String, Object> m = Json.obj(Json.parse(json));
+        if (!id.equals(Json.str(m, "game", ""))) return null;
+        return Json.strings(m, "picks");
     }
 
     public static MatchGame fromJson(String json) {
@@ -141,6 +178,7 @@ public final class MatchGame {
         g.target = Json.integer(m, "target", 4);
         g.done = Json.bool(m, "done", false);
         g.startedAt = Json.lng(m, "startedAt", 0);
+        g.addedBy = Json.str(m, "addedBy", "");
         Object deck = m.get("deck");
         if (deck instanceof List) for (Object o : (List<?>) deck) g.deck.add(String.valueOf(o));
         return g;

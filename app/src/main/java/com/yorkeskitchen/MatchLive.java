@@ -31,6 +31,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Through the household sync ("state" collection):
  *   match            the game: deck, how many matches we're after, who started it
  *   match-PLAYERID   one player's swipes; each phone only ever writes its own
+ *   match-picks      which matches go on the week: one list, shared by every phone
  *
  * Everything else (what counts as a match, when it's over) is the tested rules in
  * core/MatchGame. Screens listen with {@link #listen}; when a new match appears this
@@ -39,6 +40,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class MatchLive {
     public static final String PREFIX = "match";
     private static final String GAME = "match";
+    private static final String PICKS = "match-picks";
+    /** Which matches go on the week, as every phone sees it; null until someone sets them. */
+    private List<String> picks;
     private static final String CHANNEL = "match";
     private static final int NOTIFY_ID = 4200;
 
@@ -120,11 +124,30 @@ public final class MatchLive {
         return game == null ? new ArrayList<>() : game.matches(players());
     }
 
+    /** The shared picks; the first "target" matches until someone changes them. */
+    public List<String> picks() {
+        if (game == null) return new ArrayList<>();
+        if (picks == null) return game.defaultPicks(players());
+        return new ArrayList<>(picks);
+    }
+
+    /** Ticks or unticks a match for everyone. False if that would be more than the target. */
+    public boolean setPicked(String recipeId, boolean on) {
+        if (game == null) return false;
+        List<String> p = picks();
+        if (!game.pick(p, recipeId, on)) return false;
+        picks = p;
+        Sync.get(app).putMatchPiece(PICKS, MatchGame.picksJson(game.id, p));
+        changed();
+        return true;
+    }
+
     // ---------- playing ----------
 
     public void start(List<Recipe> pool, int target) {
         game = MatchGame.start(pool, target, new Random(), myId(), myName(), System.currentTimeMillis());
         announced.clear();
+        picks = null;
         MatchGame.Player me = me();
         me.likes.clear();
         me.nopes.clear();
@@ -157,15 +180,22 @@ public final class MatchLive {
 
     /** Ends the game for everyone (after taking the results, or to stop it). */
     public void finish() {
+        finish("");
+    }
+
+    /** Ends it; {@code addedBy} is set when the picks were added to the week. */
+    public void finish(String addedBy) {
         if (game == null) return;
         game.done = true;
+        game.addedBy = addedBy;
         Sync.get(app).putMatchPiece(GAME, game.toJson());
         cancelNotification();
         changed();
     }
 
-    /** Adds these matches to this week's plan. Returns how many were added. */
-    public int addMatchesToPlan(List<String> chosen) {
+    /** Adds the shared picks to this week's plan and ends the game. Returns how many were added. */
+    public int addPicksToPlan() {
+        List<String> chosen = picks();
         com.yorkeskitchen.core.KitchenData d = Store.get(app);
         if (d.plan == null) {
             d.plan = new com.yorkeskitchen.core.WeekPlan();
@@ -181,6 +211,7 @@ public final class MatchLive {
             n++;
         }
         Store.save(app);
+        finish(myName().isEmpty() ? "someone" : myName());
         return n;
     }
 
@@ -193,13 +224,16 @@ public final class MatchLive {
                 MatchGame g = MatchGame.fromJson(json);
                 boolean isNew = game == null || !game.id.equals(g.id);
                 game = g;
-                if (isNew) announced.clear();
+                if (isNew) { announced.clear(); picks = null; }
                 // someone else started a game: ask this phone to join
                 if (!g.done && !g.by.equals(myId()) && !g.id.equals(joinNotifiedFor) && !me().swiped(firstCard())
                         && System.currentTimeMillis() - g.startedAt < 6 * 3600_000L) {
                     joinNotifiedFor = g.id;
                     if (listeners.isEmpty()) notifyJoin(g);
                 }
+            } else if (PICKS.equals(id)) {
+                List<String> p = json == null || game == null ? null : game.picksFromJson(json);
+                if (p != null) picks = p;
             } else {
                 String player = id.substring(PREFIX.length() + 1);
                 if (player.equals(myId()) && players.containsKey(player)) return; // my own, already here
