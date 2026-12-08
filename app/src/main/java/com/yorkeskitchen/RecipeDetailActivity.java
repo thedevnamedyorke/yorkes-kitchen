@@ -73,10 +73,20 @@ public class RecipeDetailActivity extends BaseActivity {
             checkText.setText("✨ Read by Claude. Give it a quick look against the card.");
         } else if (recipe.aiStatus.startsWith("failed")) {
             checkText.setText("Claude couldn't read this one (" + recipe.aiStatus.replaceFirst("^failed:\\s*", "")
-                    + "). This is the phone's reading: fix anything that's wrong.");
+                    + "). This is the phone's reading: fix anything that's wrong, or try Claude again.");
         } else {
             checkText.setText("Not checked yet. It was read from a photo, so look over the ingredients and method against the card.");
         }
+        // Claude couldn't read it (e.g. the usage limit ran out): put it back in the laptop's queue
+        View retry = findViewById(R.id.to_check_retry);
+        retry.setVisibility(recipe.aiStatus.startsWith("failed") ? View.VISIBLE : View.GONE);
+        retry.setOnClickListener(v -> {
+            ClaudeQueue.queue(recipe);
+            Store.save(this);
+            ClaudeQueue.showQueued(this);
+            Ui.toast(this, "Back in the queue: the laptop reads it next time it can");
+            bind(Store.get(this));
+        });
         findViewById(R.id.to_check_edit).setOnClickListener(v -> startActivity(
                 new Intent(this, RecipeEditActivity.class).putExtra(RecipeEditActivity.EXTRA_ID, recipe.id)));
         findViewById(R.id.to_check_ok).setOnClickListener(v -> {

@@ -128,6 +128,10 @@ function Put-Json($path, $json) {
         -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null
 }
 
+# A recipe to read: waiting, or one that failed only because Claude's usage limit was
+# reached (those go back in the queue by themselves)
+$QueuedStatus = '"aiStatus":"(?:waiting|failed: [^"]*(?:limit|rate|overloaded)[^"]*)"'
+
 # Ids of recipes waiting for Claude
 function Get-Waiting {
     $ids = @()
@@ -136,7 +140,7 @@ function Get-Waiting {
         $url = "$Base/recipes?pageSize=300" + $(if ($page) { "&pageToken=$page" } else { '' })
         $r = Invoke-RestMethod -Uri $url -Headers (Headers)
         foreach ($d in @($r.documents)) {
-            if ($d -and $d.fields.json.stringValue -like '*"aiStatus":"waiting"*') {
+            if ($d -and $d.fields.json.stringValue -match $QueuedStatus) {
                 $ids += ($d.name -split '/')[-1]
             }
         }
@@ -193,8 +197,17 @@ function Read-Recipe($id) {
         Pop-Location
         $text = ($out | Out-String)
         if (-not $text.Trim()) { throw "Claude Code didn't run (is it installed and signed in? try 'claude' in a terminal)" }
+        $limit = '(?i)usage limit|limit reached|rate limit|overloaded'
+        if ($text.IndexOf('{') -lt 0) {
+            # out of usage for now: leave it in the queue and stop until later
+            if ($text -match $limit) { throw "LIMIT $($text.Trim())" }
+            throw "Claude Code said: $($text.Trim())"
+        }
         $reply = $text.Substring($text.IndexOf('{')) | ConvertFrom-Json
-        if ($reply.is_error) { $status = "failed: Claude Code said $($reply.result)" }
+        if ($reply.is_error) {
+            if ("$($reply.result)" -match $limit) { throw "LIMIT $($reply.result)" }
+            $status = "failed: Claude Code said $($reply.result)"
+        }
         else { $answer = "$($reply.result)" }
     } finally {
         Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
@@ -202,25 +215,40 @@ function Read-Recipe($id) {
 
     # read the recipe again just before saving, in case a phone changed it meanwhile
     $json = Get-Json "recipes/$id"
-    if (-not $json -or $json -notlike '*"aiStatus":"waiting"*') { return }
+    if (-not $json -or $json -notmatch $QueuedStatus) { return }
     if ($status -eq 'read') {
         $answerJson = ConvertTo-Json -InputObject $answer -Compress
-        $new = $json.Replace('"aiStatus":"waiting"', '"aiStatus":"read","aiResult":' + $answerJson)
+        $with = '"aiStatus":"read","aiResult":' + $answerJson
     } else {
-        $new = $json.Replace('"aiStatus":"waiting"', '"aiStatus":' + (ConvertTo-Json -InputObject $status -Compress))
+        $with = '"aiStatus":' + (ConvertTo-Json -InputObject $status -Compress)
     }
+    # swap the status for the result, once ('$' doubled: it's special in a replacement)
+    $new = ([regex]$QueuedStatus).Replace($json, $with.Replace('$', '$$'), 1)
     Put-Json "recipes/$id" $new
     $name = if ($json -match '"name":"((?:[^"\\]|\\.)*)"') { $Matches[1] } else { $id }
     Say "  $name : $status"
 }
 
+$script:PauseUntil = [DateTime]::MinValue
+
 function Round {
+    if ((Get-Date) -lt $script:PauseUntil) { return }
     SignIn
     $waiting = @(Get-Waiting)
     if ($waiting.Count -eq 0) { return }
     Say "$($waiting.Count) waiting to be read"
     foreach ($id in $waiting) {
-        try { Read-Recipe $id } catch { Say "  $id : $($_.Exception.Message)" }
+        try { Read-Recipe $id }
+        catch {
+            $msg = $_.Exception.Message
+            if ($msg.StartsWith('LIMIT')) {
+                # Claude's usage limit: the rest stay queued; try again in half an hour
+                $script:PauseUntil = (Get-Date).AddMinutes(30)
+                Say "Claude's usage limit reached. The rest stay in the queue; trying again at $('{0:HH:mm}' -f $script:PauseUntil)."
+                return
+            }
+            Say "  $id : $msg"
+        }
     }
 }
 
