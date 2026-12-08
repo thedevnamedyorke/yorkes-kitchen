@@ -12,10 +12,11 @@ import java.util.Set;
 /**
  * Swipe to match: a live game between the phones in a household.
  *
- * One phone starts a game: a shuffled deck of recipes and how many meals you're after.
- * Everyone swipes through the same deck on their own phone: right for "yes please",
- * left for "not this week". A recipe everyone has swiped right on is a match. The game
- * is over when there are enough matches, or everyone has seen every card.
+ * One phone starts a game: a deck of recipes and how many meals you're after.
+ * Everyone swipes through the same recipes, each phone in its own random order: right
+ * for "yes please", left for "not this week". A recipe everyone has swiped right on is
+ * a match. Everyone plays to the end of the deck; then you pick which matches go on the
+ * week (the first "target" of them ticked to start with), so there are spares to swap in.
  *
  * The game and each player's swipes are separate pieces (each phone only ever writes
  * its own), so two people swiping at once never overwrite each other. This class is
@@ -25,7 +26,7 @@ public final class MatchGame {
     public String id = Ids.newId();
     /** Who started it: their player id and name. */
     public String by = "", byName = "";
-    /** How many matches we're after. */
+    /** How many meals we're after: that many matches are ticked on the results to start with. */
     public int target = 4;
     public final List<String> deck = new ArrayList<>();
     /** Ended (the results were taken, or someone stopped it). */
@@ -47,7 +48,7 @@ public final class MatchGame {
         }
     }
 
-    /** A new game from these recipes, in a random order, for this player. */
+    /** A new game from these recipes (puddings left out: it's for main meals), for this player. */
     public static MatchGame start(List<Recipe> pool, int target, Random random, String playerId, String name, long now) {
         MatchGame g = new MatchGame();
         g.by = playerId;
@@ -56,8 +57,15 @@ public final class MatchGame {
         g.startedAt = now;
         List<Recipe> shuffled = new ArrayList<>(pool);
         Collections.shuffle(shuffled, random);
-        for (Recipe r : shuffled) g.deck.add(r.id);
+        for (Recipe r : shuffled) if (!isPudding(r)) g.deck.add(r.id);
         return g;
+    }
+
+    /** A dessert: its cuisine, main ingredient or a collection says so ("Desserts", "Puddings"…). */
+    public static boolean isPudding(Recipe r) {
+        StringBuilder sb = new StringBuilder(r.cuisine).append(' ').append(r.protein);
+        for (String c : r.collections) sb.append(' ').append(c);
+        return sb.toString().toLowerCase(java.util.Locale.ROOT).matches(".*\\b(desserts?|deserts?|puddings?|sweets?|cakes?|bakes?)\\b.*");
     }
 
     /** The players actually in this game (a swipe sheet from an older game doesn't count). */
@@ -80,9 +88,16 @@ public final class MatchGame {
         return out;
     }
 
+    /** This player's order of the deck: shuffled, the same every time for them, different for each player. */
+    public List<String> orderFor(String playerId) {
+        List<String> order = new ArrayList<>(deck);
+        Collections.shuffle(order, new Random((id + "/" + playerId).hashCode()));
+        return order;
+    }
+
     /** The next card for this player, or null when they've seen them all. */
     public String next(Player me) {
-        for (String r : deck) if (!me.swiped(r)) return r;
+        for (String r : orderFor(me.id)) if (!me.swiped(r)) return r;
         return null;
     }
 
@@ -94,11 +109,10 @@ public final class MatchGame {
         return true;
     }
 
-    /** Enough matches, or everyone (at least two) has been through the whole deck. */
+    /** Everyone (at least two) has been through the whole deck, or the game was ended. */
     public boolean over(Iterable<Player> all) {
         if (done) return true;
         List<Player> ps = players(all);
-        if (matches(ps).size() >= target) return true;
         if (ps.size() < 2) return false;
         for (Player p : ps) if (p.seen() < deck.size()) return false;
         return true;

@@ -522,10 +522,13 @@ public final class CoreTests {
         java.util.List<MatchGame.Player> both = java.util.List.of(lewis, emily);
         String a = g.deck.get(0), b = g.deck.get(1), c = g.deck.get(2);
 
-        eq(a, g.next(lewis), "first card");
+        yes(!g.orderFor("lewis-phone").equals(g.orderFor("emily-phone")), "each phone has its own order");
+        eq(g.orderFor("lewis-phone"), g.orderFor("lewis-phone"), "the same order every time");
+        eq(new java.util.HashSet<>(g.deck), new java.util.HashSet<>(g.orderFor("emily-phone")), "but the same cards");
+        String first = g.next(lewis);
+        eq(g.orderFor("lewis-phone").get(0), first, "first card in my order");
         yes(g.swipe(lewis, a, true), "swiped");
         yes(!g.swipe(lewis, a, false), "only once per card");
-        eq(b, g.next(lewis), "then the next");
         eq(0, g.matches(both).size(), "no match until both say yes");
         yes(!g.over(both), "not over: Emily hasn't joined");
         g.swipe(emily, a, true);
@@ -533,7 +536,19 @@ public final class CoreTests {
         g.swipe(lewis, b, false); g.swipe(emily, b, true);
         eq(1, g.matches(both).size(), "one no means no match");
         g.swipe(lewis, c, true); g.swipe(emily, c, true);
-        yes(g.over(both), "two matches: done");
+        eq(2, g.matches(both).size(), "two matches");
+        yes(!g.over(both), "not over at the target: everyone plays to the end");
+        for (String r : g.deck) { g.swipe(lewis, r, true); }
+        yes(!g.over(both), "one finished, the other still going");
+        for (String r : g.deck) { g.swipe(emily, r, true); }
+        yes(g.over(both), "both through the deck");
+        eq(g.deck.size() - 1, g.matches(both).size(), "every card a match but the one Lewis said no to");
+
+        Recipe pud = new Recipe(); pud.name = "Eton mess"; pud.cuisine = "Desserts";
+        Recipe pud2 = new Recipe(); pud2.name = "Crumble"; pud2.collections.add("Deserts");
+        Recipe tea = new Recipe(); tea.name = "Chilli"; tea.cuisine = "Mexican";
+        MatchGame noPuds = MatchGame.start(java.util.List.of(pud, pud2, tea), 2, new java.util.Random(1), "x", "X", 0);
+        eq(java.util.List.of(tea.id), noPuds.deck, "desserts left out");
 
         // an old swipe sheet doesn't count in a new game
         MatchGame next = MatchGame.start(d.recipes, 3, new java.util.Random(5), "emily-phone", "Emily", 2000);

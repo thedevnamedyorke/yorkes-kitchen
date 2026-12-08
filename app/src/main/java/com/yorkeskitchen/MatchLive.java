@@ -164,15 +164,15 @@ public final class MatchLive {
         changed();
     }
 
-    /** Adds the matches to this week's plan. Returns how many were added. */
-    public int addMatchesToPlan() {
+    /** Adds these matches to this week's plan. Returns how many were added. */
+    public int addMatchesToPlan(List<String> chosen) {
         com.yorkeskitchen.core.KitchenData d = Store.get(app);
         if (d.plan == null) {
             d.plan = new com.yorkeskitchen.core.WeekPlan();
             d.plan.createdOn = java.time.LocalDate.now().toString();
         }
         int n = 0;
-        for (String id : matches()) {
+        for (String id : chosen) {
             if (d.recipe(id) == null) continue;
             boolean already = false;
             for (com.yorkeskitchen.core.PlannedMeal m : d.plan.meals) already |= m.recipeId.equals(id);
