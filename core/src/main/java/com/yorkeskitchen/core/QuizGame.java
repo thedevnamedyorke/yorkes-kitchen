@@ -287,6 +287,87 @@ public final class QuizGame {
             new Question("q252", "Food you were fussy about as a kid?", "Vegetables", "Fish", "Anything green", "Nothing"),
             new Question("q253", "Food you've learnt to love?", "Olives", "Mushrooms", "Spicy food", "Coffee"));
 
+    // ---------- made-up questions: thousands more ----------
+
+    /** Foods for "love it or hate it?" */
+    static final List<String> FOODS = List.of("Olives", "Mushrooms", "Blue cheese", "Anchovies", "Marmite", "Coriander",
+            "Beetroot", "Sprouts", "Liver", "Black pudding", "Sushi", "Oysters", "Prawns", "Tofu", "Aubergine", "Courgette",
+            "Celery", "Cauliflower", "Broccoli", "Kale", "Spinach", "Avocado", "Pineapple", "Coconut", "Raisins", "Mango",
+            "Grapefruit", "Rhubarb", "Gherkins", "Capers", "Pickled onions", "Horseradish", "Mint sauce", "Brown sauce",
+            "Mayonnaise", "Salad cream", "Hummus", "Halloumi", "Feta", "Goat's cheese", "Brie", "Stilton", "Cottage cheese",
+            "Rice pudding", "Semolina", "Custard", "Jelly", "Trifle", "Christmas pudding", "Fruit cake", "Marzipan",
+            "Liquorice", "Dark chocolate", "White chocolate", "Turkish delight", "Candy floss", "Peanut butter", "Nutella",
+            "Baked beans", "Tinned spaghetti", "Spam", "Corned beef", "Sardines", "Mackerel", "Smoked salmon", "Tuna",
+            "Crab", "Mussels", "Squid", "Lamb", "Duck", "Venison", "Chorizo", "Salami", "Pâté", "Scotch eggs", "Pork pies",
+            "Haggis", "Chilli", "Wasabi", "Jalapeños", "Garlic", "Raw onion", "Radishes", "Watercress", "Rocket",
+            "Sweet potato", "Parsnips", "Swede", "Cabbage", "Sauerkraut", "Kimchi", "Pesto", "Quinoa", "Couscous", "Lentils",
+            "Chickpeas", "Porridge", "Muesli", "Bran flakes", "Crumpets", "Croissants", "Bagels", "Sourdough", "Pitta bread",
+            "Kippers", "Eggs Benedict", "Poached eggs", "Fried bread", "Bubble & squeak", "Yorkshire puddings",
+            "Cauliflower cheese", "Mushy peas", "Curry sauce", "Gravy", "Cranberry sauce", "Bread sauce", "Stuffing",
+            "Pigs in blankets", "Mince pies", "Hot cross buns", "Doughnuts", "Cheesecake", "Tiramisu", "Banoffee pie",
+            "Key lime pie", "Lemon tart", "Eton mess", "Pavlova", "Sticky toffee pudding", "Bread & butter pudding");
+
+    /** Dishes for "would you rather eat…?" */
+    static final List<String> DISHES = List.of("pizza", "a curry", "a roast dinner", "fish & chips", "a burger", "pasta",
+            "a Chinese takeaway", "tacos", "sushi", "a full English", "a kebab", "a stir fry", "lasagne", "a steak",
+            "a pie & mash", "a jacket potato", "a ramen bowl", "a Thai green curry", "a chilli con carne", "fajitas",
+            "a Sunday roast chicken", "sausage & mash", "a shepherd's pie", "spaghetti bolognese", "a risotto",
+            "a club sandwich", "a toastie", "beans on toast", "a bacon sandwich", "pancakes", "a salad", "soup & bread",
+            "a paella", "a pad thai", "nachos", "a hot dog", "chicken nuggets", "a ploughman's", "a cheese board",
+            "a carbonara", "a mac & cheese", "a fish pie", "a cottage pie", "a toad in the hole", "a fry-up", "a falafel wrap",
+            "a poke bowl", "a meze platter", "dim sum", "a katsu curry", "a biryani", "a tikka masala", "a doner",
+            "a gourmet burger", "a hog roast roll", "an omelette", "a quiche", "a Cornish pasty", "a sausage roll",
+            "a steak bake", "a chicken wrap", "a halloumi burger", "a veggie chilli", "a bean burger");
+
+    /**
+     * Makes up a question from its id: "rate:Olives", "wyr:pizza|a curry",
+     * "pick:Bean chilli|Fish pie" (two of your recipes) or "rrate:Bean chilli".
+     */
+    public static Question made(String id) {
+        int colon = id.indexOf(':');
+        if (colon < 0) return null;
+        String kind = id.substring(0, colon), rest = id.substring(colon + 1);
+        String[] two = rest.split("\\|", 2);
+        switch (kind) {
+            case "rate": return new Question(id, rest + ": love it or hate it?", "Love it", "It's fine", "Can't stand it");
+            case "wyr": return two.length == 2 ? new Question(id, "Would you rather eat " + two[0] + " or " + two[1] + "?",
+                    capital(two[0]), capital(two[1])) : null;
+            case "pick": return two.length == 2 ? new Question(id, "Which would you rather have tonight?", two[0], two[1]) : null;
+            case "rrate": return new Question(id, rest + ": how good is it?", "One of the best", "Good", "It's fine", "Not again");
+            default: return null;
+        }
+    }
+
+    private static String capital(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /** A random made-up question, or null if this kind can't be made (not enough recipes). */
+    static String makeOne(Random random, List<String> recipes) {
+        int kind = random.nextInt(recipes.size() >= 2 ? 5 : 2);
+        switch (kind) {
+            case 0: return "rate:" + FOODS.get(random.nextInt(FOODS.size()));
+            case 1: {
+                int a = random.nextInt(DISHES.size()), b = random.nextInt(DISHES.size() - 1);
+                if (b >= a) b++;
+                return "wyr:" + DISHES.get(a) + "|" + DISHES.get(b);
+            }
+            case 2:
+            case 3: {
+                int a = random.nextInt(recipes.size()), b = random.nextInt(recipes.size() - 1);
+                if (b >= a) b++;
+                return "pick:" + recipes.get(a) + "|" + recipes.get(b);
+            }
+            default: return "rrate:" + recipes.get(random.nextInt(recipes.size()));
+        }
+    }
+
+    /** This game's question for an id: a written one, or a made-up one. */
+    public Question q(String id) {
+        Question q = question(id);
+        return q != null ? q : made(id);
+    }
+
     public static Question question(String id) {
         for (Question q : BANK) if (q.id.equals(id)) return q;
         return null;
@@ -314,6 +395,15 @@ public final class QuizGame {
      */
     public static QuizGame start(Random random, int count, String byId, String byName, long now,
                                  java.util.Set<String> asked) {
+        return start(random, count, byId, byName, now, asked, List.of());
+    }
+
+    /**
+     * A new game: about half written questions, half made up (foods, "would you rather",
+     * and your own {@code recipes} by name), none asked before if it can be helped.
+     */
+    public static QuizGame start(Random random, int count, String byId, String byName, long now,
+                                 java.util.Set<String> asked, List<String> recipes) {
         QuizGame g = new QuizGame();
         g.by = byId;
         g.byName = byName == null ? "" : byName;
@@ -323,7 +413,19 @@ public final class QuizGame {
         Collections.shuffle(fresh, random);
         Collections.shuffle(used, random);
         fresh.addAll(used); // only reached once the fresh ones run out
-        for (int i = 0; i < Math.min(count, fresh.size()); i++) g.questions.add(fresh.get(i).id);
+        int written = 0;
+        for (int i = 0; i < count; i++) {
+            String id = null;
+            if (random.nextBoolean()) {
+                for (int tries = 0; tries < 40 && id == null; tries++) {
+                    String m = makeOne(random, recipes);
+                    if (!asked.contains(m) && !g.questions.contains(m)) id = m;
+                }
+            }
+            if (id == null && written < fresh.size()) id = fresh.get(written++).id;
+            if (id == null) id = makeOne(random, recipes); // run out of everything: very unlikely
+            g.questions.add(id);
+        }
         return g;
     }
 
@@ -332,7 +434,9 @@ public final class QuizGame {
      * {@code needed} unasked ones remain, then it starts again from empty.
      */
     public static java.util.Set<String> stillAsked(java.util.Set<String> asked, int needed) {
-        return BANK.size() - asked.size() < needed ? new java.util.HashSet<>() : asked;
+        int writtenAsked = 0;
+        for (String id : asked) if (question(id) != null) writtenAsked++;
+        return BANK.size() - writtenAsked < needed ? new java.util.HashSet<>() : asked;
     }
 
     /** One player's answers: for themselves, and their guesses of the other's. */
@@ -377,7 +481,7 @@ public final class QuizGame {
 
     /** Records an answer and a guess. False if it's not their game or the question isn't in it. */
     public boolean answer(Player p, String qid, int mine, int guess) {
-        Question q = question(qid);
+        Question q = q(qid);
         if (done || q == null || !questions.contains(qid) || !p.game.equals(id)) return false;
         if (mine < 0 || mine >= q.options.size() || guess < 0 || guess >= q.options.size()) return false;
         p.mine.put(qid, mine);

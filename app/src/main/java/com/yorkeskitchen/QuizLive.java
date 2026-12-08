@@ -65,7 +65,6 @@ public final class QuizLive {
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, ListenerRegistration> watching = new HashMap<>();
     private String code = "";
-    private String announcedFor = "";
 
     private QuizLive(Context app) {
         this.app = app;
@@ -120,7 +119,12 @@ public final class QuizLive {
 
     public void start(int questions) {
         asked = new java.util.LinkedHashSet<>(QuizGame.stillAsked(asked, questions));
-        game = QuizGame.start(new Random(), questions, myId(), myName(), System.currentTimeMillis(), asked);
+        // your own recipes make questions too ("Which would you rather have tonight?")
+        List<String> recipes = new ArrayList<>();
+        for (com.yorkeskitchen.core.Recipe r : Store.get(app).recipes) {
+            if (!r.awaitingPhoto() && !r.isPudding() && !r.name.isEmpty()) recipes.add(r.name.replace('|', '/'));
+        }
+        game = QuizGame.start(new Random(), questions, myId(), myName(), System.currentTimeMillis(), asked, recipes);
         asked.addAll(game.questions);
         put(HISTORY, QuizGame.historyJson(history, asked));
         QuizGame.Player me = me();
@@ -174,6 +178,7 @@ public final class QuizLive {
         changed();
     }
 
+
     /** Clears the all-time scores. */
     public void resetScores() {
         history = new ArrayList<>();
@@ -212,9 +217,8 @@ public final class QuizLive {
                 QuizGame g = QuizGame.fromJson(json);
                 game = g;
                 watchPlayers();
-                if (!g.done && !g.recorded && !g.isPlayer(myId()) && g.canJoin(myId())
-                        && !g.id.equals(announcedFor) && System.currentTimeMillis() - g.startedAt < 6 * 3600_000L) {
-                    announcedFor = g.id;
+                if (g.done || g.recorded || g.isPlayer(myId())) cancelNotification();
+                else if (g.canJoin(myId()) && Invites.firstTime(app, "quiz", g.id, g.startedAt)) {
                     if (listeners.isEmpty()) notifyStarted(g);
                 }
                 recordIfOver();

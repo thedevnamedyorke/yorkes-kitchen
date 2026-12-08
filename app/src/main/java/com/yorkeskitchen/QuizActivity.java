@@ -273,7 +273,7 @@ public class QuizActivity extends BaseActivity implements QuizLive.Listener {
 
     private void question(QuizGame g, int index, QuizGame.Player other) {
         String qid = g.questions.get(index);
-        QuizGame.Question q = QuizGame.question(qid);
+        QuizGame.Question q = g.q(qid);
         if (q == null) return;
         if (!qid.equals(onScreen)) {
             onScreen = qid;
@@ -380,7 +380,7 @@ public class QuizActivity extends BaseActivity implements QuizLive.Listener {
 
         page.addView(space(16));
         for (String qid : g.questions) {
-            QuizGame.Question q = QuizGame.question(qid);
+            QuizGame.Question q = g.q(qid);
             if (q == null) continue;
             int m = mine.mine.get(qid), t = other.mine.get(qid);
             int mg = mine.guess.get(qid), tg = other.guess.get(qid);

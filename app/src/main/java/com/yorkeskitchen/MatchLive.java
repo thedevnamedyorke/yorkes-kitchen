@@ -67,7 +67,6 @@ public final class MatchLive {
     private final Map<String, MatchGame.Player> players = new LinkedHashMap<>();
     private final Set<String> announced = new HashSet<>();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
-    private String joinNotifiedFor = "";
 
     private MatchLive(Context app) {
         this.app = app;
@@ -244,9 +243,9 @@ public final class MatchLive {
                 game = g;
                 if (isNew) { announced.clear(); picks = null; }
                 // someone else started a game: ask this phone to join
-                if (!g.done && !g.by.equals(myId()) && !g.id.equals(joinNotifiedFor) && !me().swiped(firstCard())
-                        && System.currentTimeMillis() - g.startedAt < 6 * 3600_000L) {
-                    joinNotifiedFor = g.id;
+                if (g.done) cancelNotification();
+                else if (!g.by.equals(myId()) && !me().swiped(firstCard())
+                        && Invites.firstTime(app, "match", g.id, g.startedAt)) {
                     if (listeners.isEmpty()) notifyJoin(g);
                 }
             } else if (PICKS.equals(id)) {

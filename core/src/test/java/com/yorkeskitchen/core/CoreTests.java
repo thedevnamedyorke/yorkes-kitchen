@@ -735,8 +735,32 @@ public final class CoreTests {
             for (String q : next.questions) yes(asked.add(q), "no repeats until they've all been asked: " + q);
         }
         java.util.Set<String> kept = QuizGame.stillAsked(asked, 15);
-        yes(kept.isEmpty() || QuizGame.BANK.size() - kept.size() >= 15, "starts again when they run out");
+        long writtenKept = kept.stream().filter(q -> QuizGame.question(q) != null).count();
+        yes(kept.isEmpty() || QuizGame.BANK.size() - writtenKept >= 15, "starts again when they run out");
         eq(asked, QuizGame.askedFromJson(QuizGame.historyJson(java.util.List.of(), asked)), "asked questions kept");
+
+        QuizGame.Question rate = QuizGame.made("rate:Olives");
+        eq("Olives: love it or hate it?", rate.text, "made: love or hate");
+        QuizGame.Question wyr = QuizGame.made("wyr:pizza|a curry");
+        eq(java.util.List.of("Pizza", "A curry"), wyr.options, "made: would you rather");
+        QuizGame.Question pick = QuizGame.made("pick:Bean Chilli|Fish Pie");
+        eq(java.util.List.of("Bean Chilli", "Fish Pie"), pick.options, "made: your recipes");
+        yes(QuizGame.made("nonsense") == null && QuizGame.made("wyr:only one") == null, "bad ids aren't questions");
+        java.util.List<String> mine = java.util.List.of("Bean Chilli", "Fish Pie", "Lentil Dhal", "Pad Thai");
+        QuizGame big = QuizGame.start(new java.util.Random(3), 15, "a", "Alex", 0, new java.util.HashSet<>(), mine);
+        eq(15, big.questions.size(), "fifteen");
+        eq(15, new java.util.HashSet<>(big.questions).size(), "all different");
+        boolean anyMade = false, anyRecipe = false;
+        for (String q : big.questions) {
+            yes(big.q(q) != null, "every question can be shown: " + q);
+            anyMade |= QuizGame.question(q) == null;
+            anyRecipe |= q.startsWith("pick:") || q.startsWith("rrate:");
+        }
+        yes(anyMade, "some made-up questions");
+        yes(anyRecipe, "some about your recipes");
+        QuizGame.Player pa = new QuizGame.Player(); pa.game = big.id;
+        String madeQ = big.questions.stream().filter(q -> QuizGame.question(q) == null).findFirst().get();
+        yes(big.answer(pa, madeQ, 0, 1), "made-up questions can be answered");
     }
 
     static void suggestions() {
