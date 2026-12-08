@@ -20,6 +20,14 @@ public abstract class BaseActivity extends AppCompatActivity {
         super.onResume();
         // check in with the household for the desktop manager (every few minutes at most)
         DeviceReport.opened(this);
+        // news about ideas you've suggested shows over this screen
+        Ideas.shown(this);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        Ideas.hidden(this);
         // the theme was changed on another screen: redraw this one in the new colours
         if (themeUsed != Themes.index(this)) recreate();
     }

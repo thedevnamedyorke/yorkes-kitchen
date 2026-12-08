@@ -477,7 +477,7 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
     }
 
     /** Bits of colour falling and spinning, for a few seconds. */
-    private static final class Confetti extends View {
+    static final class Confetti extends View {
         private final float[][] bits = new float[90][6]; // x, y, speed, spin, angle, colour
         private final int[] colours = {0xFFFF7A3D, 0xFFFFD23D, 0xFF2BB673, 0xFF2E86FF, 0xFFF107A3, 0xFFFFFFFF};
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);

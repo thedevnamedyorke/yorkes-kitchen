@@ -191,6 +191,10 @@ public class SettingsActivity extends ListActivity {
         rows.add(Row.item("Import from a file", "A settings or everything file", "", () ->
                 openFile.launch(new String[]{"application/json", "application/octet-stream", "text/plain", "*/*"})));
 
+        rows.add(Row.header("Ideas"));
+        rows.add(Row.item("Suggest a feature", "Send Lewis an idea; you'll hear back on this phone", "",
+                () -> startActivity(new Intent(this, IdeasActivity.class))));
+
         rows.add(Row.header("About"));
         rows.add(Row.item("Yorke's Kitchen", "Version " + versionName() + " · tap to check for updates", "",
                 () -> Updates.check(this, true)));

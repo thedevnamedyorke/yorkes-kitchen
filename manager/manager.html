@@ -135,7 +135,7 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.style.opacity = 
 const J = s => { try { return JSON.parse(s); } catch { return null; } };
 
 // ---------- the manager's own settings (this computer only) ----------
-const PAGES = ['Overview', 'Processing', 'Devices', 'Metrics', 'Recipes', 'This week', 'Kitchen', 'History', 'Settings', 'Households'];
+const PAGES = ['Overview', 'Ideas', 'Processing', 'Devices', 'Metrics', 'Recipes', 'This week', 'Kitchen', 'History', 'Settings', 'Households'];
 const ACCENTS = {Ember: '#FF8A50', Raspberry: '#E0447A', Ocean: '#2F8FD8', Forest: '#3FA66A', Sunset: '#F2A33A', Midnight: '#7C6CF0', Slate: '#8A9BB0'};
 const DEFAULTS = {mode: 'dark', accent: 'Ember', density: 'comfortable', fontSize: 15, refresh: 20, startPage: 'Overview',
   relative: true, confirmDeletes: true, hidden: [], logLevel: 'all', logLimit: 100, onlineMinutes: 3};
@@ -230,7 +230,7 @@ $('#hh').onchange = e => { if (e.target.value === '+') { drawHouseholds(); openH
 // ---------- the data ----------
 let D = {recipes: {}, history: {}, pantry: {}, prepared: {}, state: {}, photos: {}};
 // what the laptop and the phones report (see the top)
-let R = {status: null, log: [], runs: [], config: {}, devices: [], wanted: {}};
+let R = {status: null, log: [], runs: [], config: {}, devices: [], wanted: {}, ideas: []};
 let latestRelease = store.get('latestRelease', {version: '', at: 0});
 let loadErrors = [];
 async function load() {
@@ -251,15 +251,17 @@ async function loadReports(names) {
   const get = id => getJson('photodata', id).catch(e => { loadErrors.push(id + ': ' + e.message); return null; });
   const deviceIds = names.filter(n => n.startsWith('device-')).map(n => n.slice(7));
   const wantIds = names.filter(n => n.startsWith('devicewant-')).map(n => n.slice(11));
+  const ideaIds = names.filter(n => n.startsWith('suggestion-'));
   const [status, log, runs, config, ...rest] = await Promise.all([get('reader-status'), get('reader-log'), get('reader-runs'), get('reader-config'),
-    ...deviceIds.map(id => get('device-' + id)), ...wantIds.map(id => get('devicewant-' + id))]);
+    ...deviceIds.map(id => get('device-' + id)), ...wantIds.map(id => get('devicewant-' + id)), ...ideaIds.map(get)]);
   R.status = J(status);
   R.log = (J(log) || {}).entries || [];
   R.runs = (J(runs) || {}).runs || [];
   R.config = J(config) || {};
   R.devices = rest.slice(0, deviceIds.length).map(J).filter(Boolean).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
   R.wanted = {};
-  rest.slice(deviceIds.length).forEach((w, i) => { const x = J(w); if (x) R.wanted[wantIds[i]] = x; });
+  rest.slice(deviceIds.length, deviceIds.length + wantIds.length).forEach((w, i) => { const x = J(w); if (x) R.wanted[wantIds[i]] = x; });
+  R.ideas = rest.slice(deviceIds.length + wantIds.length).map(J).filter(Boolean).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 async function checkRelease() {
   if (Date.now() - latestRelease.at < 15 * 60000) return;
@@ -333,6 +335,8 @@ function attention() {
     if (errs) out.push({level: 'bad', page: 'Devices', text: `${d.name} reported ${errs} error(s) in the last 24 hours.`});
     if (d.lastSeen && Date.now() - d.lastSeen > 7 * 86400000) out.push({level: 'info', page: 'Devices', text: `${d.name} hasn't opened the app for ${ago(d.lastSeen).replace(' ago', '')}.`});
   }
+  const newIdeas = R.ideas.filter(i => i.status === 'new').length;
+  if (newIdeas) out.push({level: 'info', page: 'Ideas', text: `${newIdeas} new feature idea(s) to approve or reject.`});
   for (const e of loadErrors) out.push({level: 'bad', page: 'Overview', text: 'Loading: ' + e});
   return out;
 }
@@ -342,7 +346,8 @@ let page = store.get('page', CFG.startPage || 'Overview');
 function visiblePages() { return PAGES.filter(p => !(CFG.hidden || []).includes(p) || p === 'Settings'); }
 function nav() {
   const att = attention();
-  const badge = p => { const n = att.filter(a => a.page === p && a.level === 'bad').length; return n ? `<span class="count">${n}</span>` : ''; };
+  const badge = p => { const n = p === 'Ideas' ? R.ideas.filter(i => i.status === 'new').length : att.filter(a => a.page === p && a.level === 'bad').length;
+    return n ? `<span class="count">${n}</span>` : ''; };
   $('#nav').innerHTML = visiblePages().map(p => `<button class="${p === page ? 'on' : ''}" data-p="${p}">${p}${badge(p)}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { page = b.dataset.p; store.set('page', page); show(); });
   const rd = readerState(); $('#rdot').className = 'dot ' + rd.cls; $('#rstate').textContent = rd.text;
@@ -351,7 +356,7 @@ function show() {
   if (!visiblePages().includes(page)) page = 'Overview';
   if (!code && page !== 'Households' && page !== 'Settings') page = 'Households';
   nav();
-  ({'Overview': pOverview, 'Processing': pProcessing, 'Devices': pDevices, 'Metrics': pMetrics, 'Recipes': pRecipes, 'This week': pWeek,
+  ({'Overview': pOverview, 'Ideas': pIdeas, 'Processing': pProcessing, 'Devices': pDevices, 'Metrics': pMetrics, 'Recipes': pRecipes, 'This week': pWeek,
     'Kitchen': pKitchen, 'History': pHistory, 'Settings': pSettings, 'Households': pHouseholds})[page]();
 }
 const go = p => { page = p; store.set('page', p); show(); };
@@ -403,6 +408,47 @@ function pOverview() {
   const end = $('#endgame'); if (end) end.onclick = async () => { game.done = true; await put('state', 'match', game); toast('Game ended'); load(); };
 }
 function bindGo() { $('#main').querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.go); }); }
+
+// ---------- Ideas: feature suggestions from the phones ----------
+// The same states as core Suggestion. Changing one shows a big message with a sound on
+// the phone that sent it.
+const IDEA_STATES = [['new', 'New', ''], ['approved', 'Approved', 'ok'], ['in progress', 'Being built', 'info'], ['done', 'Done', 'ok'], ['rejected', 'Rejected', 'bad']];
+let ideaFilter = 'open';
+function pIdeas() {
+  const open = i => i.status !== 'done' && i.status !== 'rejected';
+  const shown = R.ideas.filter(i => ideaFilter === 'all' || (ideaFilter === 'open' ? open(i) : i.status === ideaFilter));
+  const stateTag = st => { const x = IDEA_STATES.find(y => y[0] === st) || IDEA_STATES[0]; return `<span class="tag ${x[2]}">${x[1]}</span>`; };
+  $('#main').innerHTML = `<div class="bar"><select id="i-f">${[['open', 'Still open'], ['all', 'All ideas'], ...IDEA_STATES.map(x => [x[0], x[1]])].map(([v, t]) => `<option value="${v}" ${ideaFilter === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+     <span class="muted">${shown.length} of ${R.ideas.length} ideas · sent from the phones (Settings → Suggest a feature). Changing one tells the phone that sent it, with a big message and a sound.</span></div>
+   ${shown.length ? shown.map(i => `<div class="panel" style="margin-bottom:12px">
+      <div class="pill" style="width:100%">${stateTag(i.status)}<b>${esc(i.by || 'A phone')}</b><span class="muted small-t">${clock(i.createdAt)}${i.updatedAt && i.updatedAt !== i.createdAt ? ' · changed ' + ago(i.updatedAt) : ''}</span></div>
+      <p style="font-size:17px;margin:10px 0;white-space:pre-wrap">${esc(i.text)}</p>
+      <label>Reply (shown on their phone)</label><textarea data-reply="${i.id}" style="min-height:60px" placeholder="Optional: why, or what's coming">${esc(i.reply)}</textarea>
+      <div class="bar" style="margin:10px 0 0">
+        <button class="small primary" data-st="approved" data-id="${i.id}">👍 Approve</button>
+        <button class="small" data-st="in progress" data-id="${i.id}">🛠 Being built</button>
+        <button class="small" data-st="done" data-id="${i.id}">🎉 Done</button>
+        <input data-ver="${i.id}" placeholder="in version (e.g. ${esc(latestRelease.version || '1.5.0')})" value="${esc(i.version)}" style="width:190px">
+        <button class="small danger" data-st="rejected" data-id="${i.id}">🙅 Reject</button>
+        <button class="small" data-st="reply" data-id="${i.id}">Send reply only</button>
+        <div class="grow"></div><button class="small danger" data-idel="${i.id}">Delete</button>
+      </div></div>`).join('') : '<div class="empty">No ideas here.' + (R.ideas.length ? '' : '<br>From version 1.5.0, phones can send them: menu → Suggest a feature.') + '</div>'}`;
+  $('#i-f').onchange = e => { ideaFilter = e.target.value; pIdeas(); };
+  $('#main').querySelectorAll('[data-st]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.id, st = b.dataset.st;
+    const fresh = J(await getJson('photodata', 'suggestion-' + id)) || R.ideas.find(x => x.id === id);
+    if (st !== 'reply') fresh.status = st;
+    fresh.reply = $(`[data-reply="${id}"]`).value.trim();
+    fresh.version = $(`[data-ver="${id}"]`).value.trim().replace(/^v/, '');
+    fresh.updatedAt = Date.now();
+    await put('photodata', 'suggestion-' + id, fresh);
+    toast('Saved: their phone shows it straight away if the app is open, or when it next opens');
+    load();
+  });
+  $('#main').querySelectorAll('[data-idel]').forEach(b => b.onclick = async () => {
+    if (!ask("Delete this idea? Their phone isn't told.")) return;
+    await del('photodata', 'suggestion-' + b.dataset.idel); toast('Deleted'); load(); });
+}
 
 // ---------- Processing: the laptop reader, the queue and the log ----------
 let logFilter = {level: CFG.logLevel || 'all', q: '', recipe: ''};

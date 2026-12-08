@@ -141,6 +141,10 @@ public class MainActivity extends BaseActivity {
             MassDelete.kitchen(this);
             return true;
         }
+        if (item.getItemId() == R.id.menu_ideas) {
+            startActivity(new Intent(this, IdeasActivity.class));
+            return true;
+        }
         if (item.getItemId() == R.id.menu_settings) {
             startActivity(new Intent(this, SettingsActivity.class));
             return true;

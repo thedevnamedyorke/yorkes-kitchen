@@ -47,6 +47,7 @@ public final class CoreTests {
         photoRecipes();
         devices();
         puddingsAreNotMains();
+        suggestions();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -668,6 +669,28 @@ public final class CoreTests {
         WizardChoices c = new WizardChoices();
         c.proteins.add("Vegetarian");
         eq(1, Planner.matches(d, c, java.time.LocalDate.of(2026, 12, 8)).size(), "wizard: vegetarian leaves out desserts");
+    }
+
+    static void suggestions() {
+        Suggestion s = Suggestion.of("  A button to print the shopping list  ", "Test phone", "dev1", 1000);
+        eq("A button to print the shopping list", s.text, "trimmed");
+        eq(Suggestion.NEW, s.status, "starts new");
+        yes(!s.isNewsSince(null, null), "sending it isn't news");
+        Suggestion back = Suggestion.fromJson(Json.write(Suggestion.toJson(s)));
+        eq("dev1", back.deviceId, "device kept");
+        eq(1000L, back.createdAt, "time kept");
+        back.status = Suggestion.APPROVED;
+        yes(back.isNewsSince(Suggestion.NEW, ""), "approved is news");
+        yes(!back.isNewsSince(Suggestion.APPROVED, ""), "only once");
+        eq("Your idea was approved!", back.headline(), "headline");
+        back.reply = "Coming next week";
+        yes(back.isNewsSince(Suggestion.APPROVED, ""), "a new reply is news");
+        back.status = Suggestion.DONE;
+        back.version = "1.5.0";
+        eq("Your idea is in version 1.5.0!", back.headline(), "done headline");
+        eq("Done in 1.5.0", back.label(), "done label");
+        Suggestion longOne = Suggestion.of("x".repeat(5000), "", "", 0);
+        eq(Suggestion.MAX_TEXT, longOne.text.length(), "capped");
     }
 
     static void devices() {

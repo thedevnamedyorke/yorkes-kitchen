@@ -4,5 +4,6 @@
     <item android:id="@+id/menu_stats" android:title="Stats" />
     <item android:id="@+id/menu_delete_recipes" android:title="Delete recipes…" />
     <item android:id="@+id/menu_clear_kitchen" android:title="Clear kitchen items…" />
+    <item android:id="@+id/menu_ideas" android:title="Suggest a feature" />
     <item android:id="@+id/menu_settings" android:title="Settings" />
 </menu>
