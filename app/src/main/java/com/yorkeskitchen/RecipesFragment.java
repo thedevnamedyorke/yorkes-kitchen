@@ -75,7 +75,7 @@ public class RecipesFragment extends TabFragment {
                         WebImport.askForLink(requireActivity()))
                 .action("📷", "Take a photo of it", "Add the back of the card too, if it has one", () -> addFromPhotos("camera"))
                 .action("🖼", "Photos from the gallery", "One recipe or lots at once", () -> addFromPhotos("gallery"))
-                .action("⌨", "Type it in", () -> addRecipe(""))
+                .action("⌨", "Type it in", this::addRecipe)
                 .show());
     }
 
@@ -133,9 +133,8 @@ public class RecipesFragment extends TabFragment {
                 .putExtra(PhotoRecipeActivity.EXTRA_MODE, mode));
     }
 
-    private void addRecipe(String start) {
-        startActivity(new Intent(requireContext(), RecipeEditActivity.class)
-                .putExtra(RecipeEditActivity.EXTRA_START, start));
+    private void addRecipe() {
+        startActivity(new Intent(requireContext(), RecipeEditActivity.class));
     }
 
     /** "Indian · 45 min" for under a card. */

@@ -78,7 +78,7 @@ public class PhotoRecipeActivity extends BaseActivity {
                     return;
                 }
                 if (uris.size() == 1) {
-                    save(List.of(uris), false);
+                    save(uris, false);
                     return;
                 }
                 int n = uris.size();
