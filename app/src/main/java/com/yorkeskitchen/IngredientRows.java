@@ -51,17 +51,24 @@ public class IngredientRows {
         this.names = new ArrayAdapter<>(c, android.R.layout.simple_dropdown_item_1line, known);
     }
 
-    /** Shows these ingredients, plus an empty row for the next one. */
+    /** True while the rows are being filled in, so that doesn't count as typing. */
+    private boolean filling;
+
+    /** Shows these ingredients, plus one empty row for the next one. */
     public void set(List<Ingredient> ingredients) {
         container.removeAllViews();
         rows.clear();
+        filling = true;
         for (Ingredient i : ingredients) {
+            String name = i.name.isEmpty() ? i.text : i.name;
+            if (name == null || name.trim().isEmpty()) continue; // nothing to show
             Row r = addRow();
             r.amount.setText(IngredientBook.amountText(i));
-            r.name.setText(i.name.isEmpty() ? i.text : i.name, false);
+            r.name.setText(name, false);
             r.prep.setText(i.note);
             r.foodType = i.foodType;
         }
+        filling = false;
         addRow();
     }
 
@@ -126,7 +133,7 @@ public class IngredientRows {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int d) {}
             @Override public void afterTextChanged(Editable s) {
-                if (s.length() > 0 && rows.indexOf(r) == rows.size() - 1) addRow();
+                if (!filling && s.length() > 0 && rows.indexOf(r) == rows.size() - 1) addRow();
             }
         });
         r.view = line;

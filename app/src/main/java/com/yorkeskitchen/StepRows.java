@@ -35,7 +35,7 @@ public class StepRows {
         rows.clear();
         texts.clear();
         numbers.clear();
-        for (String s : steps) add(s, false);
+        for (String s : steps) if (s != null && !s.trim().isEmpty()) add(s, false);
         if (steps.isEmpty()) add("", false);
     }
 
