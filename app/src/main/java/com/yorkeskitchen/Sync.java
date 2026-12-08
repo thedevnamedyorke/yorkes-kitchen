@@ -201,6 +201,25 @@ public final class Sync {
         ready = false;
     }
 
+    /** Writes one "match…" piece of a Swipe to match game (see MatchLive). */
+    void putMatchPiece(String id, String json) {
+        if (!ready || code().isEmpty()) return;
+        Map<String, Object> doc = new HashMap<>();
+        doc.put("json", json);
+        doc.put("updatedAt", FieldValue.serverTimestamp());
+        collection(SyncParts.STATE).document(id).set(doc).addOnFailureListener(e -> Log.w(TAG, "Match send failed", e));
+    }
+
+    void deleteMatchPiece(String id) {
+        if (!ready || code().isEmpty()) return;
+        collection(SyncParts.STATE).document(id).delete();
+    }
+
+    /** True once connected to the household, so a live game can be played. */
+    boolean isLive() {
+        return ready && !code().isEmpty();
+    }
+
     CollectionReference collection(String name) {
         return FirebaseFirestore.getInstance()
                 .collection("households").document(code()).collection(name);
@@ -236,6 +255,14 @@ public final class Sync {
                 ? ClaudeQueue.waitingIds(d) : java.util.Collections.emptySet();
         for (DocumentChange change : snap.getDocumentChanges()) {
             String id = change.getDocument().getId();
+            // Swipe to match: the game and each player's swipes live in "state" as "match…"
+            // pieces. They're not part of the kitchen, so they never go into "known" (and
+            // so are never deleted by a push); MatchLive keeps them.
+            if (SyncParts.STATE.equals(name) && id.startsWith(MatchLive.PREFIX)) {
+                MatchLive.get(app).received(id, change.getType() == DocumentChange.Type.REMOVED
+                        ? null : change.getDocument().getString("json"));
+                continue;
+            }
             if (change.getType() == DocumentChange.Type.REMOVED) {
                 if (seen.remove(id) != null || !ready) {
                     SyncParts.apply(d, name, id, null);

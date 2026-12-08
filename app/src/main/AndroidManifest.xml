@@ -156,6 +156,9 @@
         <activity
             android:screenOrientation="portrait" android:name=".BatchImportActivity" android:label="Add lots of recipes" />
         <activity
+            android:screenOrientation="portrait" android:name=".MatchActivity" android:label="Swipe to match"
+            android:launchMode="singleTop" />
+        <activity
             android:screenOrientation="portrait" android:name=".WhatCanIMakeActivity" android:label="What can I make?" />
         <activity
             android:screenOrientation="portrait" android:name=".SettingsActivity" android:label="Settings" />

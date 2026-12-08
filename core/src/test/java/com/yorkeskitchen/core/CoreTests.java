@@ -43,6 +43,7 @@ public final class CoreTests {
         claudeCard();
         wizardWishes();
         demoKitchen();
+        matchGame();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -510,6 +511,47 @@ public final class CoreTests {
     static PageLayout.Piece at(String text, int x, int y, int w) {
         int tilt = x * 3 / 100;
         return new PageLayout.Piece(text, x, y - tilt, x + w, y - tilt + 25);
+    }
+
+    static void matchGame() {
+        KitchenData d = DemoKitchen.make(java.time.LocalDate.of(2026, 12, 8));
+        MatchGame g = MatchGame.start(d.recipes, 2, new java.util.Random(4), "lewis-phone", "Lewis", 1000);
+        eq(8, g.deck.size(), "every recipe in the deck");
+        MatchGame.Player lewis = new MatchGame.Player(); lewis.id = "lewis-phone"; lewis.name = "Lewis";
+        MatchGame.Player emily = new MatchGame.Player(); emily.id = "emily-phone"; emily.name = "Emily";
+        java.util.List<MatchGame.Player> both = java.util.List.of(lewis, emily);
+        String a = g.deck.get(0), b = g.deck.get(1), c = g.deck.get(2);
+
+        eq(a, g.next(lewis), "first card");
+        yes(g.swipe(lewis, a, true), "swiped");
+        yes(!g.swipe(lewis, a, false), "only once per card");
+        eq(b, g.next(lewis), "then the next");
+        eq(0, g.matches(both).size(), "no match until both say yes");
+        yes(!g.over(both), "not over: Emily hasn't joined");
+        g.swipe(emily, a, true);
+        eq(java.util.List.of(a), g.matches(both), "a match");
+        g.swipe(lewis, b, false); g.swipe(emily, b, true);
+        eq(1, g.matches(both).size(), "one no means no match");
+        g.swipe(lewis, c, true); g.swipe(emily, c, true);
+        yes(g.over(both), "two matches: done");
+
+        // an old swipe sheet doesn't count in a new game
+        MatchGame next = MatchGame.start(d.recipes, 3, new java.util.Random(5), "emily-phone", "Emily", 2000);
+        eq(0, next.players(both).size(), "nobody in the new game yet");
+        eq(0, next.matches(both).size(), "no old matches");
+
+        // saving
+        MatchGame back = MatchGame.fromJson(g.toJson());
+        eq(g.id, back.id, "id"); eq(g.deck, back.deck, "deck"); eq(2, back.target, "target"); eq(1000L, back.startedAt, "when");
+        MatchGame.Player lb = MatchGame.playerFromJson(MatchGame.playerJson(lewis));
+        eq(lewis.likes, lb.likes, "likes"); eq(lewis.nopes, lb.nopes, "nopes"); eq(g.id, lb.game, "which game");
+
+        // everyone through the deck with not enough matches: over too
+        MatchGame small = MatchGame.start(d.recipes.subList(0, 2), 5, new java.util.Random(1), "x", "X", 0);
+        MatchGame.Player p1 = new MatchGame.Player(), p2 = new MatchGame.Player();
+        for (String r : small.deck) { small.swipe(p1, r, false); small.swipe(p2, r, true); }
+        yes(small.over(java.util.List.of(p1, p2)), "deck finished");
+        eq(null, small.next(p1), "no more cards");
     }
 
     static void demoKitchen() {

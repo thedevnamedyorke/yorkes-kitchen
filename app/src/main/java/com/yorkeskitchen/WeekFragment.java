@@ -46,13 +46,27 @@ public class WeekFragment extends TabFragment {
         step.setOnClickListener(v -> wizard.launch(new Intent(requireContext(), WizardActivity.class)));
         buttons.addView(step, new LinearLayout.LayoutParams(0, Ui.dp(requireContext(), 52), 1f));
         header.addView(buttons);
+        // Swipe to match: pick the week's meals together, live on both phones
+        match = Ui.tonalButton(header, "💘  Swipe to match");
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(requireContext(), 52));
+        ml.topMargin = Ui.dp(requireContext(), 8);
+        header.addView(match, ml);
+        match.setOnClickListener(v -> startActivity(new Intent(requireContext(), MatchActivity.class)));
 
         showFab("Add a meal", v -> pickRecipe());
         useCards(1, 140);
     }
 
+    private MaterialButton match;
+
     @Override
     protected void refresh() {
+        if (match != null) {
+            MatchLive ml = MatchLive.get(requireContext());
+            boolean theirs = ml.live() && !ml.game().by.equals(ml.myId());
+            match.setText(theirs ? "💘  Join " + (ml.game().byName.isEmpty() ? "the game" : ml.game().byName + "'s game")
+                    : ml.live() ? "💘  Back to Swipe to match" : "💘  Swipe to match");
+        }
         KitchenData d = data();
         List<CardAdapter.Card> items = new ArrayList<>();
         WeekPlan plan = d.plan;
