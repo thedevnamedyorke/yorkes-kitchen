@@ -33,6 +33,9 @@ jobs:
       - name: Core tests
         run: tools/test.sh
 
+      - name: Desktop manager (for the computer)
+        run: tools/build-manager.sh
+
 
       - name: Build APK
         env:
@@ -79,6 +82,7 @@ jobs:
             out/*.apk
             pc-reader/pc-reader.ps1
             pc-reader/install-pc-reader.cmd
+            out/Yorkes-Kitchen-Manager.ps1
           make_latest: true
 
       # A branch build goes up as a "preview": a pre-release that phones never offer as an
@@ -96,7 +100,7 @@ jobs:
             echo
             cat out/notes.md
           } > out/preview-notes.md
-          gh release create "$TAG" out/*.apk pc-reader/pc-reader.ps1 pc-reader/install-pc-reader.cmd --prerelease --target "$GITHUB_SHA" \
+          gh release create "$TAG" out/*.apk pc-reader/pc-reader.ps1 pc-reader/install-pc-reader.cmd out/Yorkes-Kitchen-Manager.ps1 --prerelease --target "$GITHUB_SHA" \
             --title "Preview: ${{ steps.apk.outputs.version }} (${GITHUB_REF_NAME})" --notes-file out/preview-notes.md
 
       - name: Send to the family (Firebase App Distribution)

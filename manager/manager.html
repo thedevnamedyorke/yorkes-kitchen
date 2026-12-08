@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yorke's Kitchen · Manager</title>
+<style>
+:root{--bg:#120f10;--panel:#1b1718;--card:#231e1d;--line:#342b28;--text:#f2e9e4;--dim:#a8988f;--acc:#FF8A50;--acc2:#FF6A3D;--ok:#3ccf8e;--bad:#ff5d5d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",Inter,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line);background:#161213;position:sticky;top:0;z-index:5}
+.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,#FFD0A8,#FF6A3D);display:flex;align-items:center;justify-content:center;font-weight:800;color:#2a1206;font-size:21px}
+h1{font-size:19px;margin:0;font-weight:700}
+.grow{flex:1}
+select,input,textarea{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 10px;font:inherit}
+textarea{width:100%;min-height:90px;resize:vertical}
+button{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#2a1206;font-weight:700}
+button.danger{border-color:#6b2a2a;color:#ffb3b3}
+button.small{padding:4px 10px;font-size:13px}
+nav{display:flex;gap:4px;padding:10px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav button{border:none;background:none;color:var(--dim);border-radius:20px;padding:8px 16px}
+nav button.on{background:var(--acc);color:#2a1206;font-weight:700}
+main{padding:22px 24px;max-width:1300px;margin:0 auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.stat b{font-size:30px;display:block}
+.stat span{color:var(--dim)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.5px;background:#1f1a1a}
+tr:hover td{background:#211b1b}
+.tag{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;background:#2d2522;color:var(--dim);margin:0 4px 2px 0}
+.tag.warn{background:#4a3212;color:#ffcf8a}.tag.bad{background:#4a1d1d;color:#ffb3b3}.tag.ok{background:#173d2c;color:#a6f0cb}
+.bar{display:flex;gap:10px;align-items:center;margin:0 0 14px;flex-wrap:wrap}
+.muted{color:var(--dim)}
+.section{margin:26px 0 10px;font-size:17px;font-weight:700}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:0;width:min(900px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dlg{padding:20px 22px;overflow:auto;max-height:80vh}
+.dlg h2{margin:0 0 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.grid4 input,.grid4 select{width:100%}
+label{display:block;font-size:13px;color:var(--dim);margin:8px 0 4px}
+.irow{display:grid;grid-template-columns:110px 1fr 180px 36px;gap:8px;margin:6px 0}
+.foot{display:flex;gap:10px;justify-content:flex-end;padding:14px 22px;border-top:1px solid var(--line)}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#2f2a2a;border:1px solid var(--line);padding:10px 18px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none}
+.empty{padding:50px;text-align:center;color:var(--dim)}
+.photo{max-width:260px;border-radius:12px;border:1px solid var(--line)}
+.pill{display:inline-flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--dim)}
+.dot.on{background:var(--ok)}.dot.err{background:var(--bad)}
+</style></head>
+<body>
+<header>
+  <div class="logo">Y</div><h1>Yorke's Kitchen <span class="muted" style="font-weight:400">· Manager</span></h1>
+  <div class="grow"></div>
+  <span class="pill"><span class="dot" id="dot"></span><span id="state" class="muted">Not connected</span></span>
+  <select id="hh" title="Household"></select>
+  <button id="refresh">Refresh</button>
+</header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+<script>
+// Yorke's Kitchen Manager: everything in a household, on the computer.
+// It talks to the same Firebase household sync as the phones (signed in the same way,
+// anonymously, with the household code), reads every piece and writes changes back in
+// the phones' own format, so they show up on the phones within a second or two.
+const PROJECT = 'yorkes-kitchen';
+const KEY = '@@FIREBASE_KEY@@';
+const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/households/`;
+const CODE_RE = /^YK-[2-9A-Z]{4}-[2-9A-Z]{4}$/;
+const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('yk.' + k)) ?? d; } catch { return d; } },
+                set(k, v) { localStorage.setItem('yk.' + k, JSON.stringify(v)); } };
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(e.t); e.t = setTimeout(() => e.style.opacity = 0, 2600); }
+
+// ---------- signing in, like a phone ----------
+let token = '', tokenExpires = 0;
+async function signIn() {
+  if (token && Date.now() < tokenExpires - 60000) return;
+  let refresh = store.get('refresh', '');
+  let r;
+  if (refresh) {
+    r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${KEY}`, {method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(refresh)});
+    if (r.ok) { const j = await r.json(); token = j.id_token; store.set('refresh', j.refresh_token); tokenExpires = Date.now() + j.expires_in * 1000; return; }
+  }
+  r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${KEY}`, {method: 'POST',
+    headers: {'Content-Type': 'application/json'}, body: '{"returnSecureToken":true}'});
+  if (!r.ok) throw new Error('Couldn\'t sign in to the household sync (' + r.status + ')');
+  const j = await r.json(); token = j.idToken; store.set('refresh', j.refreshToken); tokenExpires = Date.now() + j.expiresIn * 1000;
+}
+async function api(path, opts = {}) {
+  await signIn();
+  const r = await fetch(FS + code + '/' + path, {...opts, headers: {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', ...(opts.headers || {})}});
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('Household sync said ' + r.status + ': ' + (await r.text()).slice(0, 200));
+  return r.status === 204 ? {} : r.json();
+}
+async function list(col) {
+  const out = {}; let page = '';
+  do {
+    const j = await api(`${col}?pageSize=300${page ? '&pageToken=' + page : ''}&mask.fieldPaths=json`);
+    for (const d of (j && j.documents) || []) { const id = d.name.split('/').pop(); const s = d.fields?.json?.stringValue; if (s != null) out[id] = s; }
+    page = j && j.nextPageToken;
+  } while (page);
+  return out;
+}
+async function put(col, id, obj) {
+  const json = typeof obj === 'string' ? obj : JSON.stringify(obj);
+  await api(`${col}/${encodeURIComponent(id)}?updateMask.fieldPaths=json&updateMask.fieldPaths=updatedAt`, {method: 'PATCH',
+    body: JSON.stringify({fields: {json: {stringValue: json}, updatedAt: {timestampValue: new Date().toISOString()}}})});
+}
+async function del(col, id) { await api(`${col}/${encodeURIComponent(id)}`, {method: 'DELETE'}); }
+
+// ---------- households ----------
+let code = '';
+let households = store.get('households', []);
+function newCode() {
+  const pick = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), b => ALPHABET[b % ALPHABET.length]).join('');
+  return `YK-${pick()}-${pick()}`;
+}
+function drawHouseholds() {
+  const sel = $('#hh');
+  sel.innerHTML = households.map(h => `<option value="${h.code}" ${h.code === code ? 'selected' : ''}>${esc(h.name || 'Household')} · ${h.code}</option>`).join('')
+    + '<option value="+">Add or make a household…</option>';
+}
+$('#hh').onchange = e => { if (e.target.value === '+') { drawHouseholds(); openHouseholds(); } else { code = e.target.value; store.set('current', code); load(); } };
+
+// ---------- the data ----------
+let D = {recipes: {}, history: {}, pantry: {}, prepared: {}, state: {}, photos: {}};
+const J = s => { try { return JSON.parse(s); } catch { return null; } };
+async function load() {
+  if (!code) { show(); return; }
+  setState('Loading…', '');
+  try {
+    const [recipes, history, pantry, prepared, state, photos] = await Promise.all(
+      ['recipes', 'history', 'pantry', 'prepared', 'state', 'photos'].map(list));
+    D = {recipes, history, pantry, prepared, state, photos};
+    setState('Connected · ' + new Date().toLocaleTimeString(), 'on');
+  } catch (e) { setState(e.message, 'err'); }
+  show();
+}
+function setState(t, cls) { $('#state').textContent = t; $('#dot').className = 'dot ' + cls; }
+const recipes = () => Object.entries(D.recipes).map(([id, s]) => ({id, raw: s, r: J(s) || {}})).sort((a, b) => (a.r.name || '').localeCompare(b.r.name || ''));
+const settings = () => (J(D.state.main || '{}') || {}).settings || {};
+const plan = () => J(D.state.plan || 'null');
+
+// ---------- pages ----------
+const PAGES = ['Overview', 'Recipes', 'This week', 'Kitchen', 'History', 'Households'];
+let page = store.get('page', 'Overview');
+function nav() { $('#nav').innerHTML = PAGES.map(p => `<button class="${p === page ? 'on' : ''}" data-p="${p}">${p}</button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { page = b.dataset.p; store.set('page', page); show(); }); }
+function show() {
+  nav();
+  if (!code && page !== 'Households') { page = 'Households'; nav(); }
+  ({'Overview': pOverview, 'Recipes': pRecipes, 'This week': pWeek, 'Kitchen': pKitchen, 'History': pHistory, 'Households': pHouseholds})[page]();
+}
+
+function pOverview() {
+  const rs = recipes(), p = plan(), s = settings();
+  const waiting = rs.filter(x => x.r.aiStatus === 'waiting'), failed = rs.filter(x => (x.r.aiStatus || '').startsWith('failed')), toCheck = rs.filter(x => x.r.checked === false);
+  const game = J(D.state.match || 'null');
+  const players = Object.entries(D.state).filter(([k]) => k.startsWith('match-') && k !== 'match-picks').map(([, v]) => J(v)).filter(Boolean);
+  $('#main').innerHTML = `
+   <div class="cards">
+    <div class="stat"><b>${rs.length}</b><span>recipes</span></div>
+    <div class="stat"><b>${p ? p.meals.length : 0}</b><span>meals planned</span></div>
+    <div class="stat"><b>${Object.keys(D.pantry).length + Object.keys(D.prepared).length}</b><span>things in the kitchen</span></div>
+    <div class="stat"><b>${Object.keys(D.history).length}</b><span>meals cooked</span></div>
+    <div class="stat"><b>${toCheck.length}</b><span>recipes to check</span></div>
+    <div class="stat"><b>${Object.keys(D.photos).length}</b><span>recipe photos</span></div>
+   </div>
+   <div class="section">Waiting for Claude on the laptop</div>
+   ${waiting.length + failed.length === 0 ? '<p class="muted">Nothing in the queue.</p>' : `<table><tr><th>Recipe</th><th>Status</th><th></th></tr>${
+     [...waiting, ...failed].map(x => `<tr><td>${esc(x.r.name)}</td><td>${x.r.aiStatus === 'waiting' ? '<span class="tag warn">Waiting</span>' : '<span class="tag bad">' + esc(x.r.aiStatus) + '</span>'}</td>
+       <td>${x.r.aiStatus !== 'waiting' ? `<button class="small" data-retry="${x.id}">Try Claude again</button>` : ''}</td></tr>`).join('')}</table>`}
+   <div class="section">Swipe to match</div>
+   ${!game ? '<p class="muted">No game.</p>' : `<p>${game.done ? 'Finished' : '<span class="tag ok">Live</span>'} · started by ${esc(game.byName || '?')} · ${game.deck.length} cards · looking for ${game.target}
+     · players: ${players.filter(pl => pl.game === game.id).map(pl => esc(pl.name || '?') + ' (' + (pl.likes.length + pl.nopes.length) + ' swiped)').join(', ') || 'none yet'}
+     ${!game.done ? ' <button class="small danger" id="endgame">End the game</button>' : ''}</p>`}
+   <div class="section">Settings</div>
+   <p class="muted">Cooking for ${s.householdSize || 2} · up to ${s.maxMealsPerWeek || '?'} meals a week · cupboard staples: ${esc((s.staples || []).join(', ') || 'none')}</p>`;
+  $('#main').querySelectorAll('[data-retry]').forEach(b => b.onclick = () => saveRecipe(b.dataset.retry, r => { r.aiStatus = 'waiting'; r.checked = false; delete r.aiResult; }, 'Back in the queue'));
+  const end = $('#endgame'); if (end) end.onclick = async () => { game.done = true; await put('state', 'match', game); toast('Game ended'); load(); };
+}
+
+let filter = '', selected = new Set();
+function pRecipes() {
+  const rs = recipes().filter(x => !filter || JSON.stringify([x.r.name, x.r.cuisine, x.r.protein, x.r.collections]).toLowerCase().includes(filter.toLowerCase()));
+  $('#main').innerHTML = `<div class="bar"><input id="q" placeholder="Search recipes" value="${esc(filter)}" style="width:280px">
+     <span class="muted">${rs.length} recipes</span><div class="grow"></div>
+     <button id="sel-all">Select all</button><button id="mark">Mark checked</button><button id="queue">Send to Claude</button><button class="danger" id="delsel">Delete selected</button></div>
+   <table><tr><th style="width:30px"></th><th>Name</th><th>Cuisine</th><th>Main</th><th>Time</th><th>Serves</th><th>Rating</th><th>Status</th><th></th></tr>
+   ${rs.map(x => { const r = x.r; const t = (r.prepMinutes || 0) + (r.cookMinutes || 0);
+     return `<tr><td><input type="checkbox" data-sel="${x.id}" ${selected.has(x.id) ? 'checked' : ''}></td><td><b>${esc(r.name)}</b>${(r.collections || []).map(c => ` <span class="tag">${esc(c)}</span>`).join('')}</td>
+      <td>${esc(r.cuisine)}</td><td>${esc(r.protein)}</td><td>${t ? t + ' min' : ''}</td><td>${r.serves || ''}</td><td>${'★'.repeat(r.rating || 0)}${r.favourite ? ' ♥' : ''}</td>
+      <td>${r.checked === false ? '<span class="tag warn">To check</span>' : ''}${r.aiStatus === 'waiting' ? '<span class="tag warn">Claude</span>' : ''}${(r.aiStatus || '').startsWith('failed') ? '<span class="tag bad">Claude failed</span>' : ''}</td>
+      <td><button class="small" data-edit="${x.id}">Edit</button></td></tr>`; }).join('')}</table>
+   ${rs.length ? '' : '<div class="empty">No recipes here.</div>'}`;
+  $('#q').oninput = e => { filter = e.target.value; const pos = e.target.selectionStart; pRecipes(); $('#q').focus(); $('#q').setSelectionRange(pos, pos); };
+  $('#main').querySelectorAll('[data-sel]').forEach(c => c.onchange = () => c.checked ? selected.add(c.dataset.sel) : selected.delete(c.dataset.sel));
+  $('#main').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editRecipe(b.dataset.edit));
+  $('#sel-all').onclick = () => { const all = rs.every(x => selected.has(x.id)); rs.forEach(x => all ? selected.delete(x.id) : selected.add(x.id)); pRecipes(); };
+  $('#delsel').onclick = async () => {
+    if (!selected.size) return toast('Tick some recipes first');
+    if (!confirm(`Delete ${selected.size} recipe(s) from every phone? This can't be undone.`)) return;
+    for (const id of selected) await deleteRecipe(id, false);
+    await removeFromPlan([...selected]); selected.clear(); toast('Deleted'); load();
+  };
+  $('#mark').onclick = async () => { for (const id of selected) await saveRecipe(id, r => { r.checked = true; }, null); toast('Marked as checked'); load(); };
+  $('#queue').onclick = async () => {
+    const withPhoto = [...selected].filter(id => Object.keys(D.photos).some(p => p.startsWith(id + '-page')));
+    if (!withPhoto.length) return toast('None of those have a recipe photo to read');
+    for (const id of withPhoto) await saveRecipe(id, r => { r.aiStatus = 'waiting'; r.checked = false; delete r.aiResult; }, null);
+    toast(`${withPhoto.length} sent to the laptop's Claude queue`); load();
+  };
+}
+
+// ---------- editing a recipe ----------
+const UNITS = {g:['g','gr','gram','grams','gm','gms'],kg:['kg','kgs','kilo','kilos','kilogram','kilograms'],ml:['ml','mls','millilitre','millilitres'],l:['l','litre','litres','liter','liters'],
+  tsp:['tsp','tsps','teaspoon','teaspoons'],tbsp:['tbsp','tbsps','tablespoon','tablespoons','tbs'],cup:['cup','cups'],oz:['oz','ounce','ounces'],lb:['lb','lbs','pound','pounds'],
+  clove:['clove','cloves'],tin:['tin','tins','can','cans'],pack:['pack','packs','packet','packets'],bunch:['bunch','bunches'],pinch:['pinch','pinches'],slice:['slice','slices'],
+  handful:['handful','handfuls'],sachet:['sachet','sachets'],jar:['jar','jars'],bag:['bag','bags'],sprig:['sprig','sprigs'],cube:['cube','cubes'],pot:['pot','pots']};
+const UNIT_OF = Object.fromEntries(Object.entries(UNITS).flatMap(([u, ns]) => ns.map(n => [n, u])));
+const FRAC = {'½': .5, '¼': .25, '¾': .75, '⅓': 1 / 3, '⅔': 2 / 3};
+/** "140g", "2 tsp", "1½", "a handful" -> {quantity, unit, words} like the phone's boxes */
+function amount(a) {
+  a = (a || '').trim(); if (!a) return {quantity: null, unit: '', words: ''};
+  const m = a.match(/^(\d+(?:[.,]\d+)?)?\s*([½¼¾⅓⅔]|\d+\/\d+)?\s*([a-zA-Z]+)?$/);
+  if (!m || (!m[1] && !m[2])) return {quantity: null, unit: '', words: a};
+  let q = m[1] ? parseFloat(m[1].replace(',', '.')) : 0;
+  if (m[2]) { const f = m[2].split('/'); q += FRAC[m[2]] ?? (+f[0] / +f[1] || 0); }
+  const u = m[3] ? UNIT_OF[m[3].toLowerCase()] : '';
+  if (m[3] && !u) return {quantity: null, unit: '', words: a};
+  return {quantity: q, unit: u || '', words: ''};
+}
+function fmt(q, u) { if (q == null) return ''; const n = Math.abs(q - Math.round(q)) < 1e-9 ? String(Math.round(q)) : String(+q.toFixed(2));
+  return u === '' ? n : (['g', 'kg', 'ml', 'l', 'oz', 'lb'].includes(u) ? n + u : n + ' ' + u); }
+function ingredientFrom(amt, name, prep, old) {
+  const a = amount(amt), note = [a.words, prep.trim()].filter(Boolean).join(', ');
+  const n = name.trim().toLowerCase();
+  const text = [fmt(a.quantity, a.unit), n].filter(Boolean).join(' ') + (note ? ', ' + note : '');
+  return {text, quantity: a.quantity, unit: a.unit, name: n, note, foodType: old?.foodType || ''};
+}
+async function editRecipe(id) {
+  const r = J(D.recipes[id]); if (!r) return;
+  const known = [...new Set(recipes().flatMap(x => (x.r.ingredients || []).map(i => i.name)).filter(Boolean))].sort();
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<div class="dlg"><h2>Edit recipe</h2>
+    <div id="pic"></div>
+    <label>Name</label><input id="e-name" style="width:100%" value="${esc(r.name)}">
+    <div class="grid4"><div><label>Cuisine</label><input id="e-cuisine" value="${esc(r.cuisine)}"></div><div><label>Main ingredient</label><input id="e-protein" value="${esc(r.protein)}"></div>
+     <div><label>Prep mins</label><input id="e-prep" type="number" value="${r.prepMinutes || ''}"></div><div><label>Cook mins</label><input id="e-cook" type="number" value="${r.cookMinutes || ''}"></div>
+     <div><label>Serves</label><input id="e-serves" type="number" value="${r.serves || ''}"></div><div><label>Rating (0-5)</label><input id="e-rating" type="number" min="0" max="5" value="${r.rating || 0}"></div>
+     <div><label>Favourite</label><select id="e-fav"><option value="0">No</option><option value="1" ${r.favourite ? 'selected' : ''}>Yes</option></select></div>
+     <div><label>Collections</label><input id="e-coll" value="${esc((r.collections || []).join(', '))}"></div></div>
+    <label>Ingredients · amount, ingredient, prep</label><datalist id="known">${known.map(k => `<option value="${esc(k)}">`).join('')}</datalist>
+    <div id="ings"></div><button class="small" id="add-ing">+ Add ingredient</button>
+    <label>Method · one step per line</label><textarea id="e-method" style="min-height:160px">${esc((r.method || []).join('\n'))}</textarea>
+    <label>Notes</label><textarea id="e-notes">${esc(r.notes)}</textarea>
+    <label><input type="checkbox" id="e-checked" ${r.checked === false ? '' : 'checked'}> Checked (looked over against the card)</label></div>
+    <div class="foot"><button class="danger" id="e-del">Delete recipe</button><div class="grow"></div><button id="e-cancel">Cancel</button><button class="primary" id="e-save">Save</button></div>`;
+  const rows = $('#ings');
+  const addRow = (i = {}) => { const d = document.createElement('div'); d.className = 'irow';
+    const amt = i.quantity != null ? fmt(i.quantity, i.unit) : '';
+    d.innerHTML = `<input class="i-amt" placeholder="Amount" value="${esc(amt)}"><input class="i-name" list="known" placeholder="Ingredient" value="${esc(i.name || (i.quantity == null ? i.text : ''))}"><input class="i-prep" placeholder="Prep" value="${esc(i.note || '')}"><button class="small" title="Remove">✕</button>`;
+    d._old = i; d.querySelector('button').onclick = () => d.remove(); rows.appendChild(d); };
+  (r.ingredients || []).forEach(addRow);
+  $('#add-ing').onclick = () => addRow();
+  $('#e-cancel').onclick = () => dlg.close();
+  $('#e-del').onclick = async () => { if (!confirm('Delete this recipe from every phone?')) return; await deleteRecipe(id, true); dlg.close(); toast('Deleted'); load(); };
+  $('#e-save').onclick = async () => {
+    await saveRecipe(id, x => {
+      x.name = $('#e-name').value.trim(); x.cuisine = $('#e-cuisine').value.trim(); x.protein = $('#e-protein').value.trim();
+      x.prepMinutes = +$('#e-prep').value || 0; x.cookMinutes = +$('#e-cook').value || 0; x.serves = +$('#e-serves').value || 0;
+      x.rating = Math.max(0, Math.min(5, +$('#e-rating').value || 0)); x.favourite = $('#e-fav').value === '1';
+      x.collections = $('#e-coll').value.split(',').map(s => s.trim()).filter(Boolean);
+      x.ingredients = [...rows.children].map(d => ({d, n: d.querySelector('.i-name').value})).filter(o => o.n.trim())
+        .map(({d, n}) => ingredientFrom(d.querySelector('.i-amt').value, n, d.querySelector('.i-prep').value, d._old));
+      x.method = $('#e-method').value.split('\n').map(s => s.trim()).filter(Boolean);
+      x.notes = $('#e-notes').value;
+      if ($('#e-checked').checked) { x.checked = true; delete x.checked; } else x.checked = false;
+    }, 'Saved: it\'s on the phones now');
+    dlg.close(); load();
+  };
+  dlg.showModal();
+  const photo = await api('photodata/' + encodeURIComponent(id + '-page0')).catch(() => null);
+  const b64 = photo?.fields?.json?.stringValue;
+  if (b64) $('#pic').innerHTML = `<img class="photo" src="data:image/jpeg;base64,${b64}" alt="Recipe photo">`;
+}
+async function saveRecipe(id, change, message) {
+  const fresh = await api('recipes/' + encodeURIComponent(id));   // the latest, in case a phone just changed it
+  const r = J(fresh?.fields?.json?.stringValue) || J(D.recipes[id]);
+  change(r);
+  await put('recipes', id, r);
+  D.recipes[id] = JSON.stringify(r);
+  if (message) toast(message);
+}
+async function deleteRecipe(id, alsoPlan) {
+  await del('recipes', id);
+  for (const p of Object.keys(D.photos).filter(p => p.startsWith(id + '-'))) { await del('photos', p).catch(() => {}); await del('photodata', p).catch(() => {}); }
+  if (alsoPlan) await removeFromPlan([id]);
+}
+async function removeFromPlan(ids) {
+  const p = plan(); if (!p) return;
+  const before = p.meals.length; p.meals = p.meals.filter(m => !ids.includes(m.recipeId));
+  if (p.meals.length !== before) await put('state', 'plan', p);
+}
+
+function pWeek() {
+  const p = plan(); const rs = Object.fromEntries(recipes().map(x => [x.id, x.r]));
+  if (!p || !p.meals.length) { $('#main').innerHTML = '<div class="empty">Nothing planned this week.</div>'; return; }
+  $('#main').innerHTML = `<div class="bar"><span class="muted">Planned ${esc(p.createdOn)}</span><div class="grow"></div><button class="danger" id="clearplan">Clear the week</button></div>
+   <table><tr><th>Day</th><th>Meal</th><th>For</th><th>Cooked</th><th></th></tr>${p.meals.map((m, i) => `<tr><td><input type="date" data-day="${i}" value="${esc(m.day)}"></td>
+    <td><b>${esc(rs[m.recipeId]?.name || '(deleted recipe)')}</b>${m.doubleBatch ? ' <span class="tag">double</span>' : ''}</td><td>${m.people || ''}</td><td>${m.cookedOn ? esc(m.cookedOn) : ''}</td>
+    <td><button class="small danger" data-rm="${i}">Remove</button></td></tr>`).join('')}</table>`;
+  $('#main').querySelectorAll('[data-day]').forEach(e => e.onchange = async () => { p.meals[+e.dataset.day].day = e.value; await put('state', 'plan', p); toast('Day changed'); load(); });
+  $('#main').querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { p.meals.splice(+b.dataset.rm, 1); await put('state', 'plan', p); toast('Removed'); load(); });
+  $('#clearplan').onclick = async () => { if (!confirm('Take every meal off this week?')) return; p.meals = []; await put('state', 'plan', p); toast('Week cleared'); load(); };
+}
+
+function pKitchen() {
+  const items = Object.entries(D.pantry).map(([id, s]) => ({id, p: J(s) || {}})).sort((a, b) => (a.p.location + a.p.name).localeCompare(b.p.location + b.p.name));
+  const ready = Object.entries(D.prepared).map(([id, s]) => ({id, p: J(s) || {}}));
+  const where = (settings().pantryLocations || ['Fridge', 'Freezer', 'Cupboard']);
+  $('#main').innerHTML = `<div class="bar"><input id="k-name" placeholder="What is it?"><select id="k-where">${where.map(w => `<option>${esc(w)}</option>`).join('')}</select>
+     <input id="k-amt" placeholder="How much (optional)"><button class="primary" id="k-add">Add</button><div class="grow"></div><button class="danger" id="k-clear">Clear ticked</button></div>
+   <table><tr><th style="width:30px"></th><th>Item</th><th>Where</th><th>How much</th><th>Added</th><th></th></tr>${items.map(x => `<tr><td><input type="checkbox" data-k="${x.id}"></td><td>${esc(x.p.name)}</td><td>${esc(x.p.location)}</td><td>${esc(x.p.amount)}</td><td>${esc(x.p.addedOn)}</td>
+    <td><button class="small danger" data-kdel="${x.id}">Remove</button></td></tr>`).join('')}</table>
+   <div class="section">Ready meals</div>
+   ${ready.length ? `<table><tr><th>Meal</th><th>Where</th><th>Portions</th><th>Made</th><th></th></tr>${ready.map(x => `<tr><td>${esc(x.p.name)}</td><td>${esc(x.p.location)}</td><td>${x.p.portions}</td><td>${esc(x.p.madeOn)}</td>
+    <td><button class="small danger" data-pdel="${x.id}">Remove</button></td></tr>`).join('')}</table>` : '<p class="muted">None.</p>'}`;
+  $('#k-add').onclick = async () => { const name = $('#k-name').value.trim().toLowerCase(); if (!name) return;
+    const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+    await put('pantry', id, {id, name, location: $('#k-where').value, amount: $('#k-amt').value.trim(), addedOn: new Date().toISOString().slice(0, 10)}); toast('Added'); load(); };
+  $('#main').querySelectorAll('[data-kdel]').forEach(b => b.onclick = async () => { await del('pantry', b.dataset.kdel); toast('Removed'); load(); });
+  $('#main').querySelectorAll('[data-pdel]').forEach(b => b.onclick = async () => { await del('prepared', b.dataset.pdel); toast('Removed'); load(); });
+  $('#k-clear').onclick = async () => { const t = [...$('#main').querySelectorAll('[data-k]:checked')].map(c => c.dataset.k); if (!t.length) return toast('Tick some first');
+    if (!confirm(`Remove ${t.length} item(s) from the kitchen?`)) return; for (const id of t) await del('pantry', id); toast('Removed'); load(); };
+}
+
+function pHistory() {
+  const hs = Object.entries(D.history).map(([id, s]) => ({id, h: J(s) || {}})).sort((a, b) => (b.h.date || '').localeCompare(a.h.date || ''));
+  $('#main').innerHTML = hs.length ? `<table><tr><th>Date</th><th>Meal</th><th>Rating</th><th>Note</th><th></th></tr>${hs.map(x => `<tr><td>${esc(x.h.date)}</td><td>${esc(x.h.recipeName)}</td><td>${'★'.repeat(x.h.rating || 0)}</td><td>${esc(x.h.note)}</td>
+     <td><button class="small danger" data-h="${x.id}">Remove</button></td></tr>`).join('')}</table>` : '<div class="empty">Nothing cooked yet.</div>';
+  $('#main').querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { await del('history', b.dataset.h); toast('Removed'); load(); });
+}
+
+function pHouseholds() { openHouseholds(true); }
+function openHouseholds(inPage) {
+  const html = `<h2>Households</h2>
+    <p class="muted">Each household is a code. Phones join one in the app (Settings → Household code); this computer can look after several.</p>
+    <table><tr><th>Name</th><th>Code</th><th></th></tr>${households.map((h, i) => `<tr><td><input data-hname="${i}" value="${esc(h.name || '')}" placeholder="e.g. Home"></td><td><b>${h.code}</b></td>
+      <td><button class="small" data-open="${i}">Open</button> <button class="small danger" data-forget="${i}">Forget here</button></td></tr>`).join('')}</table>
+    <div class="section">Add one</div>
+    <div class="bar"><input id="h-code" placeholder="YK-ABCD-EFGH" style="text-transform:uppercase"><input id="h-name" placeholder="Name (optional)"><button class="primary" id="h-add">Add</button></div>
+    <div class="section">Make a new household</div>
+    <p class="muted">Makes a fresh, empty household code. To use it, join it on the phones (Settings → Switch household → Join a different household).</p>
+    <button id="h-new">Make a new code</button>`;
+  if (inPage) $('#main').innerHTML = `<div style="max-width:760px">${html}</div>`;
+  else { $('#dlg').innerHTML = `<div class="dlg">${html}</div><div class="foot"><button id="h-close">Close</button></div>`; $('#dlg').showModal(); $('#h-close').onclick = () => $('#dlg').close(); }
+  const root = inPage ? $('#main') : $('#dlg');
+  root.querySelectorAll('[data-hname]').forEach(e => e.onchange = () => { households[+e.dataset.hname].name = e.value; store.set('households', households); drawHouseholds(); });
+  root.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { code = households[+b.dataset.open].code; store.set('current', code); drawHouseholds(); if (!inPage) $('#dlg').close(); page = 'Overview'; load(); });
+  root.querySelectorAll('[data-forget]').forEach(b => b.onclick = () => { if (!confirm('Forget this household on this computer? (Nothing is deleted.)')) return;
+    households.splice(+b.dataset.forget, 1); store.set('households', households); if (!households.find(h => h.code === code)) code = households[0]?.code || ''; drawHouseholds(); openHouseholds(inPage); });
+  root.querySelector('#h-add').onclick = () => { const c = root.querySelector('#h-code').value.trim().toUpperCase();
+    if (!CODE_RE.test(c)) return toast('That doesn\'t look like a household code (YK-ABCD-EFGH)');
+    if (!households.find(h => h.code === c)) households.push({code: c, name: root.querySelector('#h-name').value.trim()});
+    store.set('households', households); code = c; store.set('current', c); drawHouseholds(); if (!inPage) $('#dlg').close(); page = 'Overview'; load(); };
+  root.querySelector('#h-new').onclick = () => { const c = newCode(); households.push({code: c, name: 'New household'}); store.set('households', households); drawHouseholds(); openHouseholds(inPage);
+    toast('Made ' + c + ': join it on the phones to use it'); };
+}
+
+// ---------- start ----------
+$('#refresh').onclick = load;
+code = store.get('current', households[0]?.code || '');
+// first run: the household code can come in the address, from the installer
+const fromUrl = new URLSearchParams(location.search).get('household');
+if (fromUrl && CODE_RE.test(fromUrl) && !households.find(h => h.code === fromUrl)) { households.push({code: fromUrl, name: 'Home'}); store.set('households', households); code = code || fromUrl; store.set('current', code); }
+drawHouseholds();
+load();
+setInterval(() => { if (code && !document.querySelector('dialog[open]')) load(); }, 20000);   // keeps up with the phones
+</script></body></html>
