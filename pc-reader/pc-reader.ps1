@@ -44,6 +44,10 @@ if ($Install) {
         Write-Host "Claude Code is needed first, signed in with your Claude plan: https://claude.com/claude-code"
         exit 1
     }
+    # stop a copy that's already running (an older version), so only the new one runs
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
+        Where-Object { $_.CommandLine -like '*pc-reader.ps1*' -and $_.CommandLine -notlike '*-Install*' -and $_.ProcessId -ne $PID } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     $dir = Join-Path $env:LOCALAPPDATA 'YorkesKitchen'
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $target = Join-Path $dir 'pc-reader.ps1'
