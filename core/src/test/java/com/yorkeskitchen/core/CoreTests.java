@@ -46,6 +46,7 @@ public final class CoreTests {
         matchGame();
         photoRecipes();
         devices();
+        puddingsAreNotMains();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -652,6 +653,21 @@ public final class CoreTests {
         eq(1, Planner.matches(d, new WizardChoices(), java.time.LocalDate.of(2026, 12, 8)).size(), "planner skips photos");
         MatchGame g = MatchGame.start(d.recipes, 3, new java.util.Random(1), "a", "A", 0);
         eq(1, g.deck.size(), "game skips photos");
+    }
+
+    static void puddingsAreNotMains() {
+        Recipe crumble = new Recipe(); crumble.name = "Apple Crumble"; crumble.protein = "Vegetarian"; crumble.collections.add("Desserts");
+        Recipe dhal = new Recipe(); dhal.name = "Lentil Dhal"; dhal.protein = "Vegetarian"; dhal.ingredients.add(Ingredient.of("200g red lentils"));
+        Recipe cake = new Recipe(); cake.name = "Lemon Cake"; cake.protein = "Dessert";
+        yes(crumble.isPudding(), "a dessert by its collection");
+        yes(!crumble.hasMain("Vegetarian"), "a dessert isn't a vegetarian main");
+        yes(dhal.hasMain("vegetarian"), "dhal is");
+        yes(cake.hasMain("Dessert"), "filtering for desserts still finds them");
+        KitchenData d = new KitchenData();
+        d.recipes.add(crumble); d.recipes.add(dhal);
+        WizardChoices c = new WizardChoices();
+        c.proteins.add("Vegetarian");
+        eq(1, Planner.matches(d, c, java.time.LocalDate.of(2026, 12, 8)).size(), "wizard: vegetarian leaves out desserts");
     }
 
     static void devices() {

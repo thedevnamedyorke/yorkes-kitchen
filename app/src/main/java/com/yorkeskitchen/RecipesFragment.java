@@ -156,7 +156,8 @@ public class RecipesFragment extends TabFragment {
             for (String x : r.collections) if (x.equalsIgnoreCase(c)) return true;
             return false;
         }
-        return filter.equalsIgnoreCase(r.protein);
+        // a main ingredient: desserts (often marked Vegetarian, having no meat) don't count
+        return r.hasMain(filter);
     }
 
     private boolean matchesQuery(Recipe r) {

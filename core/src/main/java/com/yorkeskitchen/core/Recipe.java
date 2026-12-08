@@ -70,6 +70,25 @@ public class Recipe {
         return "";
     }
 
+    private static final String PUDDING_WORDS = ".*\\b(desserts?|deserts?|puddings?|sweets?|cakes?|bakes?)\\b.*";
+
+    /** A dessert: its cuisine, main ingredient or a collection says so ("Desserts", "Puddings"…). */
+    public boolean isPudding() {
+        StringBuilder sb = new StringBuilder(cuisine).append(' ').append(protein);
+        for (String c : collections) sb.append(' ').append(c);
+        return sb.toString().toLowerCase(java.util.Locale.ROOT).matches(PUDDING_WORDS);
+    }
+
+    /**
+     * True if this is a main meal with that main ingredient ("Vegetarian", "Chicken"…).
+     * Desserts have no meat, so they're often marked Vegetarian; they don't count, unless
+     * the filter is for desserts itself.
+     */
+    public boolean hasMain(String main) {
+        if (!main.equalsIgnoreCase(protein)) return false;
+        return !isPudding() || main.toLowerCase(java.util.Locale.ROOT).matches(PUDDING_WORDS);
+    }
+
     /** Why a photo couldn't be read, without the "failed:" in front. */
     public String failReason() {
         return aiStatus.startsWith("failed") ? aiStatus.replaceFirst("^failed:\\s*", "") : "";

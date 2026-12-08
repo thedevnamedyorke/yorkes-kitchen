@@ -65,9 +65,7 @@ public final class MatchGame {
 
     /** A dessert: its cuisine, main ingredient or a collection says so ("Desserts", "Puddings"…). */
     public static boolean isPudding(Recipe r) {
-        StringBuilder sb = new StringBuilder(r.cuisine).append(' ').append(r.protein);
-        for (String c : r.collections) sb.append(' ').append(c);
-        return sb.toString().toLowerCase(java.util.Locale.ROOT).matches(".*\\b(desserts?|deserts?|puddings?|sweets?|cakes?|bakes?)\\b.*");
+        return r.isPudding();
     }
 
     /** The players actually in this game (a swipe sheet from an older game doesn't count). */

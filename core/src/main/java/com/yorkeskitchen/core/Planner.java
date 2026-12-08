@@ -18,7 +18,7 @@ public final class Planner {
             if (r.awaitingPhoto()) continue; // only a photo so far: nothing to cook from
             if (wishes.rulesOut(r)) continue;
             if (!c.cuisines.isEmpty() && !containsIgnoreCase(c.cuisines, r.cuisine)) continue;
-            if (!c.proteins.isEmpty() && !containsIgnoreCase(c.proteins, r.protein)) continue;
+            if (!c.proteins.isEmpty() && !hasAnyMain(r, c.proteins)) continue; // desserts aren't "Vegetarian" mains
             // recipes with no time recorded are kept, so new scans aren't hidden
             if (c.maxMinutes > 0 && r.totalMinutes() > c.maxMinutes) continue;
             if (c.favouritesOnly && !r.favourite) continue;
@@ -135,6 +135,11 @@ public final class Planner {
 
     private static boolean containsIgnoreCase(Iterable<String> set, String value) {
         for (String s : set) if (s.equalsIgnoreCase(value)) return true;
+        return false;
+    }
+
+    private static boolean hasAnyMain(Recipe r, java.util.Collection<String> mains) {
+        for (String m : mains) if (r.hasMain(m)) return true;
         return false;
     }
 }
