@@ -603,6 +603,8 @@ function pDevices() {
         <div>Notifications</div><div>${tick(d.notifications)}</div>
         <div>Camera allowed</div><div>${tick(d.camera)}</div>
         <div>Photos stored</div><div>${bytes(d.photoBytes)} · ${bytes(d.freeBytes)} free</div>
+        <div>App memory</div><div>${d.memoryMax ? `${bytes(d.memoryUsed)} of ${bytes(d.memoryMax)}` : '?'} ${d.memoryMax && d.memoryUsed / d.memoryMax > .75 ? '<span class="tag bad">high</span>' : ''}</div>
+        <div>Laggy moments</div><div>${Object.keys(d.slowFrames || {}).length ? Object.entries(d.slowFrames).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} <b>${v}</b>`).join(' · ') + ' <span class="muted small-t">(frames over 0.1s since the app opened)</span>' : 'none'}</div>
         <div>Theme</div><div>${esc(s.theme || '')}</div>
         <div>Hands-free cooking</div><div>${s.handsFree ? 'on' : 'off'}</div>
         <div>Meal reminders</div><div>${esc(s.reminderMode || '')}${s.reminderMode && s.reminderMode !== 'off' ? ' at ' + hhmm(s.reminderMinutes) : ''}</div>

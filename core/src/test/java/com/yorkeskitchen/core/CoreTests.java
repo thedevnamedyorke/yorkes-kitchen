@@ -727,6 +727,16 @@ public final class CoreTests {
         eq(0, (int) QuizGame.wins(hist).get("Sam"), "no wins");
         g.done = true;
         yes(!g.answer(a, q0, 0, 0), "no answers after it's over");
+
+        yes(QuizGame.BANK.size() >= 200, "lots of questions");
+        java.util.Set<String> asked = new java.util.HashSet<>();
+        for (int round = 0; round < QuizGame.BANK.size() / 15; round++) {
+            QuizGame next = QuizGame.start(new java.util.Random(round), 15, "a", "Alex", 0, asked);
+            for (String q : next.questions) yes(asked.add(q), "no repeats until they've all been asked: " + q);
+        }
+        java.util.Set<String> kept = QuizGame.stillAsked(asked, 15);
+        yes(kept.isEmpty() || QuizGame.BANK.size() - kept.size() >= 15, "starts again when they run out");
+        eq(asked, QuizGame.askedFromJson(QuizGame.historyJson(java.util.List.of(), asked)), "asked questions kept");
     }
 
     static void suggestions() {
@@ -771,6 +781,10 @@ public final class CoreTests {
         yes(back.notifications, "notifications");
         eq("ocean", back.settings.get("theme"), "settings");
         eq(Devices.MAX_ERRORS, back.problems.size(), "errors back");
+        r.memoryUsed = 50_000_000L; r.memoryMax = 256_000_000L; r.slowFrames.put("Who said it?", 12);
+        Devices.Report again = Devices.reportFromJson(Json.write(Devices.toJson(r)));
+        eq(50_000_000L, again.memoryUsed, "memory");
+        eq(12L, ((Number) again.slowFrames.get("Who said it?")).longValue(), "slow frames");
 
         Devices.Wanted w = new Devices.Wanted();
         w.seq = 3;

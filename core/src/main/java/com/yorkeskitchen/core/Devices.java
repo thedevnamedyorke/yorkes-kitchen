@@ -66,6 +66,10 @@ public final class Devices {
         /** The last {@link Wanted#seq} this phone applied. */
         public long appliedSeq;
         public List<Problem> problems = new ArrayList<>();
+        /** The app's memory in use and the most it may use, in bytes (a leak shows as a climb). */
+        public long memoryUsed, memoryMax;
+        /** Screen name → frames that took too long to draw (felt as lag), since the app started. */
+        public Map<String, Object> slowFrames = new LinkedHashMap<>();
 
         /** Adds an error, keeping only the newest {@link #MAX_ERRORS}. */
         public void add(Problem p) {
@@ -100,6 +104,9 @@ public final class Devices {
         m.put("awaiting", r.awaiting);
         m.put("settings", r.settings);
         m.put("appliedSeq", r.appliedSeq);
+        m.put("memoryUsed", r.memoryUsed);
+        m.put("memoryMax", r.memoryMax);
+        m.put("slowFrames", r.slowFrames);
         List<Object> ps = new ArrayList<>();
         for (Problem p : r.problems) {
             Map<String, Object> pm = new LinkedHashMap<>();
@@ -134,6 +141,10 @@ public final class Devices {
         Object s = m.get("settings");
         if (s instanceof Map) r.settings.putAll(Json.obj(s));
         r.appliedSeq = number(m.get("appliedSeq"));
+        r.memoryUsed = number(m.get("memoryUsed"));
+        r.memoryMax = number(m.get("memoryMax"));
+        Object slow = m.get("slowFrames");
+        if (slow instanceof Map) r.slowFrames.putAll(Json.obj(slow));
         Object ps = m.get("problems");
         if (ps instanceof List) {
             for (Object o : (List<?>) ps) {

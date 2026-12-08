@@ -116,7 +116,15 @@ public class QuizActivity extends BaseActivity implements QuizLive.Listener {
 
     // ---------- which screen ----------
 
+    /** What the screen last showed, so it's only rebuilt when something changed. */
+    private String shown = "";
+
     private void draw() {
+        // every message from the other phone calls this; rebuilding the whole screen each
+        // time (dozens of buttons) is wasted work when nothing it shows has changed
+        String now = signature();
+        if (now.equals(shown)) return;
+        shown = now;
         if (!live.connected()) {
             message("Join your household first", "Who said it? is played between your phones, through the household sync. "
                     + "Settings → Household code.");
@@ -144,6 +152,14 @@ public class QuizActivity extends BaseActivity implements QuizLive.Listener {
         int next = g.next(mine);
         if (next < 0) waiting(g, mine, other);
         else question(g, next, other);
+    }
+
+    private String signature() {
+        QuizGame g = live.game();
+        QuizGame.Player other = live.other();
+        return live.connected() + "|" + live.myName() + "|" + (g == null ? "-" : g.toJson())
+                + "|" + QuizGame.playerJson(live.me()) + "|" + (other == null ? "-" : QuizGame.playerJson(other))
+                + "|" + pickedMine + "," + pickedGuess + "|" + live.history().size() + "|" + asking;
     }
 
     private void clear() {

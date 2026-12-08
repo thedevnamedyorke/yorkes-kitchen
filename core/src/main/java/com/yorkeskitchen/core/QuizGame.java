@@ -77,7 +77,215 @@ public final class QuizGame {
             new Question("q42", "Best sandwich filling?", "Cheese & pickle", "BLT", "Chicken mayo", "Tuna"),
             new Question("q43", "Something new on a menu: try it?", "Always", "Sometimes", "Stick to what I know"),
             new Question("q44", "Soup: chunky or smooth?", "Chunky", "Smooth", "Don't care, bread's the point"),
-            new Question("q45", "Biggest cooking crime?", "Burnt toast", "Overcooked pasta", "Unsalted chips", "Raw-ish chicken"));
+            new Question("q45", "Biggest cooking crime?", "Burnt toast", "Overcooked pasta", "Unsalted chips", "Raw-ish chicken"),
+            new Question("q46", "Best biscuit to dunk?", "Chocolate digestive", "Rich tea", "Hobnob", "Custard cream"),
+            new Question("q47", "Jam or cream first on a scone?", "Jam first", "Cream first", "Whatever, just give me the scone"),
+            new Question("q48", "Favourite roast potato style?", "Extra crispy", "Fluffy inside", "Both, obviously", "I prefer mash"),
+            new Question("q49", "Hot dinner on a hot day?", "Yes, always", "Salad weather only", "Barbecue counts"),
+            new Question("q50", "Spicy food tolerance?", "Mild please", "A bit of a kick", "Hot", "Make me cry"),
+            new Question("q51", "Best takeaway side?", "Prawn crackers", "Onion bhaji", "Garlic bread", "Chips"),
+            new Question("q52", "Midnight fridge raid target?", "Cheese", "Leftovers", "Cold pizza", "Yoghurt"),
+            new Question("q53", "Would you eat a bug for £100?", "Yes, easy money", "Only if it's cooked", "Absolutely not"),
+            new Question("q54", "Favourite thing to put on a jacket potato?", "Beans & cheese", "Tuna mayo", "Chilli", "Just butter"),
+            new Question("q55", "Best fruit?", "Strawberries", "Mango", "Apples", "Grapes"),
+            new Question("q56", "Worst vegetable?", "Sprouts", "Celery", "Beetroot", "Aubergine"),
+            new Question("q57", "Bread: crusts on or off?", "On", "Off", "Depends on the bread"),
+            new Question("q58", "Doughnut filling?", "Jam", "Custard", "Chocolate", "No filling, just sugar"),
+            new Question("q59", "Hot chocolate topping?", "Marshmallows", "Whipped cream", "Both", "Nothing"),
+            new Question("q60", "Your signature dish?", "Spag bol", "Curry", "Stir fry", "Toast"),
+            new Question("q61", "Cook with music on?", "Always", "Sometimes", "Silence please"),
+            new Question("q62", "Recipe follower or freestyle?", "Follow it exactly", "Roughly follow it", "Freestyle all the way"),
+            new Question("q63", "Messiest cook in the house?", "Me", "The other one", "We're both chaos"),
+            new Question("q64", "Favourite crisp brand?", "Walkers", "Pringles", "McCoy's", "Supermarket own brand"),
+            new Question("q65", "Popcorn?", "Sweet", "Salted", "Toffee", "Sweet & salty mix"),
+            new Question("q66", "Peas: garden or mushy?", "Garden peas", "Mushy peas", "Neither"),
+            new Question("q67", "Best kind of potato?", "Chips", "Mash", "Roast", "Wedges"),
+            new Question("q68", "Ideal Friday night?", "Takeaway", "Fakeaway at home", "Out for dinner", "Whatever's in the fridge"),
+            new Question("q69", "What's always in your basket?", "Crisps", "Chocolate", "Fruit", "Bread"),
+            new Question("q70", "Garlic: how much?", "A little", "A lot", "Double whatever the recipe says"),
+            new Question("q71", "Favourite herb?", "Basil", "Coriander", "Parsley", "Rosemary"),
+            new Question("q72", "Fish & chips: what fish?", "Cod", "Haddock", "Plaice", "Just the chips"),
+            new Question("q73", "Sweet or savoury breakfast?", "Sweet", "Savoury", "Both"),
+            new Question("q74", "Best curry?", "Tikka masala", "Korma", "Jalfrezi", "Thai green"),
+            new Question("q75", "Best sauce for pasta?", "Tomato", "Pesto", "Creamy carbonara", "Cheese"),
+            new Question("q76", "Would you rather give up?", "Chocolate", "Cheese", "Bread", "Crisps"),
+            new Question("q77", "Lunch at work?", "Packed lunch", "Meal deal", "Leftovers", "Skip it"),
+            new Question("q78", "Best meal deal snack?", "Crisps", "Fruit", "Chocolate bar", "Pasta pot"),
+            new Question("q79", "Best meal deal drink?", "Fizzy drink", "Water", "Smoothie", "Coffee"),
+            new Question("q80", "Eat in front of the TV?", "Always", "Weekends only", "Never, table please"),
+            new Question("q81", "Fruit in a savoury dish?", "Love it", "Sometimes", "Absolutely not"),
+            new Question("q82", "Who decides what's for dinner more?", "Me", "The other one", "The app!"),
+            new Question("q83", "Who's the fussier eater?", "Me", "The other one", "Neither of us"),
+            new Question("q84", "Who'd win a bake-off?", "Me", "The other one", "Nobody, call the fire brigade"),
+            new Question("q85", "Who eats faster?", "Me", "The other one", "We're as quick as each other"),
+            new Question("q86", "Who's more likely to burn something?", "Me", "The other one", "Both, often"),
+            new Question("q87", "Who's better at chopping onions?", "Me", "The other one", "Neither, we cry"),
+            new Question("q88", "Who's more likely to try a weird food abroad?", "Me", "The other one", "Neither of us"),
+            new Question("q89", "Who loves cheese more?", "Me", "The other one", "Equal cheese love"),
+            new Question("q90", "Who snacks more?", "Me", "The other one", "It's a tie"),
+            new Question("q91", "Who's in charge of the barbecue?", "Me", "The other one", "Nobody trusts either of us"),
+            new Question("q92", "Who's better at making a cup of tea?", "Me", "The other one", "Equally good"),
+            new Question("q93", "Who hogs the last roast potato?", "Me", "The other one", "We split it"),
+            new Question("q94", "Who'd survive longer on a desert island?", "Me", "The other one", "Neither, we'd starve"),
+            new Question("q95", "Who's more likely to order the same thing every time?", "Me", "The other one", "Both of us"),
+            new Question("q96", "Dream holiday food?", "Italian pasta", "Spanish tapas", "Thai street food", "Full English abroad"),
+            new Question("q97", "Favourite cheese?", "Cheddar", "Brie", "Mozzarella", "Stilton"),
+            new Question("q98", "Toast: how done?", "Barely toasted", "Golden", "Dark", "Practically charcoal"),
+            new Question("q99", "Best way to eat a Creme Egg?", "Bite it", "Lick the middle out", "Two bites, done"),
+            new Question("q100", "Favourite sweet?", "Wine gums", "Jelly babies", "Fruit pastilles", "Sour ones"),
+            new Question("q101", "Bacon: crispy or soft?", "Crispy", "Soft", "In between"),
+            new Question("q102", "Sausages: which kind?", "Pork", "Cumberland", "Chicken", "Veggie"),
+            new Question("q103", "Sausage roll or pasty?", "Sausage roll", "Pasty", "Both, please"),
+            new Question("q104", "Ketchup in the fridge or cupboard?", "Fridge", "Cupboard"),
+            new Question("q105", "Butter: hard or spreadable?", "Proper butter", "Spreadable", "Whatever's open"),
+            new Question("q106", "Milk?", "Full fat", "Semi-skimmed", "Skimmed", "Oat or plant milk"),
+            new Question("q107", "Favourite soup?", "Tomato", "Chicken", "Leek & potato", "Minestrone"),
+            new Question("q108", "Bread or rice with curry?", "Naan", "Rice", "Both", "Chips (don't judge)"),
+            new Question("q109", "Favourite noodles?", "Egg noodles", "Rice noodles", "Instant noodles", "Udon"),
+            new Question("q110", "Chinese takeaway order?", "Sweet & sour chicken", "Chow mein", "Salt & pepper chicken", "Crispy duck"),
+            new Question("q111", "Pizza base?", "Thin & crispy", "Deep pan", "Stuffed crust"),
+            new Question("q112", "Pizza slice: eat the crust?", "Yes", "No, leave it", "Dip it in something"),
+            new Question("q113", "Best Sunday dinner extra?", "Yorkshire pudding", "Cauliflower cheese", "Stuffing", "Extra gravy"),
+            new Question("q114", "Yorkshire puddings with every roast?", "Yes, every roast", "Only with beef", "Not needed"),
+            new Question("q115", "Best type of chocolate bar?", "Twix", "KitKat", "Dairy Milk", "Snickers"),
+            new Question("q116", "Fondue night?", "Cheese", "Chocolate", "Both", "Neither"),
+            new Question("q117", "Most overrated food?", "Avocado toast", "Sushi", "Kale", "Truffle anything"),
+            new Question("q118", "Most underrated food?", "Beans on toast", "Sardines", "Cabbage", "Spam"),
+            new Question("q119", "Snack while cooking?", "Always", "Just a taste", "Never"),
+            new Question("q120", "Washing up: straight away or later?", "Straight away", "After a sit down", "Tomorrow problem"),
+            new Question("q121", "Dishwasher loading?", "There's a system", "Just throw it in", "We don't have one"),
+            new Question("q122", "Stack of pancakes topping?", "Lemon & sugar", "Nutella", "Syrup", "Bacon & syrup"),
+            new Question("q123", "Pancake Day: who flips?", "Me", "The other one", "We take turns"),
+            new Question("q124", "Easter: best egg?", "Milk chocolate", "Dark chocolate", "Creme Egg", "Mini Eggs"),
+            new Question("q125", "Halloween treat?", "Toffee apple", "Chocolate", "Sweets", "Pumpkin pie"),
+            new Question("q126", "Bonfire night food?", "Hot dog", "Jacket potato", "Toffee", "Soup in a flask"),
+            new Question("q127", "Birthday cake flavour?", "Chocolate", "Victoria sponge", "Carrot cake", "Red velvet"),
+            new Question("q128", "Best café order?", "Latte", "Cappuccino", "Tea", "Hot chocolate"),
+            new Question("q129", "Best coffee shop snack?", "Cake", "Toastie", "Croissant", "Cookie"),
+            new Question("q130", "Brunch order?", "Eggs Benedict", "Avocado toast", "Full English", "Pancakes"),
+            new Question("q131", "Wedding food dream?", "Hog roast", "Three-course meal", "Pizza van", "Afternoon tea"),
+            new Question("q132", "Afternoon tea: best bit?", "Sandwiches", "Scones", "Little cakes", "The tea itself"),
+            new Question("q133", "Best picnic food?", "Scotch eggs", "Sandwiches", "Sausage rolls", "Strawberries"),
+            new Question("q134", "Best barbecue food?", "Burgers", "Sausages", "Chicken", "Halloumi"),
+            new Question("q135", "Kebab after a night out?", "Doner", "Chicken shish", "Chips instead", "Straight home"),
+            new Question("q136", "Healthy swap you secretly hate?", "Cauliflower rice", "Courgetti", "Diet fizzy drinks", "Low-fat cheese"),
+            new Question("q137", "Would you eat the same dinner every day for a month?", "Yes, easily", "For the right dinner", "Never"),
+            new Question("q138", "Leftover curry next day?", "Better cold", "Better reheated", "Not a leftover fan"),
+            new Question("q139", "Fridge staple you'd panic without?", "Milk", "Cheese", "Butter", "Eggs"),
+            new Question("q140", "Cupboard staple you'd panic without?", "Pasta", "Rice", "Tinned tomatoes", "Stock cubes"),
+            new Question("q141", "Spice you use most?", "Paprika", "Cumin", "Chilli flakes", "Garlic granules"),
+            new Question("q142", "Best condiment?", "Mayo", "Ketchup", "Mustard", "Sriracha"),
+            new Question("q143", "Mustard?", "English", "Dijon", "Wholegrain", "None"),
+            new Question("q144", "Pickles?", "Love them", "On a burger only", "No thanks"),
+            new Question("q145", "Beetroot?", "Love it", "Pickled only", "Never"),
+            new Question("q146", "Hot or cold cereal?", "Hot (porridge)", "Cold", "Don't eat cereal"),
+            new Question("q147", "Porridge topping?", "Honey", "Fruit", "Golden syrup", "Jam"),
+            new Question("q148", "Best sandwich bread for a bacon butty?", "White bread", "Brown bread", "A bap", "A croissant"),
+            new Question("q149", "Brown sauce or red on a bacon butty?", "Brown", "Red", "Neither"),
+            new Question("q150", "Tuna: mayo or sweetcorn?", "Mayo", "Sweetcorn", "Both", "Neither"),
+            new Question("q151", "Best jam?", "Strawberry", "Raspberry", "Apricot", "Marmalade"),
+            new Question("q152", "Marmalade?", "Love it", "Only thick cut", "No thanks"),
+            new Question("q153", "Best crumble topping extra?", "Oats", "Nuts", "Extra sugar", "Just plain"),
+            new Question("q154", "Custard or cream?", "Custard", "Cream", "Ice cream", "All three"),
+            new Question("q155", "Cold custard?", "Yes please", "Only warm", "No custard"),
+            new Question("q156", "Trifle?", "Love it", "Only at Christmas", "No thanks"),
+            new Question("q157", "Christmas pudding?", "Love it", "Once a year is fine", "Hate it"),
+            new Question("q158", "Mince pies?", "Love them", "Only warm with cream", "Not for me"),
+            new Question("q159", "Christmas leftovers sandwich?", "Turkey & stuffing", "Turkey & cranberry", "Everything in it", "Just turkey"),
+            new Question("q160", "Boxing Day food?", "Leftovers", "Buffet", "Takeaway", "Cold meat & pickles"),
+            new Question("q161", "New Year's Eve food?", "Party food", "Fancy meal out", "Takeaway", "Cheese board"),
+            new Question("q162", "Cheese board: what crackers?", "Water biscuits", "Oatcakes", "Ritz", "Cream crackers"),
+            new Question("q163", "Grapes with cheese?", "Yes", "Chutney instead", "Neither"),
+            new Question("q164", "Chutney?", "Onion", "Mango", "Tomato", "No chutney"),
+            new Question("q165", "Best cooking gadget?", "Air fryer", "Slow cooker", "Microwave", "Blender"),
+            new Question("q166", "Air fryer: game changer?", "Life changing", "It's alright", "Don't have one"),
+            new Question("q167", "Slow cooker meals?", "Love them", "Sometimes", "Never use it"),
+            new Question("q168", "Microwave meals?", "Guilty pleasure", "In emergencies", "Never"),
+            new Question("q169", "Frozen food hero?", "Fish fingers", "Chips", "Peas", "Pizza"),
+            new Question("q170", "Fish finger sandwich?", "With ketchup", "With tartare", "With cheese", "Not a fan"),
+            new Question("q171", "Beans: heated or cold from the tin?", "Heated", "Cold from the tin", "Depends"),
+            new Question("q172", "Tinned spaghetti?", "Love it", "As a kid only", "No thanks"),
+            new Question("q173", "Pot noodle flavour?", "Chicken & mushroom", "Bombay bad boy", "Beef & tomato", "Never had one"),
+            new Question("q174", "Best potato snack?", "Hash browns", "Potato waffles", "Croquettes", "Smiley faces"),
+            new Question("q175", "Toastie filling?", "Cheese & ham", "Cheese & beans", "Cheese & tomato", "Just cheese"),
+            new Question("q176", "Grilled cheese with soup?", "Yes, perfect", "Soup's fine alone", "Neither"),
+            new Question("q177", "Leftover pizza for breakfast?", "Yes, cold", "Yes, reheated", "No"),
+            new Question("q178", "Restaurant: order first or last?", "First", "Last", "Whenever"),
+            new Question("q179", "Restaurant: share food?", "Always share", "Sometimes", "Don't touch my plate"),
+            new Question("q180", "Restaurant: try something new or favourite?", "New", "Favourite", "Ask the waiter"),
+            new Question("q181", "Leave a tip?", "Always", "If service was good", "Only if it's not added"),
+            new Question("q182", "Dessert at a restaurant?", "Always", "Sometimes", "Never, too full"),
+            new Question("q183", "Starter at a restaurant?", "Always", "Only if sharing", "Skip to the main"),
+            new Question("q184", "Food you'd never eat?", "Snails", "Liver", "Black pudding", "Oysters"),
+            new Question("q185", "Black pudding?", "Love it", "Tried it, no", "Never tried it"),
+            new Question("q186", "Haggis?", "Love it", "Tried it", "Never tried it", "Never will"),
+            new Question("q187", "Sushi?", "Love it", "Only cooked rolls", "Never"),
+            new Question("q188", "Spicy wings challenge?", "Bring it on", "Mild ones please", "No chance"),
+            new Question("q189", "Eat breakfast every day?", "Always", "Sometimes", "Rarely"),
+            new Question("q190", "Second breakfast?", "Every day", "At weekends", "What's that?"),
+            new Question("q191", "Favourite smoothie?", "Strawberry & banana", "Tropical", "Green", "Don't like smoothies"),
+            new Question("q192", "Squash or juice?", "Squash", "Juice", "Neither, water"),
+            new Question("q193", "Orange juice: bits or smooth?", "Bits", "Smooth", "Don't drink it"),
+            new Question("q194", "Fizzy water?", "Love it", "Sometimes", "Tastes like TV static"),
+            new Question("q195", "Best ice lolly?", "Fab", "Calippo", "Magnum", "Twister"),
+            new Question("q196", "Ice cream: cone or tub?", "Cone", "Tub", "Straight from the tub"),
+            new Question("q197", "Ice cream sauce?", "Chocolate", "Strawberry", "Toffee", "No sauce"),
+            new Question("q198", "99 Flake: eat the flake first?", "Flake first", "Save it for last", "Push it down"),
+            new Question("q199", "Favourite bakery item?", "Sausage roll", "Steak bake", "Doughnut", "Cookie"),
+            new Question("q200", "Scone: how do you say it?", "Rhymes with gone", "Rhymes with bone"),
+            new Question("q201", "Favourite cake?", "Chocolate fudge", "Lemon drizzle", "Coffee & walnut", "Carrot"),
+            new Question("q202", "Cupcakes or brownies?", "Cupcakes", "Brownies", "Both", "Neither"),
+            new Question("q203", "Cookies: soft or crunchy?", "Soft", "Crunchy", "Gooey in the middle"),
+            new Question("q204", "Raw cookie dough?", "Yes please", "Only a bit", "No"),
+            new Question("q205", "Lick the spoon?", "Always", "Sometimes", "That's gross"),
+            new Question("q206", "Who'd eat dessert first if allowed?", "Me", "The other one", "Both of us"),
+            new Question("q207", "Best snack for a film night?", "Popcorn", "Sweets", "Crisps", "Nachos"),
+            new Question("q208", "Best road trip snack?", "Crisps", "Sweets", "Sandwiches", "Service station food"),
+            new Question("q209", "Service station meal?", "Burger", "Sandwich", "Coffee only", "Wait till home"),
+            new Question("q210", "Best breakfast in bed?", "Croissants", "Bacon sandwich", "Pancakes", "Tea & toast"),
+            new Question("q211", "Cooking for guests: stress or joy?", "Joy", "A bit of both", "Stress, pure stress"),
+            new Question("q212", "Hosting style?", "Fancy dinner", "Big buffet", "Barbecue", "Order in"),
+            new Question("q213", "Best party food?", "Mini sausage rolls", "Cheese & pineapple sticks", "Crisps & dips", "Vol-au-vents"),
+            new Question("q214", "Best dip?", "Hummus", "Salsa", "Sour cream & chive", "Guacamole"),
+            new Question("q215", "Garlic bread?", "With cheese", "Without", "Both, side by side"),
+            new Question("q216", "Onion rings or chips?", "Onion rings", "Chips", "Both"),
+            new Question("q217", "Gravy on chips?", "Yes", "Curry sauce instead", "Neither"),
+            new Question("q218", "Chip shop extras?", "Curry sauce", "Mushy peas", "Battered sausage", "Scraps"),
+            new Question("q219", "Salt & vinegar on chips: how much?", "A sprinkle", "A good shake", "Drenched"),
+            new Question("q220", "Best type of chip?", "Chunky", "French fries", "Crinkle cut", "Curly"),
+            new Question("q221", "Waffles or pancakes?", "Waffles", "Pancakes", "Both"),
+            new Question("q222", "French toast?", "Sweet", "Savoury", "Never had it"),
+            new Question("q223", "Eggy bread: ketchup?", "Ketchup", "Syrup", "Plain"),
+            new Question("q224", "Boiled egg: runny or hard?", "Runny", "Jammy", "Hard"),
+            new Question("q225", "Omelette filling?", "Cheese", "Ham & cheese", "Mushroom", "Everything"),
+            new Question("q226", "Quiche?", "Love it", "It's fine", "Not for me"),
+            new Question("q227", "Scotch egg?", "Love it", "Only the posh ones", "No thanks"),
+            new Question("q228", "Pork pie?", "Love it", "With pickle", "No thanks"),
+            new Question("q229", "Salad dressing?", "Balsamic", "Ranch", "Caesar", "Salad cream"),
+            new Question("q230", "Salad cream or mayo?", "Salad cream", "Mayo", "Neither"),
+            new Question("q231", "Sweetcorn?", "On the cob", "From a tin", "Not a fan"),
+            new Question("q232", "Baked beans: brand matters?", "Has to be the best brand", "Any beans are fine", "Don't like beans"),
+            new Question("q233", "Cheapest meal you love?", "Beans on toast", "Pasta & pesto", "Cheese toastie", "Noodles"),
+            new Question("q234", "Most expensive thing you'd happily pay for?", "Steak", "Seafood", "Good coffee", "Fancy chocolate"),
+            new Question("q235", "Food smell that makes you hungry?", "Bacon", "Fresh bread", "Garlic", "Popcorn"),
+            new Question("q236", "Best food memory?", "A holiday meal", "Grandma's cooking", "A first date dinner", "A takeaway night"),
+            new Question("q237", "Comfort food?", "Mac & cheese", "Shepherd's pie", "Soup", "Chocolate"),
+            new Question("q238", "Favourite pie?", "Steak & ale", "Chicken & mushroom", "Fish pie", "Cottage pie"),
+            new Question("q239", "Favourite pasta bake?", "Tuna", "Chicken & bacon", "Sausage", "Veggie"),
+            new Question("q240", "Lasagne: best bit?", "The crispy edges", "The gooey middle", "All of it"),
+            new Question("q241", "Spaghetti: cut or twirl?", "Twirl", "Cut it", "Slurp it"),
+            new Question("q242", "Stir fry or curry?", "Stir fry", "Curry", "Both in one week"),
+            new Question("q243", "Fajitas or tacos?", "Fajitas", "Tacos", "Burritos", "Nachos"),
+            new Question("q244", "Chilli con carne with?", "Rice", "Jacket potato", "Nachos", "Chips"),
+            new Question("q245", "Meatballs with?", "Spaghetti", "In a sub", "With mash", "On their own"),
+            new Question("q246", "Best Slimming World swap?", "Syn-free chips", "Fakeaway curry", "Yoghurt desserts", "Speed soup"),
+            new Question("q247", "Favourite fakeaway?", "Fakeaway curry", "Fakeaway kebab", "Fakeaway pizza", "Fakeaway chips"),
+            new Question("q248", "Weigh-in day treat?", "Yes, earned it", "Maybe a little one", "No, stay on track"),
+            new Question("q249", "Leftover Sunday dinner?", "Bubble & squeak", "Sandwich", "Pie", "Straight in the bin"),
+            new Question("q250", "Eat the same lunch every day?", "Yes", "Sort of", "Never"),
+            new Question("q251", "Try every new crisp flavour?", "Always", "Sometimes", "Stick to my favourite"),
+            new Question("q252", "Food you were fussy about as a kid?", "Vegetables", "Fish", "Anything green", "Nothing"),
+            new Question("q253", "Food you've learnt to love?", "Olives", "Mushrooms", "Spicy food", "Coffee"));
 
     public static Question question(String id) {
         for (Question q : BANK) if (q.id.equals(id)) return q;
@@ -97,14 +305,34 @@ public final class QuizGame {
     public boolean recorded;
 
     public static QuizGame start(Random random, int count, String byId, String byName, long now) {
+        return start(random, count, byId, byName, now, Collections.emptySet());
+    }
+
+    /**
+     * A new game. Questions already {@code asked} in earlier games are left out until
+     * every question has had a turn, so they don't keep coming back.
+     */
+    public static QuizGame start(Random random, int count, String byId, String byName, long now,
+                                 java.util.Set<String> asked) {
         QuizGame g = new QuizGame();
         g.by = byId;
         g.byName = byName == null ? "" : byName;
         g.startedAt = now;
-        List<Question> shuffled = new ArrayList<>(BANK);
-        Collections.shuffle(shuffled, random);
-        for (int i = 0; i < Math.min(count, shuffled.size()); i++) g.questions.add(shuffled.get(i).id);
+        List<Question> fresh = new ArrayList<>(), used = new ArrayList<>();
+        for (Question q : BANK) (asked.contains(q.id) ? used : fresh).add(q);
+        Collections.shuffle(fresh, random);
+        Collections.shuffle(used, random);
+        fresh.addAll(used); // only reached once the fresh ones run out
+        for (int i = 0; i < Math.min(count, fresh.size()); i++) g.questions.add(fresh.get(i).id);
         return g;
+    }
+
+    /**
+     * Questions to leave out of the next game: every one asked so far, until fewer than
+     * {@code needed} unasked ones remain, then it starts again from empty.
+     */
+    public static java.util.Set<String> stillAsked(java.util.Set<String> asked, int needed) {
+        return BANK.size() - asked.size() < needed ? new java.util.HashSet<>() : asked;
     }
 
     /** One player's answers: for themselves, and their guesses of the other's. */
@@ -287,6 +515,11 @@ public final class QuizGame {
     }
 
     public static String historyJson(Collection<Result> history) {
+        return historyJson(history, Collections.emptySet());
+    }
+
+    /** The history and the questions asked so far (so new games pick others). */
+    public static String historyJson(Collection<Result> history, Collection<String> asked) {
         List<Object> list = new ArrayList<>();
         for (Result r : history) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -300,6 +533,7 @@ public final class QuizGame {
         }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("results", list);
+        m.put("asked", new ArrayList<>(asked));
         return Json.write(m);
     }
 
@@ -319,6 +553,15 @@ public final class QuizGame {
             r.total = (int) number(m.get("total"));
             out.add(r);
         }
+        return out;
+    }
+
+    /** The questions asked so far, from the history. */
+    public static java.util.Set<String> askedFromJson(String json) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        if (json == null || json.isEmpty()) return out;
+        Object list = Json.obj(Json.parse(json)).get("asked");
+        if (list instanceof List) for (Object o : (List<?>) list) out.add(String.valueOf(o));
         return out;
     }
 

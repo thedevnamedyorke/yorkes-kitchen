@@ -82,10 +82,21 @@ public final class DeviceReport {
     /** Something went wrong: kept with its full detail, and sent to the manager now. */
     public static void problem(Context c, String where, String message, Throwable e) {
         Log.w(TAG, where + ": " + message, e);
-        keep(c, Devices.Problem.of(System.currentTimeMillis(), where,
-                message + (e == null ? "" : ": " + e.getMessage()), e == null ? "" : trace(e)), false);
-        send(c.getApplicationContext());
+        String text = message + (e == null ? "" : ": " + e.getMessage());
+        long now = System.currentTimeMillis();
+        // the same error over and over (a sync failing on every change) is kept once a
+        // minute, and sent at most every 30 seconds, so it can't slow the phone down
+        synchronized (DeviceReport.class) {
+            if (text.equals(lastProblem) && now - lastProblemAt < 60_000) return;
+            lastProblem = text;
+            lastProblemAt = now;
+        }
+        keep(c, Devices.Problem.of(now, where, text, e == null ? "" : trace(e)), false);
+        if (now - lastSent > 30_000) send(c.getApplicationContext());
     }
+
+    private static String lastProblem = "";
+    private static long lastProblemAt;
 
     private static synchronized void keep(Context c, Devices.Problem p, boolean now) {
         Devices.Report r = saved(c);
@@ -171,6 +182,11 @@ public final class DeviceReport {
         r.recipes = d.recipes.size();
         r.awaiting = ClaudeQueue.waiting(d);
         r.appliedSeq = prefs(c).getLong("appliedSeq", 0);
+        Runtime rt = Runtime.getRuntime();
+        r.memoryUsed = rt.totalMemory() - rt.freeMemory();
+        r.memoryMax = rt.maxMemory();
+        r.slowFrames.clear();
+        r.slowFrames.putAll(Lag.counts());
         r.settings.clear();
         r.settings.put("theme", Themes.KEYS[Themes.index(c)]);
         r.settings.put("handsFree", StepsActivity.handsFree(c));

@@ -60,6 +60,8 @@ public final class QuizLive {
     private QuizGame game;
     private final Map<String, QuizGame.Player> players = new HashMap<>();
     private List<QuizGame.Result> history = new ArrayList<>();
+    /** Questions asked in earlier games, so new games pick others (kept with the history). */
+    private java.util.Set<String> asked = new java.util.LinkedHashSet<>();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, ListenerRegistration> watching = new HashMap<>();
     private String code = "";
@@ -117,7 +119,10 @@ public final class QuizLive {
     // ---------- playing ----------
 
     public void start(int questions) {
-        game = QuizGame.start(new Random(), questions, myId(), myName(), System.currentTimeMillis());
+        asked = new java.util.LinkedHashSet<>(QuizGame.stillAsked(asked, questions));
+        game = QuizGame.start(new Random(), questions, myId(), myName(), System.currentTimeMillis(), asked);
+        asked.addAll(game.questions);
+        put(HISTORY, QuizGame.historyJson(history, asked));
         QuizGame.Player me = me();
         me.mine.clear();
         me.guess.clear();
@@ -172,7 +177,7 @@ public final class QuizLive {
     /** Clears the all-time scores. */
     public void resetScores() {
         history = new ArrayList<>();
-        delete(HISTORY);
+        put(HISTORY, QuizGame.historyJson(history, asked)); // the asked questions are kept
         changed();
     }
 
@@ -182,7 +187,7 @@ public final class QuizLive {
         if (game == null || game.recorded || !game.by.equals(myId()) || !game.over(me(), other)) return;
         game.recorded = true;
         history.add(game.result(me(), other, System.currentTimeMillis()));
-        put(HISTORY, QuizGame.historyJson(history));
+        put(HISTORY, QuizGame.historyJson(history, asked));
         put(GAME, game.toJson());
     }
 
@@ -218,6 +223,7 @@ public final class QuizLive {
         });
         listenTo(HISTORY, json -> {
             history = json == null ? new ArrayList<>() : QuizGame.historyFromJson(json);
+            asked = QuizGame.askedFromJson(json);
             changed();
         });
     }
