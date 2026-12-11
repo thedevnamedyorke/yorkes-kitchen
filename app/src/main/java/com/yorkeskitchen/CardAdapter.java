@@ -42,10 +42,33 @@ public class CardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     public void setImageHeight(int dp) { imageHeightDp = dp; }
 
+    /** Shows these cards, redrawing only the ones that changed. */
     public void setCards(List<Card> list) {
+        List<Card> old = new ArrayList<>(cards);
+        List<Card> now = new ArrayList<>(list);
+        androidx.recyclerview.widget.DiffUtil.DiffResult diff = androidx.recyclerview.widget.DiffUtil.calculateDiff(
+                new androidx.recyclerview.widget.DiffUtil.Callback() {
+                    @Override public int getOldListSize() { return old.size(); }
+                    @Override public int getNewListSize() { return now.size(); }
+                    @Override public boolean areItemsTheSame(int o, int n) {
+                        Card a = old.get(o), b = now.get(n);
+                        return a.header == b.header && a.title.equals(b.title);
+                    }
+                    @Override public boolean areContentsTheSame(int o, int n) {
+                        Card a = old.get(o), b = now.get(n);
+                        return a.subtitle.equals(b.subtitle) && a.meta.equals(b.meta) && a.tag.equals(b.tag)
+                                && a.badge.equals(b.badge) && a.dimmed == b.dimmed && Ui.sameImage(a.image, b.image);
+                    }
+                }, false);
         cards.clear();
-        cards.addAll(list);
-        notifyDataSetChanged();
+        cards.addAll(now);
+        diff.dispatchUpdatesTo(this);
+    }
+
+    /** The card at this holder's place now, so a tap uses the newest one. */
+    private Card current(RecyclerView.ViewHolder h, Card fallback) {
+        int pos = h.getBindingAdapterPosition();
+        return pos >= 0 && pos < cards.size() ? cards.get(pos) : fallback;
     }
 
     public boolean isHeader(int position) {
@@ -89,8 +112,15 @@ public class CardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         h.image.getLayoutParams().height = Ui.dp(h.image.getContext(), imageHeightDp);
         h.image.setImageDrawable(c.image);
         h.itemView.setAlpha(c.dimmed ? 0.55f : 1f);
-        h.card.setOnClickListener(c.onClick == null ? null : v -> c.onClick.run());
-        h.card.setOnLongClickListener(c.onLongClick == null ? null : v -> { c.onLongClick.run(); return true; });
+        h.card.setOnClickListener(c.onClick == null ? null : v -> {
+            Card now = current(h, c);
+            if (now.onClick != null) now.onClick.run();
+        });
+        h.card.setOnLongClickListener(c.onLongClick == null ? null : v -> {
+            Card now = current(h, c);
+            if (now.onLongClick != null) now.onLongClick.run();
+            return true;
+        });
     }
 
     @Override

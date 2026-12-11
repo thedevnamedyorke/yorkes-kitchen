@@ -66,6 +66,8 @@ public final class Store {
     /** How long after the last change a save happens, so a burst of changes is one save. */
     private static final long SAVE_AFTER_MS = 500;
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
+    // the app's context only (never a screen's), so not the leak lint warns about
+    @android.annotation.SuppressLint("StaticFieldLeak")
     private static Context saveWith;
     private static final Runnable SAVE_NOW = () -> flush(null);
 

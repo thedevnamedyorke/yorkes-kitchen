@@ -226,6 +226,20 @@ public final class Ui {
         }
     }
 
+    /**
+     * True if two list pictures look the same: the same photo, or both drawn art (whose
+     * look follows the recipe's name, compared separately). New picture objects are made
+     * on every redraw, so comparing the objects themselves would always say "changed".
+     */
+    public static boolean sameImage(android.graphics.drawable.Drawable a, android.graphics.drawable.Drawable b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        if (a instanceof android.graphics.drawable.BitmapDrawable && b instanceof android.graphics.drawable.BitmapDrawable) {
+            return ((android.graphics.drawable.BitmapDrawable) a).getBitmap() == ((android.graphics.drawable.BitmapDrawable) b).getBitmap();
+        }
+        return a.getClass() == b.getClass() && a instanceof RecipeArt;
+    }
+
     /** A soft filled button (Material 3 "tonal"). */
     public static com.google.android.material.button.MaterialButton tonalButton(android.view.ViewGroup parent, String label) {
         com.google.android.material.button.MaterialButton b = (com.google.android.material.button.MaterialButton)

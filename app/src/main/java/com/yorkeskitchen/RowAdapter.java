@@ -19,10 +19,46 @@ import java.util.List;
 public class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
     private final List<Row> rows = new ArrayList<>();
 
+    /**
+     * Shows these rows, redrawing only the ones that changed (ticking one item on the
+     * shopping list used to redraw every row on screen).
+     */
     public void setRows(List<Row> newRows) {
+        List<Row> old = new ArrayList<>(rows);
+        List<Row> now = new ArrayList<>(newRows);
+        androidx.recyclerview.widget.DiffUtil.DiffResult diff = androidx.recyclerview.widget.DiffUtil.calculateDiff(
+                new androidx.recyclerview.widget.DiffUtil.Callback() {
+                    @Override public int getOldListSize() { return old.size(); }
+                    @Override public int getNewListSize() { return now.size(); }
+                    @Override public boolean areItemsTheSame(int o, int n) {
+                        Row a = old.get(o), b = now.get(n);
+                        return a.header == b.header && a.title.equals(b.title);
+                    }
+                    @Override public boolean areContentsTheSame(int o, int n) {
+                        Row a = old.get(o), b = now.get(n);
+                        return a.subtitle.equals(b.subtitle) && a.meta.equals(b.meta) && a.checked == b.checked
+                                && a.checkable == b.checkable && a.dimmed == b.dimmed
+                                && a.strikeWhenChecked == b.strikeWhenChecked && Ui.sameImage(a.image, b.image)
+                                // the rounded panel's corners depend on the neighbours
+                                && edge(old, o) == edge(now, n);
+                    }
+                }, false);
         rows.clear();
-        rows.addAll(newRows);
-        notifyDataSetChanged();
+        rows.addAll(now);
+        diff.dispatchUpdatesTo(this);
+    }
+
+    /** 1: first in its panel, 2: last, 3: both (for the rounded corners). */
+    private static int edge(List<Row> list, int i) {
+        boolean first = i == 0 || list.get(i - 1).header;
+        boolean last = i == list.size() - 1 || list.get(i + 1).header;
+        return (first ? 1 : 0) | (last ? 2 : 0);
+    }
+
+    /** The row at this holder's place now (taps use the newest row, not the one first drawn). */
+    private Row current(Holder h, Row fallback) {
+        int pos = h.getBindingAdapterPosition();
+        return pos >= 0 && pos < rows.size() ? rows.get(pos) : fallback;
     }
 
     @NonNull
@@ -77,8 +113,9 @@ public class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
         h.check.setVisibility(r.checkable && !r.header ? View.VISIBLE : View.GONE);
         h.check.setChecked(r.checked);
         h.check.setOnCheckedChangeListener((b, checked) -> {
-            r.checked = checked;
-            if (r.onCheck != null) r.onCheck.changed(checked);
+            Row now = current(h, r);
+            now.checked = checked;
+            if (now.onCheck != null) now.onCheck.changed(checked);
             int pos = h.getBindingAdapterPosition();
             if (pos != RecyclerView.NO_POSITION) notifyItemChanged(pos);
         });
@@ -86,13 +123,20 @@ public class RowAdapter extends RecyclerView.Adapter<RowAdapter.Holder> {
         if (r.checkable && r.onClick == null) {
             h.itemView.setOnClickListener(v -> h.check.toggle());
         } else if (r.onClick != null) {
-            h.itemView.setOnClickListener(v -> r.onClick.run());
+            h.itemView.setOnClickListener(v -> {
+                Row now = current(h, r);
+                if (now.onClick != null) now.onClick.run();
+            });
         } else {
             h.itemView.setOnClickListener(null);
             h.itemView.setClickable(false);
         }
         if (r.onLongClick != null) {
-            h.itemView.setOnLongClickListener(v -> { r.onLongClick.run(); return true; });
+            h.itemView.setOnLongClickListener(v -> {
+                Row now = current(h, r);
+                if (now.onLongClick != null) now.onLongClick.run();
+                return true;
+            });
         } else {
             h.itemView.setOnLongClickListener(null);
             h.itemView.setLongClickable(false);
