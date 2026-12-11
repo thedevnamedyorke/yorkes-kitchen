@@ -65,7 +65,14 @@ jobs:
           if [ -n "$REPORT" ]; then
             echo "Leak and speed findings:"
             grep -oE 'id="(StaticFieldLeak|HandlerLeak|Recycle|DrawAllocation|ViewHolder|Wakelock|WakelockTimeout|ObsoleteSdkInt|UnusedResources|Overdraw|UselessParent|DiscouragedApi|NotifyDataSetChanged)"' "$REPORT" | sort | uniq -c || echo "  none"
-            grep -B1 -A6 -E 'id="(StaticFieldLeak|HandlerLeak|Recycle|DrawAllocation|Wakelock)"' "$REPORT" | grep -E 'message=|file=' | head -60 || true
+            python3 - "$REPORT" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          WANT = {"StaticFieldLeak", "HandlerLeak", "Recycle", "DrawAllocation", "Wakelock", "NotifyDataSetChanged", "Overdraw"}
+          for i in ET.parse(sys.argv[1]).getroot():
+              if i.get("id") in WANT:
+                  loc = i.find("location")
+                  print(f'  {i.get("id")}: {loc.get("file").split("/main/")[-1]}:{loc.get("line")}  {i.get("message")[:160]}')
+          PY
           fi
       - name: Keep the lint report
         if: github.ref != 'refs/heads/main'

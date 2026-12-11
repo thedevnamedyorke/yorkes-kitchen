@@ -46,6 +46,9 @@ public final class MatchLive {
     private static final String CHANNEL = "match";
     private static final int NOTIFY_ID = 4200;
 
+    // Holds only the app's context (never a screen's), which lives as long as the app does,
+    // so this isn't the leak lint warns about.
+    @android.annotation.SuppressLint("StaticFieldLeak")
     private static MatchLive instance;
 
     public static synchronized MatchLive get(Context c) {

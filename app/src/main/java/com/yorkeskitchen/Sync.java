@@ -41,6 +41,9 @@ public final class Sync {
     private static final String KEY_CODE = "household";
     private static final String KEY_ASKED = "asked";
 
+    // Holds only the app's context (never a screen's), which lives as long as the app does,
+    // so this isn't the leak lint warns about.
+    @android.annotation.SuppressLint("StaticFieldLeak")
     private static Sync instance;
 
     private final Context app;

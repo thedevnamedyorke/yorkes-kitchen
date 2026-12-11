@@ -45,6 +45,9 @@ public final class QuizLive {
     private static final String CHANNEL = "quiz";
     private static final int NOTIFY_ID = 4300;
 
+    // Holds only the app's context (never a screen's), which lives as long as the app does,
+    // so this isn't the leak lint warns about.
+    @android.annotation.SuppressLint("StaticFieldLeak")
     private static QuizLive instance;
 
     public static synchronized QuizLive get(Context c) {
