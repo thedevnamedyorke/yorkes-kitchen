@@ -49,6 +49,7 @@ public final class CoreTests {
         puddingsAreNotMains();
         suggestions();
         quizGame();
+        browseRules();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -670,6 +671,18 @@ public final class CoreTests {
         WizardChoices c = new WizardChoices();
         c.proteins.add("Vegetarian");
         eq(1, Planner.matches(d, c, java.time.LocalDate.of(2026, 12, 8)).size(), "wizard: vegetarian leaves out desserts");
+    }
+
+    static void browseRules() {
+        yes(BrowseRules.worthReading("https://www.slimmingworld.co.uk/recipes/slow-cooker-chicken-curry"), "a recipe");
+        yes(BrowseRules.worthReading("https://slimmingworld.co.uk/recipes/chicken-saag/"), "with a slash");
+        yes(BrowseRules.worthReading("https://www.slimmingworld.co.uk/recipes/chicken-saag?tab=method"), "with a query");
+        yes(!BrowseRules.worthReading("https://www.slimmingworld.co.uk/recipes"), "the list");
+        yes(!BrowseRules.worthReading("https://www.slimmingworld.co.uk/recipes?page=3"), "load more");
+        yes(!BrowseRules.worthReading("https://www.slimmingworld.co.uk/recipes/search?q=curry"), "search");
+        yes(!BrowseRules.worthReading("https://www.slimmingworld.co.uk/"), "home page");
+        yes(!BrowseRules.worthReading("https://www.slimmingworld.co.uk/blog/eat-curry-recipes"), "a blog post");
+        yes(BrowseRules.worthReading("https://www.bbcgoodfood.com/recipes/anything"), "other sites as before");
     }
 
     static void quizGame() {
