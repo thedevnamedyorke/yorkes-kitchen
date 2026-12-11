@@ -55,9 +55,15 @@ public class BrowseFragment extends Fragment {
                     // Ingredients and a Method heading, is worth reading. A list of recipes
                     // (with "load more") isn't, and reading all of one made the phone hot.
                     + "var isRecipe=o.join(' ').indexOf('Recipe')>=0;"
-                    + "if(!isRecipe){var hs=document.querySelectorAll('h1,h2,h3,h4,button,[role=tab]');var ing=false,met=false;"
-                    + "for(var j=0;j<hs.length&&j<400;j++){var x=(hs[j].textContent||'').trim().toLowerCase();"
-                    + "if(x.indexOf('ingredient')===0)ing=true;if(x.indexOf('method')===0||x==='instructions'||x==='directions')met=true;}"
+                    // Slimming World's "Ingredients" and "Method" are tabs made of links, list
+                    // items or spans, not headings: look at any short label. Reading labels is
+                    // cheap; it's reading a whole page's text that made the phone hot.
+                    + "if(!isRecipe){var hs=document.querySelectorAll('h1,h2,h3,h4,h5,h6,button,[role=tab],a,li,span,strong,b,dt,label');"
+                    + "var ing=false,met=false;"
+                    + "for(var j=0;j<hs.length&&j<4000&&!(ing&&met);j++){var x=hs[j].textContent||'';if(x.length>40)continue;"
+                    + "x=x.trim().toLowerCase();"
+                    + "if(x==='ingredients'||x.indexOf('ingredients')===0&&x.length<25)ing=true;"
+                    + "if(x==='method'||x==='instructions'||x==='directions'||x.indexOf('method')===0&&x.length<20)met=true;}"
                     + "isRecipe=ing&&met;}"
                     + "if(!isRecipe&&!window.__ykForce)return 'null';"
                     + "var main=document.querySelector('main')||document.querySelector('article')||document.body;"
