@@ -92,7 +92,11 @@ public final class DeviceReport {
         if (leakWatch || Build.VERSION.SDK_INT < 28) return;
         leakWatch = true;
         android.os.StrictMode.setVmPolicy(new android.os.StrictMode.VmPolicy.Builder()
-                .detectActivityLeaks()
+                // not detectActivityLeaks(): it forces a full memory clean-up and counts
+                // objects across the app every time a screen closes, and reports a "leak"
+                // nearly every time you go back (the old screen hasn't been cleared yet). That
+                // made the app lag and warm the phone the longer it was used. It's meant for
+                // developers' test phones only.
                 .detectLeakedClosableObjects()
                 .detectLeakedRegistrationObjects()
                 .detectLeakedSqlLiteObjects()
@@ -117,16 +121,16 @@ public final class DeviceReport {
         // the same error over and over (a sync failing on every change) is kept once a
         // minute, and sent at most every 30 seconds, so it can't slow the phone down
         synchronized (DeviceReport.class) {
-            if (text.equals(lastProblem) && now - lastProblemAt < 60_000) return;
-            lastProblem = text;
-            lastProblemAt = now;
+            // one of each kind ("Sync", "Leak"…) a minute at most, whatever its wording
+            Long last = lastOfKind.get(where);
+            if (last != null && now - last < 60_000) return;
+            lastOfKind.put(where, now);
         }
         keep(c, Devices.Problem.of(now, where, text, e == null ? "" : trace(e)), false);
         if (now - lastSent > 30_000) send(c.getApplicationContext());
     }
 
-    private static String lastProblem = "";
-    private static long lastProblemAt;
+    private static final java.util.Map<String, Long> lastOfKind = new java.util.HashMap<>();
 
     private static synchronized void keep(Context c, Devices.Problem p, boolean now) {
         Devices.Report r = saved(c);

@@ -26,7 +26,7 @@ public final class Devices {
     /** Errors kept in a report: the newest ones. */
     public static final int MAX_ERRORS = 25;
     /** Longest error detail kept (a stack trace is cut down to this). */
-    public static final int MAX_DETAIL = 4000;
+    public static final int MAX_DETAIL = 2000;
 
     /** One error on a phone. */
     public static final class Problem {
