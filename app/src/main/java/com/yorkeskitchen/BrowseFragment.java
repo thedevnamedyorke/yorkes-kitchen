@@ -148,10 +148,7 @@ public class BrowseFragment extends Fragment {
                 lastUrl = url;
                 found.setVisibility(View.GONE);
                 current = null;
-                main.removeCallbacksAndMessages(null);
-                // twice: soon, and once more for sites that add the recipe a moment later
-                main.postDelayed(() -> lookForRecipe(false), 1200);
-                main.postDelayed(() -> lookForRecipe(false), 4000);
+                lookSeveralTimes();
             }
 
             @Override
@@ -160,10 +157,7 @@ public class BrowseFragment extends Fragment {
                 back.setEnabled(web.canGoBack());
                 if (url != null && url.equals(lastUrl) && current != null) return; // already read
                 lastUrl = url;
-                main.removeCallbacksAndMessages(null);
-                lookForRecipe(false);
-                // some sites add the recipe a moment after loading
-                main.postDelayed(() -> lookForRecipe(false), 3000);
+                lookSeveralTimes();
             }
         });
 
@@ -207,13 +201,26 @@ public class BrowseFragment extends Fragment {
     }
 
     /**
+     * Slimming World draws the recipe a few seconds after the page has loaded (longer on a
+     * slow connection), so one look isn't enough: look a few times over about ten seconds,
+     * stopping as soon as it's found. Each look starts with a cheap check, so a page with
+     * no recipe costs next to nothing; only a recipe page is read in full, once.
+     */
+    private void lookSeveralTimes() {
+        main.removeCallbacksAndMessages(null);
+        for (int delay : new int[]{800, 2000, 4000, 7000, 11000}) {
+            main.postDelayed(() -> lookForRecipe(false), delay);
+        }
+    }
+
+    /**
      * Reads the recipe on the page and shows the Add bar. With {@code add} (the
      * "Add this page" button) it goes straight to adding it, even if it could only
      * get the name.
      */
     private void lookForRecipe(boolean add) {
         if (web == null || !isAdded()) return;
-        if (!add && current != null && !manual && !current.recipe.method.isEmpty()) return; // already found
+        if (!add && current != null && !manual) return; // already found (its method is read from the tab separately)
         // one look at a time, but never stuck: a look that hasn't come back in 5 seconds
         // (say the page was left halfway) doesn't block the next one
         if (busy && !add && System.currentTimeMillis() - busySince < 5000) return;
