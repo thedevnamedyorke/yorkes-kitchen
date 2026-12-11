@@ -115,7 +115,14 @@ public class RecipeDetailActivity extends BaseActivity {
             facts.addView(chip);
         }
         String food = Ui.foodSummary(recipe, d.settings.staples);
-        String cost = PriceSource.costText(this, recipe);
+        // the price, if it's already been worked out; otherwise it's worked out in the
+        // background and the screen fills it in (pricing on the screen's thread paused it)
+        String cost = "";
+        if (PriceSource.pricingOn(this)) {
+            com.yorkeskitchen.core.Pricing.Cost known = PriceSource.peekCost(this, recipe);
+            if (known != null) cost = known.describe();
+            else PriceSource.warmCosts(this, java.util.List.of(recipe), () -> { if (!isFinishing()) reload(); });
+        }
         com.yorkeskitchen.core.SlimmingCheck check = com.yorkeskitchen.core.SlimmingCheck.of(recipe, d.settings.staples);
         String sw = recipe.ingredients.isEmpty() ? "" : (check.level.equals(com.yorkeskitchen.core.SlimmingCheck.GREAT)
                 ? check.headline() : check.headline() + " · tap for swaps");

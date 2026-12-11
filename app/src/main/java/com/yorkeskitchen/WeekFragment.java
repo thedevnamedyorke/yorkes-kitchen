@@ -131,19 +131,58 @@ public class WeekFragment extends TabFragment {
         return c;
     }
 
-    /** " · about £18.40" for the meals still to cook, or "" with no prices. */
+    /** The week's total, worked out for this plan and these prices (see weekCost). */
+    private static String costFor = "", costText = "";
+    private static boolean costing;
+
+    /**
+     * " · about £18.40" for the meals still to cook, or "" with no prices.
+     *
+     * Pricing matches every ingredient of every meal against the whole price list, which
+     * took long enough to make the tab pause as it opened. So it's worked out in the
+     * background: the tab shows straight away and the total appears a moment later, and
+     * it's kept until the plan or the prices change.
+     */
     private String weekCost(KitchenData d) {
         if (!PriceSource.pricingOn(requireContext())) return "";
-        int pence = 0;
-        boolean any = false;
+        List<com.yorkeskitchen.core.Pricing.Price> prices = PriceSource.get(requireContext());
+        StringBuilder key = new StringBuilder().append(System.identityHashCode(prices)).append('|').append(prices.size())
+                .append('|').append(d.settings.staples).append('|').append(d.priceOverrides.size());
+        List<Recipe> toPrice = new ArrayList<>();
         for (PlannedMeal m : d.plan.meals) {
             Recipe r = d.recipe(m.recipeId);
             if (r == null || m.isCooked()) continue;
-            com.yorkeskitchen.core.Pricing.Cost c = PriceSource.cost(requireContext(),
-                    com.yorkeskitchen.core.Portions.scaled(r, com.yorkeskitchen.core.Portions.factor(r, m, d.settings)));
-            if (c.any()) { pence += c.pence; any = true; }
+            Recipe scaled = com.yorkeskitchen.core.Portions.scaled(r, com.yorkeskitchen.core.Portions.factor(r, m, d.settings));
+            toPrice.add(scaled);
+            key.append('|').append(r.id).append(':').append(scaled.ingredients.size()).append(':')
+                    .append(com.yorkeskitchen.core.Portions.people(m, d.settings));
         }
-        return any ? " · about " + com.yorkeskitchen.core.Pricing.money(pence) : "";
+        String k = key.toString();
+        synchronized (WeekFragment.class) {
+            if (k.equals(costFor)) return costText;
+            if (costing) return "";
+            costing = true;
+        }
+        List<String> staples = new ArrayList<>(d.settings.staples);
+        java.util.Map<String, com.yorkeskitchen.core.PriceOverride> fixes = new java.util.HashMap<>(d.priceOverrides);
+        String[] text = {""};
+        Background.quick(() -> {
+            int pence = 0;
+            boolean any = false;
+            for (Recipe r : toPrice) {
+                com.yorkeskitchen.core.Pricing.Cost c = com.yorkeskitchen.core.Pricing.cost(r, prices, staples, fixes);
+                if (c.any()) { pence += c.pence; any = true; }
+            }
+            text[0] = any ? " · about " + com.yorkeskitchen.core.Pricing.money(pence) : "";
+        }, () -> {
+            synchronized (WeekFragment.class) {
+                costing = false;
+                costFor = k;
+                costText = text[0];
+            }
+            if (!text[0].isEmpty()) refreshIfShown();
+        });
+        return "";
     }
 
     /** "Today", "Tomorrow" or "Thu 10 Dec". */
