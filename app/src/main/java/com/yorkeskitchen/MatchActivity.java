@@ -293,6 +293,20 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
         topCard.setScaleX(0.92f);
         topCard.setScaleY(0.92f);
         topCard.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).start();
+        warmNext(recipeId);
+    }
+
+    /** Loads the next few cards' photos in the background, so swiping never waits for one. */
+    private void warmNext(String current) {
+        if (live.game() == null) return;
+        List<String> order = live.game().orderFor(live.myId());
+        int at = order.indexOf(current);
+        List<String> photos = new ArrayList<>();
+        for (int i = at + 1; i < order.size() && i <= at + 3; i++) {
+            Recipe next = Store.get(this).recipe(order.get(i));
+            if (next != null && !RecipeArt.photoFor(next).isEmpty()) photos.add(RecipeArt.photoFor(next));
+        }
+        if (!photos.isEmpty()) Photos.warm(photos, RecipeArt.cardPx(this), () -> { });
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -304,7 +318,8 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
         in.setOrientation(LinearLayout.VERTICAL);
         ImageView img = new ImageView(this);
         img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        img.setImageDrawable(RecipeArt.forRecipe(this, r, Ui.dp(this, 420)));
+        // card-sized, and usually already loaded in the background (see warmNext)
+        img.setImageDrawable(RecipeArt.forRecipe(this, r, RecipeArt.cardPx(this)));
         in.addView(img, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout text = new LinearLayout(this);
         text.setOrientation(LinearLayout.VERTICAL);
@@ -435,7 +450,7 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
         box.addView(big);
         if (r != null) {
             ImageView img = new ImageView(this);
-            img.setImageDrawable(RecipeArt.forRecipe(this, r, Ui.dp(this, 260)));
+            img.setImageDrawable(RecipeArt.forRecipe(this, r, RecipeArt.cardPx(this)));
             img.setScaleType(ImageView.ScaleType.CENTER_CROP);
             img.setClipToOutline(true);
             img.setOutlineProvider(new android.view.ViewOutlineProvider() {

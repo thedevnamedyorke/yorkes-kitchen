@@ -69,6 +69,7 @@ public class WeekFragment extends TabFragment {
         }
         KitchenData d = data();
         List<CardAdapter.Card> items = new ArrayList<>();
+        photosToLoad.clear();
         WeekPlan plan = d.plan;
         if (plan != null && !plan.meals.isEmpty()) {
             items.add(CardAdapter.Card.header(plan.remaining() + " of " + plan.meals.size()
@@ -104,18 +105,29 @@ public class WeekFragment extends TabFragment {
                 items.add(c);
             }
         }
+        if (!photosToLoad.isEmpty()) {
+            Photos.warm(new ArrayList<>(photosToLoad), RecipeArt.cardPx(requireContext()), this::refreshIfShown);
+        }
         showCards(items, d.recipes.isEmpty()
                 ? "📅\n\nAdd some recipes first, then plan your week here."
                 : "📅\n\nNothing planned yet.\nTap Plan this week to pick up to "
                 + d.settings.maxMealsPerWeek + " meals.");
     }
 
+    /** Photos not loaded yet, fetched after the cards are shown (see refresh). */
+    private final List<String> photosToLoad = new ArrayList<>();
+
     private CardAdapter.Card card(Recipe r) {
         CardAdapter.Card c = new CardAdapter.Card();
         c.title = r.name;
         c.subtitle = Ui.summary(r);
         c.badge = Ui.badges(r);
-        c.image = RecipeArt.forRecipe(requireContext(), r, Ui.dp(requireContext(), 600));
+        // the same size as the Recipes tab's cards, and never waiting for the photo: it was
+        // 600dp (about 1,800 pixels, 13 MB a picture) and loaded on the screen's thread
+        int px = RecipeArt.cardPx(requireContext());
+        c.image = RecipeArt.forRecipe(requireContext(), r, px, false);
+        String photo = RecipeArt.photoFor(r);
+        if (!photo.isEmpty() && Photos.peek(photo, px) == null) photosToLoad.add(photo);
         return c;
     }
 

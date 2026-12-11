@@ -51,11 +51,15 @@ public class RecipeDetailActivity extends BaseActivity {
         Sync.get(this).removeListener(syncListener);
     }
 
+    private boolean tourStarted;
+
     private void reload() {
         KitchenData d = Store.get(this);
         recipe = d.recipe(getIntent().getStringExtra(EXTRA_ID));
         String tour = getIntent().getStringExtra(EXTRA_TOUR_CAPTION);
-        if (tour != null) {
+        // reload() runs again on every sync: the tour's steps are only set going once
+        if (tour != null && !tourStarted) {
+            tourStarted = true;
             android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
             h.postDelayed(() -> {
                 if (isFinishing()) return;
@@ -128,7 +132,9 @@ public class RecipeDetailActivity extends BaseActivity {
 
         // Big picture at the top: your photo of the dish, or generated artwork
         ImageView hero = findViewById(R.id.hero);
-        hero.setImageDrawable(RecipeArt.forRecipe(this, recipe, 1400));
+        // as wide as the screen, no more (1400 pixels was more than most screens show)
+        hero.setImageDrawable(RecipeArt.forRecipe(this, recipe,
+                Math.min(1400, getResources().getDisplayMetrics().widthPixels)));
         hero.setOnClickListener(recipe.dishPhotoPath.isEmpty() ? null : v -> showBig(recipe.dishPhotoPath));
         MaterialButton dish = findViewById(R.id.dish_photo);
         dish.setText(recipe.dishPhotoPath.isEmpty() ? "📷  Add dish photo" : "📷  Change");
@@ -372,7 +378,9 @@ public class RecipeDetailActivity extends BaseActivity {
     private void showBig(String path) {
         ImageView big = new ImageView(this);
         big.setAdjustViewBounds(true);
-        big.setImageBitmap(Photos.load(path, 2400));
+        // the screen's size is plenty for zooming in on a card (2400 pixels was ~23 MB)
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        big.setImageBitmap(Photos.load(path, Math.min(2400, Math.max(dm.widthPixels, dm.heightPixels))));
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         scroll.addView(big);
         new MaterialAlertDialogBuilder(this).setView(scroll).setPositiveButton("Close", null).show();

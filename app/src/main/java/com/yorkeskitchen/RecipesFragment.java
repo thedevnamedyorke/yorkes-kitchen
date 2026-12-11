@@ -90,7 +90,7 @@ public class RecipesFragment extends TabFragment {
         recipes.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
         List<CardAdapter.Card> items = new ArrayList<>();
         boolean pricing = PriceSource.pricingOn(requireContext());
-        int picturePx = Ui.dp(requireContext(), 360);
+        int picturePx = RecipeArt.cardPx(requireContext());
         // photos and prices not ready yet: show the drawn picture for now and fetch them
         List<String> photosToLoad = new ArrayList<>();
         List<Recipe> toPrice = new ArrayList<>();
@@ -124,11 +124,6 @@ public class RecipesFragment extends TabFragment {
         showCards(items, d.recipes.isEmpty()
                 ? "🍳\n\nNo recipes yet.\nTap Add recipe and take a photo of your first one."
                 : "🔍\n\nNothing matches.");
-    }
-
-    /** Redraw once photos or prices have been fetched, if this tab is still showing. */
-    private void refreshIfShown() {
-        if (isAdded() && getView() != null) refresh();
     }
 
     /** Photos go to the laptop to be read; the recipe shows "Awaiting processing" until then. */

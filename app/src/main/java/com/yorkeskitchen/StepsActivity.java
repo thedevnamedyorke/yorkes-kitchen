@@ -191,7 +191,8 @@ public class StepsActivity extends BaseActivity {
     // ---------- listening for "next", "back", "repeat", "timer" ----------
 
     private void startListening() {
-        if (!handsFree || isFinishing() || !SpeechRecognizer.isRecognitionAvailable(this)) return;
+        if (!handsFree || isFinishing() || isDestroyed() || !resumed()
+                || !SpeechRecognizer.isRecognitionAvailable(this)) return;
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) return;
         if (recognizer == null) {
@@ -226,6 +227,10 @@ public class StepsActivity extends BaseActivity {
         recognizer.startListening(i);
     }
 
+    private boolean resumed() {
+        return getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED);
+    }
+
     private void again() {
         main.postDelayed(this::startListening, 400);
     }
@@ -253,6 +258,25 @@ public class StepsActivity extends BaseActivity {
     protected void onSaveInstanceState(@NonNull Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt("index", index);
+    }
+
+    /**
+     * Hands-free listens for "next" in a loop. When this screen isn't showing (you've gone
+     * to another app, or the phone is locked), that loop and any talking stop, so the
+     * microphone isn't kept busy in your pocket; they start again when you come back.
+     */
+    @Override
+    protected void onPause() {
+        super.onPause();
+        main.removeCallbacksAndMessages(null);
+        stopListening();
+        if (tts != null) tts.stop();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (handsFree) main.postDelayed(this::startListening, 400);
     }
 
     @Override

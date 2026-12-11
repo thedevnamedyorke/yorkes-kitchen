@@ -53,6 +53,29 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
 
+      # Android's code checker, on previews: lists leaks (screens kept in static fields,
+      # handlers holding screens), unclosed resources and slow drawing code. It doesn't stop
+      # the build; the summary is in the log and the full report is kept with the run.
+      - name: Check for leaks and slow code (lint)
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          ./gradlew --no-daemon lintRelease -PlintRelease=true > /dev/null 2>&1 || true
+          REPORT=$(ls app/build/reports/lint-results-release.xml 2>/dev/null || true)
+          if [ -n "$REPORT" ]; then
+            echo "Leak and speed findings:"
+            grep -oE 'id="(StaticFieldLeak|HandlerLeak|Recycle|DrawAllocation|ViewHolder|Wakelock|WakelockTimeout|ObsoleteSdkInt|UnusedResources|Overdraw|UselessParent|DiscouragedApi|NotifyDataSetChanged)"' "$REPORT" | sort | uniq -c || echo "  none"
+            grep -B1 -A6 -E 'id="(StaticFieldLeak|HandlerLeak|Recycle|DrawAllocation|Wakelock)"' "$REPORT" | grep -E 'message=|file=' | head -60 || true
+          fi
+      - name: Keep the lint report
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-release.*
+          if-no-files-found: ignore
+
       - name: Name the APK
         id: apk
         run: |

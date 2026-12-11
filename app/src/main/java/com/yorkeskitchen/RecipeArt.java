@@ -42,6 +42,14 @@ public class RecipeArt extends Drawable {
         paint.setStrokeJoin(Paint.Join.ROUND);
     }
 
+    /**
+     * The size to load pictures for recipe cards: the card's width (360dp), but never more
+     * than 1080 pixels. Bigger only costs memory the screen can't show.
+     */
+    public static int cardPx(Context c) {
+        return Math.min(Ui.dp(c, 360), 1080);
+    }
+
     /** Dish photo (sized for {@code maxPx}) or the illustration. */
     public static Drawable forRecipe(Context c, Recipe r, int maxPx) {
         return forRecipe(c, r, maxPx, true);

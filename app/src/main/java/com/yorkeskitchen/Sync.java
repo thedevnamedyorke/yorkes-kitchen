@@ -310,10 +310,14 @@ public final class Sync {
         }
         boolean fromServer = !snap.getMetadata().isFromCache();
         if (fromServer) serverConfirmed.add(name);
+        String was = status;
         status = serverConfirmed.containsAll(SyncParts.COLLECTIONS)
                 ? (snap.getMetadata().hasPendingWrites() ? "Sending changes…" : "Up to date")
                 : "Waiting for a connection…";
-        notifyChanged();
+        // Every save sends two messages per collection ("sending", then "sent"). Redrawing
+        // every open screen for each of them, when nothing on them had changed, was a big
+        // part of the lag: only redraw when the kitchen or the status line actually changed.
+        if (changed || !status.equals(was)) notifyChanged();
     }
 
     /** Sends what changed since last time. Called by Store.save. */

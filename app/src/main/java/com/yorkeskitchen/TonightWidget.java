@@ -30,10 +30,26 @@ public class TonightWidget extends AppWidgetProvider {
     }
 
     /** Redraws every Tonight widget on the home screen. */
+    /** What the widget last showed, so a save that doesn't change it doesn't redraw it. */
+    private static String lastShown = "";
+
+    /**
+     * Redraws the widget if what it shows changed. Called on every save, so it's done in
+     * the background (it loads the meal's photo), and skipped when tonight's meal is the same.
+     */
     public static void refresh(Context context) {
-        AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        int[] ids = manager.getAppWidgetIds(new ComponentName(context, TonightWidget.class));
-        if (ids.length > 0) draw(context, manager, ids);
+        Context c = context.getApplicationContext();
+        AppWidgetManager manager = AppWidgetManager.getInstance(c);
+        int[] ids = manager.getAppWidgetIds(new ComponentName(c, TonightWidget.class));
+        if (ids.length == 0) return;
+        Tonight.Pick pick = Tonight.pick(Store.get(c), LocalDate.now());
+        String now = pick == null ? "none" : pick.recipe.id + "|" + pick.recipe.name + "|" + pick.recipe.dishPhotoPath
+                + "|" + LocalDate.now() + "|" + pick.when;
+        synchronized (TonightWidget.class) {
+            if (now.equals(lastShown)) return;
+            lastShown = now;
+        }
+        Background.quick(() -> draw(c, manager, ids), null);
     }
 
     private static void draw(Context c, AppWidgetManager manager, int[] ids) {

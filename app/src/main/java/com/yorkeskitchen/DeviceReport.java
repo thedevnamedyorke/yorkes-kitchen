@@ -76,7 +76,37 @@ public final class DeviceReport {
                 if (before != null) before.uncaughtException(t, e);
             });
         }
+        watchForLeaks(a.getApplicationContext());
         if (System.currentTimeMillis() - lastSent > EVERY_MS) send(a.getApplicationContext());
+    }
+
+    private static boolean leakWatch;
+
+    /**
+     * Android's own leak detector (StrictMode): it notices a screen kept in memory after
+     * it's closed, a file or connection never closed, and a listener never removed. Each one
+     * goes in this phone's errors, with where it came from, so the manager's Devices tab
+     * shows leaks without anyone having to notice the phone slowing down first.
+     */
+    private static synchronized void watchForLeaks(Context app) {
+        if (leakWatch || Build.VERSION.SDK_INT < 28) return;
+        leakWatch = true;
+        android.os.StrictMode.setVmPolicy(new android.os.StrictMode.VmPolicy.Builder()
+                .detectActivityLeaks()
+                .detectLeakedClosableObjects()
+                .detectLeakedRegistrationObjects()
+                .detectLeakedSqlLiteObjects()
+                .penaltyListener(java.util.concurrent.Executors.newSingleThreadExecutor(), v -> {
+                    String what = v.getClass().getSimpleName().replace("Violation", "");
+                    problem(app, "Leak", what + ": " + firstLine(v.getMessage()), v);
+                })
+                .build());
+    }
+
+    private static String firstLine(String s) {
+        if (s == null) return "";
+        int n = s.indexOf('\n');
+        return n < 0 ? s : s.substring(0, n);
     }
 
     /** Something went wrong: kept with its full detail, and sent to the manager now. */

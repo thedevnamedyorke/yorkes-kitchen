@@ -63,6 +63,11 @@ public abstract class TabFragment extends Fragment {
     /** Rebuild the list from the data. */
     protected abstract void refresh();
 
+    /** Redraw once photos or prices have been fetched, if this tab is still showing. */
+    protected void refreshIfShown() {
+        if (isAdded() && getView() != null) refresh();
+    }
+
     protected KitchenData data() { return Store.get(requireContext()); }
 
     protected void save() { Store.save(requireContext()); }

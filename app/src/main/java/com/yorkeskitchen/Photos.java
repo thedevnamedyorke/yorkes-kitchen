@@ -61,7 +61,9 @@ public final class Photos {
     }
 
     private static final android.util.LruCache<String, Bitmap> CACHE =
-            new android.util.LruCache<String, Bitmap>(16 * 1024 * 1024) {
+            // an eighth of the memory the app may use (32-64 MB on most phones): enough for a
+            // screenful of cards, so scrolling back doesn't load them all again
+            new android.util.LruCache<String, Bitmap>((int) Math.max(16L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 8)) {
                 @Override protected int sizeOf(String key, Bitmap b) { return b.getByteCount(); }
             };
 
