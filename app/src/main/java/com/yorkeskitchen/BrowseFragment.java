@@ -190,6 +190,10 @@ public class BrowseFragment extends Fragment {
         if (web == null || !isAdded()) return;
         if (!add && current != null && !manual && !current.recipe.method.isEmpty()) return; // already found
         String url = web.getUrl();
+        // Slimming World lists, searches and other pages aren't recipes: reading a long list
+        // (after "load more") every time you came back to it made the app lag. "Add this
+        // page" still reads anything.
+        if (!add && !com.yorkeskitchen.core.BrowseRules.worthReading(url)) return;
         web.evaluateJavascript(FIND_RECIPE_JS, result -> {
             if (!isAdded() || result == null || result.equals("null")) return;
             try {
