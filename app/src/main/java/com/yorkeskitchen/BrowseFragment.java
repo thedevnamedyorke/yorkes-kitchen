@@ -55,16 +55,21 @@ public class BrowseFragment extends Fragment {
                     // Ingredients and a Method heading, is worth reading. A list of recipes
                     // (with "load more") isn't, and reading all of one made the phone hot.
                     + "var isRecipe=o.join(' ').indexOf('Recipe')>=0;"
-                    // Slimming World's "Ingredients" and "Method" are tabs made of links, list
-                    // items or spans, not headings: look at any short label. Reading labels is
-                    // cheap; it's reading a whole page's text that made the phone hot.
-                    + "if(!isRecipe){var hs=document.querySelectorAll('h1,h2,h3,h4,h5,h6,button,[role=tab],a,li,span,strong,b,dt,label');"
-                    + "var ing=false,met=false;"
-                    + "for(var j=0;j<hs.length&&j<4000&&!(ing&&met);j++){var x=hs[j].textContent||'';if(x.length>40)continue;"
-                    + "x=x.trim().toLowerCase();"
-                    + "if(x==='ingredients'||x.indexOf('ingredients')===0&&x.length<25)ing=true;"
-                    + "if(x==='method'||x==='instructions'||x==='directions'||x.indexOf('method')===0&&x.length<20)met=true;}"
+                    // Otherwise: the words "Ingredients" and "Method" anywhere on the page, as
+                    // labels of their own (headings, tabs, links, whatever the site uses). This
+                    // walks the page's bits of text, which is cheap; reading the whole page's
+                    // text on every "load more" is what made the phone hot.
+                    + "if(!isRecipe){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null);"
+                    + "var ing=false,met=false,n,k=0;"
+                    + "while((n=w.nextNode())&&k<30000&&!(ing&&met)){k++;var x=n.nodeValue;if(!x||x.length>30)continue;"
+                    + "x=x.trim().toLowerCase();if(!x)continue;"
+                    + "if(x==='ingredients'||x==='ingredient'||(x.indexOf('ingredients')===0&&x.length<25))ing=true;"
+                    + "if(x==='method'||x==='instructions'||x==='directions'||x==='steps'||(x.indexOf('method')===0&&x.length<20))met=true;}"
                     + "isRecipe=ing&&met;}"
+                    // and a single recipe's address on a recipe site (".../recipes/bean-chilli")
+                    + "if(!isRecipe){var u=location.pathname.toLowerCase().replace(/\\/+$/,'');"
+                    + "isRecipe=/\\/recipes?\\/[^\\/]+\\/?[^\\/]*$/.test(u)&&!/\\/(search|category|categories|collections?|all|page)\\b/.test(u)"
+                    + "&&/(slimmingworld|bbcgoodfood)/.test(location.hostname);}"
                     + "if(!isRecipe&&!window.__ykForce)return 'null';"
                     + "var main=document.querySelector('main')||document.querySelector('article')||document.body;"
                     + "var img=document.querySelector('meta[property=\"og:image\"]');"
@@ -136,6 +141,9 @@ public class BrowseFragment extends Fragment {
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 // sites like Slimming World change page without a full reload: look again
+                // the back gesture goes back a page in the site whenever there's one to go to
+                // (Slimming World changes page without a full load, so onPageFinished alone missed it)
+                if (back != null && web != null) back.setEnabled(web.canGoBack());
                 if (url == null || url.equals(lastUrl)) return;
                 lastUrl = url;
                 found.setVisibility(View.GONE);
@@ -179,7 +187,13 @@ public class BrowseFragment extends Fragment {
         back = new OnBackPressedCallback(false) {
             @Override
             public void handleOnBackPressed() {
-                if (web.canGoBack()) web.goBack();
+                if (web != null && web.canGoBack()) {
+                    web.goBack();
+                } else {
+                    // nothing to go back to in the site: leave the browser as usual
+                    setEnabled(false);
+                    requireActivity().getOnBackPressedDispatcher().onBackPressed();
+                }
             }
         };
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), back);
@@ -200,8 +214,11 @@ public class BrowseFragment extends Fragment {
     private void lookForRecipe(boolean add) {
         if (web == null || !isAdded()) return;
         if (!add && current != null && !manual && !current.recipe.method.isEmpty()) return; // already found
-        if (busy && !add) return; // one look at a time
+        // one look at a time, but never stuck: a look that hasn't come back in 5 seconds
+        // (say the page was left halfway) doesn't block the next one
+        if (busy && !add && System.currentTimeMillis() - busySince < 5000) return;
         busy = true;
+        busySince = System.currentTimeMillis();
         String url = web.getUrl();
         // "Add this page" reads it even if it doesn't look like a recipe
         web.evaluateJavascript("window.__ykForce=" + add + ";", null);
@@ -236,6 +253,7 @@ public class BrowseFragment extends Fragment {
 
     /** True while a page is being read, so looks don't pile up. */
     private boolean busy;
+    private long busySince;
 
     /** Turns what the page gave us into a recipe, or null. Runs in the background. */
     private static RecipeWebParser.Imported read(String result, String url, com.yorkeskitchen.core.Settings settings,
