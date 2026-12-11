@@ -548,7 +548,7 @@ public class SettingsActivity extends ListActivity {
         counting = true;
         KitchenData d = Store.get(this);
         int[] n = {lookAlikes};
-        Background.run(() -> {
+        Background.quick(() -> {
             try {
                 n[0] = com.yorkeskitchen.core.IngredientBook.lookAlikes(d).size();
             } catch (RuntimeException e) {

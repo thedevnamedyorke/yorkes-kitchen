@@ -125,7 +125,7 @@ public final class DeviceReport {
         if (!sync.isAvailable() || sync.code().isEmpty()) return;
         lastSent = System.currentTimeMillis();
         // adding up the photos' sizes takes a moment: done off the screen's thread
-        Background.run(() -> {
+        Background.quick(() -> {
             try {
                 upload(c, sync, build(c));
             } catch (RuntimeException e) {

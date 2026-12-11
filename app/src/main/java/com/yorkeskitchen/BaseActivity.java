@@ -33,6 +33,8 @@ public abstract class BaseActivity extends AppCompatActivity {
         super.onPause();
         Ideas.hidden(this);
         Lag.stop(this);
+        // anything waiting to be saved is saved now (the app may be closed next)
+        Store.flush(this);
         // the theme was changed on another screen: redraw this one in the new colours
         if (themeUsed != Themes.index(this)) recreate();
     }

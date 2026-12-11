@@ -63,12 +63,38 @@ public final class Store {
         save(context);
     }
 
-    /** Saves on this phone and sends the changes to the rest of the household. */
+    /** How long after the last change a save happens, so a burst of changes is one save. */
+    private static final long SAVE_AFTER_MS = 500;
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static Context saveWith;
+    private static final Runnable SAVE_NOW = () -> flush(null);
+
+    /**
+     * Saves on this phone and sends the changes to the rest of the household, half a second
+     * after the last change. Ticking ten things off the shopping list used to save the whole
+     * kitchen ten times (every recipe, written out and sent); now it's saved once.
+     * Screens call {@link #flush} as they close, so nothing waits to be saved.
+     */
     public static synchronized void save(Context context) {
         if (demo) return; // demo changes live only until demo mode is turned off
-        saveLocal(context);
-        if (data != null) Sync.get(context).push(data);
+        saveWith = context.getApplicationContext();
+        MAIN.removeCallbacks(SAVE_NOW);
+        MAIN.postDelayed(SAVE_NOW, SAVE_AFTER_MS);
     }
+
+    /** Saves straight away if a save is waiting (when a screen closes, or the app goes away). */
+    public static synchronized void flush(Context context) {
+        MAIN.removeCallbacks(SAVE_NOW);
+        Context app = saveWith != null ? saveWith : context == null ? null : context.getApplicationContext();
+        if (saveWith == null || app == null) return; // nothing waiting
+        saveWith = null;
+        if (demo) return;
+        saveLocal(app);
+        if (data != null) Sync.get(app).push(data);
+    }
+
+    /** The text of the newest save, so older ones still queued can be skipped. */
+    private static String latestJson;
 
     /** Saves on this phone only. Used when the changes came from another phone. */
     public static synchronized void saveLocal(Context context) {
@@ -83,9 +109,16 @@ public final class Store {
         // the text is made now (so it's exactly this moment's data); the file is written
         // in the background, in order, so the screen doesn't wait for the phone's storage
         String json = Codec.toJson(data);
+        synchronized (Store.class) { latestJson = json; }
         Background.run(() -> {
+            // a newer save is already waiting: only the newest needs writing
+            String toWrite;
+            synchronized (Store.class) {
+                if (latestJson != json) return; // the same text object: a quick check
+                toWrite = json;
+            }
             try {
-                writeText(tmp, json);
+                writeText(tmp, toWrite);
                 if (file.exists()) {
                     File backup = new File(dir, FILE + ".bak");
                     if (backup.exists()) backup.delete();

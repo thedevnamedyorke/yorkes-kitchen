@@ -59,14 +59,14 @@ final class PhotoSync {
     private CollectionReference data() { return sync.collection("photodata"); }
 
     /** This phone's photos: id -> local file. */
-    private static Map<String, File> local(KitchenData d) {
+    /** Every photo the recipes mention (some may be missing from the phone). */
+    private static Map<String, File> listed(KitchenData d) {
         Map<String, File> out = new LinkedHashMap<>();
         for (Recipe r : d.recipes) {
             if (!r.dishPhotoPath.isEmpty()) out.put(r.id + "-dish", new File(r.dishPhotoPath));
             int n = 0;
             for (String p : r.pagePhotos()) out.put(r.id + "-page" + n++, new File(p));
         }
-        out.values().removeIf(f -> !f.exists());
         return out;
     }
 
@@ -74,13 +74,17 @@ final class PhotoSync {
 
     /** Uploads new or changed photos and removes deleted ones. Runs in the background. */
     void push(KitchenData d) {
-        Map<String, File> mine = local(d);
+        // only the list of photos is made here; checking the files are there is done in
+        // the background (it reads the phone's storage, too slow to do on every save)
+        Map<String, File> listed = listed(d);
         Map<String, String> recipeOf = new HashMap<>();
         for (Recipe r : d.recipes) {
             recipeOf.put(r.id + "-dish", r.id);
             for (int n = 0; n < r.pagePhotos().size(); n++) recipeOf.put(r.id + "-page" + n, r.id);
         }
         WORK.execute(() -> {
+            Map<String, File> mine = new LinkedHashMap<>(listed);
+            mine.values().removeIf(f -> !f.exists());
             SharedPreferences known = known();
             for (Map.Entry<String, File> e : mine.entrySet()) {
                 String id = e.getKey();

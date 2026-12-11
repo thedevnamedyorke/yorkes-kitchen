@@ -46,7 +46,7 @@ public final class PriceSource {
         if (System.currentTimeMillis() - loadedAt >= KEEP_MS && !loading) {
             loading = true;
             Context app = c.getApplicationContext();
-            Background.run(() -> read(app), () -> {
+            Background.quick(() -> read(app), () -> {
                 synchronized (PriceSource.class) { loading = false; }
                 costs.clear();
                 Sync.get(app).changed(); // redraw with the prices
@@ -115,7 +115,7 @@ public final class PriceSource {
         List<Pricing.Price> prices = new ArrayList<>(cache);
         List<String> staples = new ArrayList<>(d.settings.staples);
         java.util.Map<String, com.yorkeskitchen.core.PriceOverride> fixes = new java.util.HashMap<>(d.priceOverrides);
-        Background.run(() -> {
+        Background.quick(() -> {
             for (int i = 0; i < todo.size(); i++) {
                 costs.put(todo.get(i).id, new Object[]{keys.get(i), Pricing.cost(todo.get(i), prices, staples, fixes)});
             }

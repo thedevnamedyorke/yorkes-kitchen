@@ -90,7 +90,7 @@ public final class Photos {
         java.util.List<String> todo = new java.util.ArrayList<>();
         for (String p : paths) if (LOADING.add(p + "@" + maxSize)) todo.add(p);
         if (todo.isEmpty()) return;
-        Background.run(() -> {
+        Background.quick(() -> {
             for (String p : todo) cached(p, maxSize);
         }, () -> {
             for (String p : todo) LOADING.remove(p + "@" + maxSize);
