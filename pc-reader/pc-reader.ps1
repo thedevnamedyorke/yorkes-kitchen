@@ -28,7 +28,7 @@
 
 param([switch]$Once, [switch]$Install)
 $ErrorActionPreference = 'Stop'
-$ReaderVersion = '2.0'
+$ReaderVersion = '2.1'
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 # The Firebase project the app uses (from app/google-services.json). A Firebase web key
@@ -135,8 +135,10 @@ function Get-Json($path) {
 }
 
 function Put-Json($path, $json) {
-    $body = @{ fields = @{ json = @{ stringValue = $json } } } | ConvertTo-Json -Depth 5 -Compress
-    Invoke-RestMethod -Method Patch -Uri "$Base/${path}?updateMask.fieldPaths=json" -Headers (Headers) `
+    # updatedAt too, so the phones and the manager can ask for "what changed since…"
+    $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+    $body = @{ fields = @{ json = @{ stringValue = $json }; updatedAt = @{ timestampValue = $stamp } } } | ConvertTo-Json -Depth 5 -Compress
+    Invoke-RestMethod -Method Patch -Uri "$Base/${path}?updateMask.fieldPaths=json&updateMask.fieldPaths=updatedAt" -Headers (Headers) `
         -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null
 }
 
@@ -144,21 +146,47 @@ function Put-Json($path, $json) {
 # reached (those go back in the queue by themselves)
 $QueuedStatus = '"aiStatus":"(?:waiting|failed: [^"]*(?:limit|rate|overloaded)[^"]*)"'
 
-# Ids of recipes waiting for Claude
+# Recipes waiting to be read, kept here between checks. Firestore's free plan allows
+# 50,000 reads a day and every recipe fetched is a read, so reading all of them every two
+# minutes used up the day on its own. Instead: everything once at the start (and every
+# six hours, to be safe), then only the recipes changed since the last check, which costs
+# one read when nothing has changed.
+$script:Waiting = [ordered]@{}        # id -> $true
+$script:LastFullScan = [DateTime]::MinValue
+$script:ChangedSince = $null          # UTC time of the last check, for "changed since"
+
+function Note-Recipe($doc) {
+    if (-not $doc) { return }
+    $id = ($doc.name -split '/')[-1]
+    if ("$($doc.fields.json.stringValue)" -match $QueuedStatus) { $script:Waiting[$id] = $true }
+    elseif ($script:Waiting.Contains($id)) { $script:Waiting.Remove($id) }
+}
+
 function Get-Waiting {
-    $ids = @()
-    $page = ''
-    do {
-        $url = "$Base/recipes?pageSize=300" + $(if ($page) { "&pageToken=$page" } else { '' })
-        $r = Invoke-RestMethod -Uri $url -Headers (Headers)
-        foreach ($d in @($r.documents)) {
-            if ($d -and $d.fields.json.stringValue -match $QueuedStatus) {
-                $ids += ($d.name -split '/')[-1]
-            }
-        }
-        $page = $r.nextPageToken
-    } while ($page)
-    return $ids
+    $now = [DateTime]::UtcNow
+    if (((Get-Date) - $script:LastFullScan).TotalHours -ge 6 -or $null -eq $script:ChangedSince) {
+        $script:Waiting = [ordered]@{}
+        $page = ''
+        do {
+            $url = "$Base/recipes?pageSize=300" + $(if ($page) { "&pageToken=$page" } else { '' })
+            $r = Invoke-RestMethod -Uri $url -Headers (Headers)
+            foreach ($d in @($r.documents)) { Note-Recipe $d }
+            $page = $r.nextPageToken
+        } while ($page)
+        $script:LastFullScan = Get-Date
+    } else {
+        # only what changed (a minute's overlap, in case a phone's clock is a little behind)
+        $since = $script:ChangedSince.AddMinutes(-1).ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+        $query = @{ structuredQuery = @{
+            from = @(@{ collectionId = 'recipes' })
+            where = @{ fieldFilter = @{ field = @{ fieldPath = 'updatedAt' }; op = 'GREATER_THAN_OR_EQUAL'
+                value = @{ timestampValue = $since } } } } } | ConvertTo-Json -Depth 10 -Compress
+        $rows = Invoke-RestMethod -Method Post -Uri "${Base}:runQuery" -Headers (Headers) `
+            -ContentType 'application/json' -Body $query
+        foreach ($row in @($rows)) { if ($row.document) { Note-Recipe $row.document } }
+    }
+    $script:ChangedSince = $now
+    return @($script:Waiting.Keys)
 }
 
 # ---------- what the manager sees ----------
@@ -300,6 +328,11 @@ Rules:
 
 function Read-Recipe($id) {
     $json = Get-Json "recipes/$id"
+    if (-not $json) {
+        # deleted on a phone: nothing to read
+        if ($script:Waiting.Contains($id)) { $script:Waiting.Remove($id) }
+        return
+    }
     $name = if ($json -match '"name":"((?:[^"\\]|\\.)*)"') { $Matches[1] } else { $id }
     $script:CurrentName = $name
     $pages = @()
@@ -399,6 +432,7 @@ function Read-Recipe($id) {
     } else {
         $with = '"aiStatus":' + (ConvertTo-Json -InputObject $status -Compress)
     }
+    if ($script:Waiting.Contains($id)) { $script:Waiting.Remove($id) }
     if (-not (Set-RecipeStatus $id $with)) {
         Log-Event 'info' "$name : changed on a phone while it was being read, so the answer wasn't used" '' $id $name
     }
@@ -427,7 +461,6 @@ $script:StartedAt = Now-Ms
 
 function Round {
     SignIn
-    Load-Config
     if ($script:Config.paused) {
         Set-Status 'paused' 'Paused from the desktop manager'
         return
@@ -467,6 +500,7 @@ function Round {
             Log-Event 'error' "$($script:CurrentName) : $why (try $tries of $MaxAttempts)" $detail $id $script:CurrentName
             if ($tries -ge $MaxAttempts) {
                 $script:Attempts.Remove($id)
+                if ($script:Waiting.Contains($id)) { $script:Waiting.Remove($id) }
                 try {
                     [void](Set-RecipeStatus $id ('"aiStatus":' + (ConvertTo-Json -InputObject "failed: $(Cut $why 200)" -Compress)))
                     Log-Event 'error' "$($script:CurrentName) : gave up after $MaxAttempts tries; it shows 'Couldn't be read' on the phones" '' $id $script:CurrentName
@@ -474,7 +508,7 @@ function Round {
             }
         }
     }
-    $script:WaitingCount = @(Get-Waiting).Count
+    $script:WaitingCount = $script:Waiting.Count
     Set-Status 'idle' $(if ($script:WaitingCount) { "$($script:WaitingCount) still waiting" } else { 'Nothing waiting' })
 }
 
@@ -503,9 +537,11 @@ $script:ClaudeVersion = Claude-Version
 Log-Event 'info' "Started on $env:COMPUTERNAME (reader $ReaderVersion, $($script:ClaudeVersion))"
 $lastRound = [DateTime]::MinValue
 $lastBeat = Get-Date
+$lastConfig = [DateTime]::MinValue
 while ($true) {
     try {
-        Load-Config
+        # its settings once a minute (every read counts towards Firestore's daily allowance)
+        if (((Get-Date) - $lastConfig).TotalSeconds -ge 60) { Load-Config; $lastConfig = Get-Date }
         $every = [math]::Max(1, [int]$script:Config.checkEveryMinutes)
         $due = ((Get-Date) - $lastRound).TotalMinutes -ge $every -or [long]$script:Config.checkNow -gt $script:LastCheckNow
         if ($due) {

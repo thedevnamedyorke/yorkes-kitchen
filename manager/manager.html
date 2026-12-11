@@ -137,9 +137,11 @@ const J = s => { try { return JSON.parse(s); } catch { return null; } };
 // ---------- the manager's own settings (this computer only) ----------
 const PAGES = ['Overview', 'Ideas', 'Processing', 'Devices', 'Metrics', 'Recipes', 'This week', 'Kitchen', 'History', 'Settings', 'Households'];
 const ACCENTS = {Ember: '#FF8A50', Raspberry: '#E0447A', Ocean: '#2F8FD8', Forest: '#3FA66A', Sunset: '#F2A33A', Midnight: '#7C6CF0', Slate: '#8A9BB0'};
-const DEFAULTS = {mode: 'dark', accent: 'Ember', density: 'comfortable', fontSize: 15, refresh: 20, startPage: 'Overview',
+const DEFAULTS = {mode: 'dark', accent: 'Ember', density: 'comfortable', fontSize: 15, refresh: 60, startPage: 'Overview',
   relative: true, confirmDeletes: true, hidden: [], logLevel: 'all', logLimit: 100, onlineMinutes: 3};
 let CFG = {...DEFAULTS, ...store.get('cfg', {})};
+// older versions refreshed every 10 or 20 seconds, which used up Firestore's free reads
+if (+CFG.refresh > 0 && +CFG.refresh < 30) CFG.refresh = 60;
 function saveCfg() { store.set('cfg', CFG); applyLook(); }
 function applyLook() {
   const root = document.documentElement;
@@ -233,19 +235,66 @@ let D = {recipes: {}, history: {}, pantry: {}, prepared: {}, state: {}, photos: 
 let R = {status: null, log: [], runs: [], config: {}, devices: [], wanted: {}, ideas: [], quiz: null, quizHistory: []};
 let latestRelease = store.get('latestRelease', {version: '', at: 0});
 let loadErrors = [];
+// Firestore's free plan allows 50,000 reads a day, and every document fetched is a read.
+// So the manager loads everything only now and then (at the start, every hour, on
+// Refresh and after a change made here), and otherwise asks only for what changed since
+// its last look, which costs one read per collection when nothing has.
+const COLLECTIONS = ['recipes', 'history', 'pantry', 'prepared', 'state', 'photos'];
+const FULL_EVERY_MS = 60 * 60000;
+let lastFull = 0, lastLook = 0, reportNames = [];
 async function load() {
   if (!code) { show(); return; }
   setState('Loading…', '');
   loadErrors = [];
+  const started = Date.now();
   try {
     const [recipes, history, pantry, prepared, state, photos, names] = await Promise.all(
-      [...['recipes', 'history', 'pantry', 'prepared', 'state', 'photos'].map(c => list(c)), list('photodata', 'updatedAt')]);
+      [...COLLECTIONS.map(c => list(c)), list('photodata', 'updatedAt')]);
     D = {recipes, history, pantry, prepared, state, photos};
-    await loadReports(Object.keys(names));
+    // the photos themselves aren't needed here, only the reports
+    reportNames = Object.keys(names).filter(n => !/-(page\d+|dish)$/.test(n));
+    await loadReports(reportNames);
+    lastFull = lastLook = started;
     setState('Connected · ' + new Date().toLocaleTimeString(), 'on');
   } catch (e) { setState(e.message, 'err'); loadErrors.push(e.message); }
   checkRelease();
   show();
+}
+/** Only what changed since the last look (see above). */
+async function refreshChanges() {
+  if (!code) return;
+  if (Date.now() - lastFull > FULL_EVERY_MS || !lastLook) return load();
+  const since = new Date(lastLook - 60000).toISOString();   // a minute's overlap for clocks
+  const started = Date.now();
+  try {
+    const changed = await Promise.all([...COLLECTIONS, 'photodata'].map(c => changedSince(c, since)));
+    let any = false;
+    COLLECTIONS.forEach((c, i) => { for (const [id, json] of Object.entries(changed[i])) { D[c][id] = json; any = true; } });
+    const reports = Object.keys(changed[COLLECTIONS.length]).filter(n => !/-(page\d+|dish)$/.test(n));
+    if (reports.length) {
+      for (const n of reports) if (!reportNames.includes(n)) reportNames.push(n);
+      await loadReports(reportNames);
+      any = true;
+    } else {
+      // the laptop's status (an older reader doesn't mark its changes): one read
+      const st = await getJson('photodata', 'reader-status').catch(() => null);
+      if (st && st !== JSON.stringify(R.status)) { R.status = J(st); any = true; }
+    }
+    lastLook = started;
+    setState('Connected · ' + new Date().toLocaleTimeString(), 'on');
+    if (any) show(); else nav();
+  } catch (e) { setState(e.message, 'err'); }
+}
+async function changedSince(col, sinceIso) {
+  await signIn();
+  const r = await fetch(FS + code + ':runQuery', {method: 'POST', headers: {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'},
+    body: JSON.stringify({structuredQuery: {from: [{collectionId: col}],
+      where: {fieldFilter: {field: {fieldPath: 'updatedAt'}, op: 'GREATER_THAN_OR_EQUAL', value: {timestampValue: sinceIso}}}}})});
+  if (!r.ok) throw new Error('Household sync said ' + r.status + ': ' + (await r.text()).slice(0, 200));
+  const out = {};
+  for (const row of await r.json()) if (row.document) out[row.document.name.split('/').pop()] = row.document.fields?.json?.stringValue;
+  for (const k of Object.keys(out)) if (out[k] == null) delete out[k];
+  return out;
 }
 async function loadReports(names) {
   const get = id => getJson('photodata', id).catch(e => { loadErrors.push(id + ': ' + e.message); return null; });
@@ -505,7 +554,7 @@ function pProcessing() {
     </div>
     <label>Extra instructions for reading (added to every photo)</label>
     <textarea id="c-extra" placeholder="e.g. Write ingredient names in British English. Put 'Slimming World' recipes in the Notes.">${esc(c.extraInstructions)}</textarea>
-    <div class="bar" style="margin-top:10px"><button class="primary" id="c-save">Save reader settings</button><span class="muted small-t">The laptop picks them up within 15 seconds.</span></div>
+    <div class="bar" style="margin-top:10px"><button class="primary" id="c-save">Save reader settings</button><span class="muted small-t">The laptop picks them up within a minute.</span></div>
    </div>
   </div>
 
@@ -949,7 +998,7 @@ function pSettings() {
     </div>
     <div class="section">Behaviour</div>
     <div class="grid2">
-     <div><label>Refresh every</label><select id="m-refresh">${[[10, '10 seconds'], [20, '20 seconds'], [60, 'minute'], [300, '5 minutes'], [0, 'Never (use Refresh)']].map(([v, t]) => `<option value="${v}" ${+CFG.refresh === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+     <div><label>Refresh every</label><select id="m-refresh">${[[30, '30 seconds'], [60, 'minute'], [300, '5 minutes'], [0, 'Never (use Refresh)']].map(([v, t]) => `<option value="${v}" ${+CFG.refresh === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
      <div><label>Open on</label><select id="m-start">${PAGES.map(p => `<option ${CFG.startPage === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
      <div><label>Times</label><select id="m-rel"><option value="1">Relative ("5 min ago")</option><option value="0" ${CFG.relative ? '' : 'selected'}>Date and time</option></select></div>
      <div><label>Log entries shown</label><select id="m-loglim">${[50, 100, 200].map(n => `<option ${+CFG.logLimit === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
@@ -1034,7 +1083,7 @@ function startTimer() {
   clearInterval(timer);
   if (+CFG.refresh > 0) timer = setInterval(() => {
     const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && document.activeElement.id !== 'hh';
-    if (code && !document.querySelector('dialog[open]') && !typing && !document.hidden) load();
+    if (code && !document.querySelector('dialog[open]') && !typing && !document.hidden) refreshChanges();
   }, +CFG.refresh * 1000);
 }
 startTimer();

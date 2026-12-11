@@ -49,6 +49,9 @@ The log is in `%LOCALAPPDATA%\YorkesKitchen\pc-reader.log`. To stop it for good,
   doing, about every minute), `reader-log` (the last 200 events; each read's command, exit
   code, Claude Code's output and stderr), `reader-runs` (the last 500 reads, with time and
   tokens) and reads its settings from `reader-config`.
+- Firestore's free plan allows 50,000 reads a day. The reader reads every recipe once at
+  the start and every six hours; in between it asks only for recipes changed since its last
+  check (one read when nothing has), and its settings once a minute.
 - Claude's usage limit: the photo stays waiting and the reader pauses (30 minutes by
   default). Any other failure is tried 3 times, then the recipe is marked "couldn't be read".
 - CI checks the script parses and attaches it and the installer to every release and preview.
