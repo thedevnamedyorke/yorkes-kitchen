@@ -61,10 +61,21 @@ if ($Install) {
     $target = Join-Path $dir 'pc-reader.ps1'
     Copy-Item -Force $MyInvocation.MyCommand.Path $target
     Unblock-File $target
-    Write-Host ""
-    Write-Host "In the app on your phone: Settings > Household code. It looks like YK-ABCD-EFGH."
-    $code = (Read-Host "Household code").Trim().ToUpper()
-    Set-Content -Path (Join-Path $dir 'pc-reader.properties') -Value "household=$code"
+    # keep the household code from an earlier install; only ask when there isn't a good one
+    $propsPath = Join-Path $dir 'pc-reader.properties'
+    $code = ''
+    if (Test-Path $propsPath) {
+        foreach ($l in Get-Content $propsPath) {
+            if ($l -match '^\s*household\s*=\s*(\S+)') { $code = $Matches[1].Trim().ToUpper() }
+        }
+    }
+    while ($code -notmatch '^YK-[2-9A-Z]{4}-[2-9A-Z]{4}$') {
+        Write-Host ""
+        Write-Host "In the app on your phone: Settings > Household code. It looks like YK-ABCD-EFGH."
+        $code = (Read-Host "Household code").Trim().ToUpper()
+    }
+    Write-Host "Household $code"
+    Set-Content -Path $propsPath -Value "household=$code"
     Write-Host "Checking it works..."
     & powershell -NoProfile -ExecutionPolicy Bypass -File $target -Once
     if ($LASTEXITCODE -ne 0) { Write-Host "Something went wrong: see the message above."; exit 1 }
