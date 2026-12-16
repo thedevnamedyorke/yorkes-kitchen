@@ -102,6 +102,9 @@ public final class RecipeAsk {
         }
         if (!useUp.isEmpty()) p.append("- Use up some of: ").append(String.join(", ", useUp)).append('\n');
         if (!extra.trim().isEmpty()) p.append("- Also: ").append(extra.trim()).append('\n');
+        p.append("- Keep them simple, for a weeknight: no more than 8 ingredients (not counting salt, pepper, water or ")
+                .append("cooking spray), everyday supermarket ingredients, one pan or tray where possible, ")
+                .append("and no more than 6 short steps of a sentence or two each\n");
         p.append("- The ").append(COUNT).append(" recipes should be different from each other\n");
         if (!notLike.isEmpty()) {
             p.append("\nThey already have these, so make something genuinely different, not a version of any of them:\n");
@@ -117,7 +120,8 @@ public final class RecipeAsk {
                 .append("Rules: name in Title Case. Metric amounts (\"140g\", \"2 tsp\", \"1\"). Ingredient names are what you'd buy, ")
                 .append("lower case and singular where natural (\"onion\", \"chopped tomatoes\" for a tin); prep is how to prepare it, else \"\". ")
                 .append("method: one step per entry, no numbers. protein: the main ingredient (\"Chicken\", \"Beef\", \"Fish\", \"Vegetarian\"…). ")
-                .append("notes: one short serving tip.");
+                .append("notes: one sentence on what the finished dish is like (how it looks, tastes and feels to eat), ")
+                .append("then one short serving tip.");
         return p.toString();
     }
 

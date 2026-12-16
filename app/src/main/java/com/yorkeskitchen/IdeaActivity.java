@@ -3,6 +3,7 @@ package com.yorkeskitchen;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -44,18 +45,27 @@ public class IdeaActivity extends BaseActivity {
         setTitle("New idea");
 
         LinearLayout page = Ui.form(this);
+        // a drawn picture of the dish (there's no photo yet: it hasn't been cooked)
+        ImageView art = new ImageView(this);
+        art.setImageDrawable(new RecipeArt(r));
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        LinearLayout.LayoutParams artLp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 200));
+        artLp.bottomMargin = Ui.dp(this, 16);
+        page.addView(art, artLp);
         page.addView(text(r.name, 26, true));
         page.addView(text(Ui.summary(r), 15, false));
+        if (!r.notes.isEmpty()) {
+            // what it's like, so you know what you're getting into
+            TextView about = text(r.notes, 16, false);
+            about.setPadding(0, Ui.dp(this, 12), 0, 0);
+            page.addView(about);
+        }
 
         page.addView(heading("Ingredients"));
         for (Ingredient i : r.ingredients) page.addView(text("•  " + IngredientBook.line(i), 16, false));
         page.addView(heading("Method"));
         int n = 1;
         for (String step : r.method) page.addView(text(n++ + ".  " + step, 16, false));
-        if (!r.notes.isEmpty()) {
-            page.addView(heading("Tip"));
-            page.addView(text(r.notes, 16, false));
-        }
 
         MaterialButton add = Ui.tonalButton(page, "＋  Add to our recipes");
         add.setOnClickListener(v -> {

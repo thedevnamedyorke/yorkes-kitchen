@@ -686,6 +686,7 @@ public final class CoreTests {
         yes(p.contains("original") && p.contains("Syn-free"), "original, syn-free");
         RecipeAsk veg = new RecipeAsk(); veg.kind = "Veggie";
         yes(veg.prompt().contains("Vegetarian (no meat or fish)"), "veggie");
+        yes(veg.prompt().contains("no more than 8 ingredients"), "asks for simple recipes");
 
         a.answer = "{\"recipes\": [" +
                 "{\"name\": \"lemon chicken traybake\", \"cuisine\": \"Italian\", \"protein\": \"Chicken\", \"serves\": 2, \"prepMinutes\": 10, \"cookMinutes\": 20," +
