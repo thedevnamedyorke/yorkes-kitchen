@@ -676,14 +676,16 @@ public final class CoreTests {
 
     static void recipeAsks() {
         RecipeAsk a = new RecipeAsk();
-        a.meal = "Dinner"; a.kind = "Meat"; a.main = "Chicken"; a.cuisine = "Italian"; a.maxMinutes = 30; a.serves = 2;
+        a.meal = "Dinner"; a.kind = "Meat"; a.main = "Chicken"; a.cuisine = "Italian"; a.maxMinutes = 30; a.serves = 2; a.slimming = "Syn-free";
         a.useUp.add("peppers");
         a.notLike.add("Chicken Cacciatore");
         eq("Dinner · Chicken · Italian · under 30 min · Syn-free", a.summary(), "summary");
         String p = a.prompt();
         yes(p.contains("Main ingredient: Chicken") && p.contains("30 minutes") && p.contains("Serves 2"), "the answers are in the instructions");
         yes(p.contains("Chicken Cacciatore"), "existing recipes are named to avoid");
-        yes(p.contains("original") && p.contains("Syn-free"), "original, syn-free");
+        yes(p.contains("original") && p.contains("Syn-free"), "original, syn-free (an older request)");
+        RecipeAsk plain = new RecipeAsk();
+        yes(!plain.prompt().contains("Syn") && !plain.prompt().contains("Slimming"), "new requests don't mention Syns");
         RecipeAsk veg = new RecipeAsk(); veg.kind = "Veggie";
         yes(veg.prompt().contains("Vegetarian (no meat or fish)"), "veggie");
         yes(veg.prompt().contains("no more than 8 ingredients"), "asks for simple recipes");

@@ -41,8 +41,8 @@ public final class RecipeAsk {
     /** 0: any time */
     public int maxMinutes;
     public int serves = 2;
-    /** "Syn-free", "A few syns" or "Don't mind" */
-    public String slimming = "Syn-free";
+    /** Only in older requests ("Syn-free", "A few syns"); the wizard no longer asks. */
+    public String slimming = "";
     /** Things in the kitchen to use up. */
     public List<String> useUp = new ArrayList<>();
     public String extra = "";
@@ -80,7 +80,7 @@ public final class RecipeAsk {
     /** The instructions for Claude. The answer's shape must match {@link #recipes}. */
     public String prompt() {
         StringBuilder p = new StringBuilder();
-        p.append("Create ").append(COUNT).append(" brand-new, original recipes for a UK household that follows Slimming World. ")
+        p.append("Create ").append(COUNT).append(" brand-new, original recipes for a UK household. ")
                 .append("Write each one yourself; don't copy or closely follow a recipe from a book, magazine or website.\n\n");
         p.append("What they want:\n");
         p.append("- Meal: ").append(meal).append('\n');
@@ -98,7 +98,7 @@ public final class RecipeAsk {
                 p.append("- Low in Syns on Slimming World (no more than about 3 Syns a portion)\n");
                 break;
             default:
-                p.append("- Healthy, but Slimming World Syns don't matter\n");
+                break;
         }
         if (!useUp.isEmpty()) p.append("- Use up some of: ").append(String.join(", ", useUp)).append('\n');
         if (!extra.trim().isEmpty()) p.append("- Also: ").append(extra.trim()).append('\n');

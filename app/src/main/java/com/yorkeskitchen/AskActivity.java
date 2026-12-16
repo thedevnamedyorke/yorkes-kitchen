@@ -28,7 +28,7 @@ public class AskActivity extends BaseActivity {
     public static final String EXTRA_FROM = "from";
 
     private LinearLayout page;
-    private ChipGroup meal, kind, main, cuisine, time, slimming, useUp;
+    private ChipGroup meal, kind, main, cuisine, time, useUp;
     private TextInputEditText extra;
     private int serves;
     private TextView servesText;
@@ -68,7 +68,6 @@ public class AskActivity extends BaseActivity {
         cuisine = question("Cuisine?", true, cuisines, List.of(from.cuisine.isEmpty() ? "Any" : from.cuisine));
         time = question("How long have you got?", true, List.of("15 min", "30 min", "45 min", "1 hour", "Any"),
                 List.of(from.maxMinutes == 0 ? "Any" : from.maxMinutes == 60 ? "1 hour" : from.maxMinutes + " min"));
-        slimming = question("Slimming World?", true, List.of("Syn-free", "A few syns", "Don't mind"), List.of(from.slimming));
 
         page.addView(label("How many people?"));
         LinearLayout row = new LinearLayout(this);
@@ -131,7 +130,7 @@ public class AskActivity extends BaseActivity {
         if (a.cuisine.equals("Any")) a.cuisine = "";
         String t = picked(time, "Any");
         a.maxMinutes = t.equals("Any") ? 0 : t.equals("1 hour") ? 60 : Integer.parseInt(t.replace(" min", ""));
-        a.slimming = picked(slimming, "Syn-free");
+        a.slimming = "";   // no longer asked: kept simple
         a.serves = serves;
         if (useUp != null) a.useUp.addAll(pickedAll(useUp));
         a.extra = Ui.text(extra);
