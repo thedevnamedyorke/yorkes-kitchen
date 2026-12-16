@@ -125,8 +125,30 @@ public final class RecipeAsk {
         return p.toString();
     }
 
-    /** The recipes in Claude's answer, ready to show (and to add). Bad entries are skipped. */
-    public List<Recipe> recipes(List<String> known) {
+    // the answer worked out once: tidying ingredient names against the household's is slow
+    private List<Recipe> parsed;
+    private String parsedFrom;
+    private boolean parsedWithKnown;
+
+    /**
+     * The recipes in Claude's answer, ready to show (and to add). Bad entries are skipped.
+     * Worked out once per answer and kept; treat the list as read-only (copy a recipe to change it).
+     */
+    public synchronized List<Recipe> recipes(List<String> known) {
+        boolean withKnown = !known.isEmpty();
+        if (parsed != null && java.util.Objects.equals(parsedFrom, answer) && (parsedWithKnown || !withKnown)) return parsed;
+        parsed = java.util.Collections.unmodifiableList(parse(known));
+        parsedFrom = answer;
+        parsedWithKnown = withKnown;
+        return parsed;
+    }
+
+    /** True once {@link #recipes} has been worked out for the current answer (so it's quick). */
+    public synchronized boolean ready() {
+        return parsed != null && parsedWithKnown && java.util.Objects.equals(parsedFrom, answer);
+    }
+
+    private List<Recipe> parse(List<String> known) {
         List<Recipe> out = new ArrayList<>();
         if (answer == null || answer.isEmpty()) return out;
         int start = answer.indexOf('{'), end = answer.lastIndexOf('}');

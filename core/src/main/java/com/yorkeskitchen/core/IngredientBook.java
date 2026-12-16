@@ -109,7 +109,21 @@ public final class IngredientBook {
     }
 
     /** What two spellings must share to be the same ingredient: no plurals, no case. */
+    // key() is asked for the same few hundred names over and over (every ingredient is compared
+    // with every name the household uses), and working one out takes regular expressions
+    private static final java.util.concurrent.ConcurrentHashMap<String, String> KEYS = new java.util.concurrent.ConcurrentHashMap<>();
+
     static String key(String name) {
+        if (name == null) name = "";
+        String k = KEYS.get(name);
+        if (k != null) return k;
+        k = workOutKey(name);
+        if (KEYS.size() > 20000) KEYS.clear();   // never grows without end
+        KEYS.put(name, k);
+        return k;
+    }
+
+    private static String workOutKey(String name) {
         List<String> out = new ArrayList<>();
         for (String w : clean(name).replaceAll("[^a-z&\\s]", " ").split("\\s+")) {
             if (!w.isEmpty()) out.add(Names.singular(w));

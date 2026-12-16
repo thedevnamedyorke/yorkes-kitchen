@@ -244,8 +244,16 @@ public final class NewIdeas {
         listeners.remove(l);
     }
 
+    private boolean changePending;
+
+    /** Tells the screens, once, however many requests arrive together (opening the tab brings them all). */
     private void changed() {
-        new Handler(Looper.getMainLooper()).post(() -> { for (Listener l : listeners) l.changed(); });
+        if (changePending) return;
+        changePending = true;
+        new Handler(Looper.getMainLooper()).post(() -> {
+            changePending = false;
+            for (Listener l : listeners) l.changed();
+        });
     }
 
     private void notifyReady(RecipeAsk a) {

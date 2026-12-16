@@ -40,17 +40,39 @@ public class NewIdeasFragment extends TabFragment implements NewIdeas.Listener {
         refreshIfShown();
     }
 
+    private int drawing;   // so an older, slower working-out never replaces a newer one
+
     @Override
     protected void refresh() {
         NewIdeas ideas = NewIdeas.get(requireContext());
-        List<Row> rows = new ArrayList<>();
         if (!ideas.connected()) {
-            show(rows, "New ideas are made on the household's laptop, so this phone needs to be in your household "
+            show(new ArrayList<>(), "New ideas are made on the household's laptop, so this phone needs to be in your household "
                     + "first: Settings → Household code.");
             return;
         }
+        List<RecipeAsk> asks = new ArrayList<>(ideas.all());
+        boolean allReady = true;
+        for (RecipeAsk a : asks) if (!a.waiting() && !a.failed() && !a.ready()) allReady = false;
+        if (allReady) {
+            show(rows(asks, List.of()), EMPTY);
+            return;
+        }
+        // reading the recipes in each answer takes a moment the first time, so not on the screen's thread
+        int mine = ++drawing;
         List<String> known = IngredientBook.known(data());
-        for (RecipeAsk a : ideas.all()) {
+        Background.quick(() -> {
+            for (RecipeAsk a : asks) a.recipes(known);
+        }, () -> {
+            if (mine == drawing && isAdded() && getView() != null) show(rows(asks, known), EMPTY);
+        });
+    }
+
+    private static final String EMPTY = "Answer a few questions (meat or veggie, cuisine, how long) and get three brand-new recipes "
+            + "you haven't made before. Tap Find something new.";
+
+    private List<Row> rows(List<RecipeAsk> asks, List<String> known) {
+        List<Row> rows = new ArrayList<>();
+        for (RecipeAsk a : asks) {
             rows.add(Row.header(a.summary()));
             if (a.waiting()) {
                 rows.add(Row.item("⏳  Coming up with ideas…",
@@ -79,8 +101,7 @@ public class NewIdeasFragment extends TabFragment implements NewIdeas.Listener {
             }
             if (open == 0) rows.add(dim(Row.item("All decided", "Tap to clear this one away", "", () -> askActions(a))));
         }
-        show(rows, "Answer a few questions (meat or veggie, cuisine, how long) and get three brand-new recipes "
-                + "you haven't made before. Tap Find something new.");
+        return rows;
     }
 
     private static Row dim(Row r) {
