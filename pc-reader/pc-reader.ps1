@@ -28,7 +28,7 @@
 
 param([switch]$Once, [switch]$Install)
 $ErrorActionPreference = 'Stop'
-$ReaderVersion = '2.1'
+$ReaderVersion = '2.2'
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 # The Firebase project the app uses (from app/google-services.json). A Firebase web key
@@ -459,6 +459,101 @@ $script:NextCheck = 0
 $script:WaitingCount = 0
 $script:StartedAt = Now-Ms
 
+# ---------- New ideas: brand-new recipes asked for on the phones ----------
+# A phone puts a request in photodata/ask-<id> (with the instructions for Claude already
+# written, see core/RecipeAsk) and lists it in photodata/asks. This answers waiting ones.
+$script:AsksDone = @{}   # ids already answered (or not ours to answer), so they're not read again
+
+function Answer-Asks {
+    $j = Get-Json 'photodata/asks'
+    if (-not $j) { return }
+    $ids = @(($j | ConvertFrom-Json).ids)
+    foreach ($id in $ids) {
+        if (-not $id -or $script:AsksDone.Contains("$id")) { continue }
+        $askJson = Get-Json "photodata/ask-$id"
+        if (-not $askJson) { $script:AsksDone["$id"] = $true; continue }
+        $ask = $askJson | ConvertFrom-Json
+        if ($ask.status -ne 'waiting') { $script:AsksDone["$id"] = $true; continue }
+        Answer-Ask $id $ask
+    }
+}
+
+function Answer-Ask($id, $ask) {
+    $what = "New ideas ($($ask.meal), $(if ($ask.main) { $ask.main } else { $ask.kind }))"
+    $started = Get-Date
+    Set-Status 'reading' "Coming up with $what" ([ordered]@{ id = "ask-$id"; name = $what; pages = 0; startedAt = (Now-Ms) })
+    $dir = Join-Path ([IO.Path]::GetTempPath()) ("yk-ask-" + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    $errFile = Join-Path $dir 'stderr.txt'
+    $run = [ordered]@{ at = (Now-Ms); recipeId = "ask-$id"; recipe = $what; pages = 0; photoBytes = 0;
+        ok = $false; seconds = 0; turns = 0; inputTokens = 0; outputTokens = 0; cacheTokens = 0; cost = 0;
+        model = "$($script:Config.model)"; error = '' }
+    try {
+        Push-Location $dir
+        $claudeArgs = @('-p', '--output-format', 'json')
+        if ("$($script:Config.model)".Trim()) { $claudeArgs += @('--model', "$($script:Config.model)".Trim()) }
+        $ErrorActionPreference = 'Continue'
+        $out = "$($ask.prompt)" | & claude @claudeArgs 2> $errFile
+        $exit = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        Pop-Location
+        $text = ($out | Out-String)
+        $errText = if (Test-Path $errFile) { Get-Content $errFile -Raw -ErrorAction SilentlyContinue } else { '' }
+        $run.seconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
+        $full = "Exit code: $exit`nTook: $($run.seconds)s`n`n--- Claude Code output ---`n$text`n--- Claude Code errors (stderr) ---`n$errText"
+        $limit = '(?i)usage limit|limit reached|rate limit|overloaded|5-hour limit|weekly limit'
+        if (-not $text.Trim() -or $text.IndexOf('{') -lt 0) {
+            if ("$text $errText" -match $limit) { throw "LIMIT $($text.Trim())$Sep$full" }
+            throw "FAIL Claude Code didn't answer$Sep$full"
+        }
+        $reply = $text.Substring($text.IndexOf('{')) | ConvertFrom-Json
+        $run.turns = [int]$reply.num_turns
+        if ($reply.usage) {
+            $run.inputTokens = [int]$reply.usage.input_tokens
+            $run.outputTokens = [int]$reply.usage.output_tokens
+            $run.cacheTokens = [int]$reply.usage.cache_read_input_tokens + [int]$reply.usage.cache_creation_input_tokens
+        }
+        if ($reply.is_error) {
+            if ("$($reply.result)" -match $limit) { throw "LIMIT $($reply.result)$Sep$full" }
+            throw "FAIL $(Cut "$($reply.result)".Trim() 200)$Sep$full"
+        }
+        # read it again just before saving, in case a phone removed it meanwhile
+        $fresh = Get-Json "photodata/ask-$id"
+        if (-not $fresh) { $script:AsksDone[$id] = $true; return }
+        $doc = $fresh | ConvertFrom-Json
+        $doc.status = 'done'
+        $doc.answer = "$($reply.result)"
+        $doc.answeredAt = Now-Ms
+        Put-Json "photodata/ask-$id" (ConvertTo-Json -InputObject $doc -Depth 10 -Compress)
+        $script:AsksDone[$id] = $true
+        $run.ok = $true
+        Log-Event 'ok' "$what : came up with new recipes in $($run.seconds)s" "Claude's answer:`n$($reply.result)`n`n$full" "ask-$id" $what
+    } catch {
+        $msg = $_.Exception.Message
+        if (-not $run.seconds) { $run.seconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 1) }
+        $run.error = $msg.Split([char[]]@([char]31), 2)[0]
+        if (-not $msg.StartsWith('LIMIT')) {
+            # anything but the usage limit: tell the phones, rather than trying for ever
+            try {
+                $fresh = Get-Json "photodata/ask-$id"
+                if ($fresh) {
+                    $doc = $fresh | ConvertFrom-Json
+                    $doc.status = "failed: $(Cut ($run.error -replace '^FAIL ', '') 200)"
+                    Put-Json "photodata/ask-$id" (ConvertTo-Json -InputObject $doc -Depth 10 -Compress)
+                }
+                $script:AsksDone[$id] = $true
+            } catch { }
+        }
+        Add-Run $run
+        throw
+    } finally {
+        $ErrorActionPreference = 'Stop'
+        if ((Get-Location).Path -eq $dir) { Pop-Location }
+        Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+    }
+    Add-Run $run
+}
+
 function Round {
     SignIn
     if ($script:Config.paused) {
@@ -470,6 +565,19 @@ function Round {
     if ((Get-Date) -lt $script:PauseUntil) {
         Set-Status 'limit' "Claude's usage limit: carrying on at $('{0:HH:mm}' -f $script:PauseUntil)"
         return
+    }
+    try { Answer-Asks }
+    catch {
+        $msg = $_.Exception.Message
+        $parts = $msg.Split([char[]]@([char]31), 2)
+        $detail = if ($parts.Count -gt 1) { $parts[1] } else { Describe-Error $_ }
+        if ($msg.StartsWith('LIMIT')) {
+            $script:PauseUntil = (Get-Date).AddMinutes([int]$script:Config.limitPauseMinutes)
+            Log-Event 'warn' "Claude's usage limit reached. New ideas stay waiting; trying again at $('{0:HH:mm}' -f $script:PauseUntil)." $detail
+            Set-Status 'limit' "Claude's usage limit: carrying on at $('{0:HH:mm}' -f $script:PauseUntil)"
+            return
+        }
+        Log-Event 'error' "New ideas: $($parts[0] -replace '^FAIL ', '')" $detail
     }
     $waiting = @(Get-Waiting)
     $script:WaitingCount = $waiting.Count

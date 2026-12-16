@@ -24,6 +24,8 @@ public abstract class BaseActivity extends AppCompatActivity {
         Ideas.shown(this);
         // hear about a game of Who said it? started on the other phone
         QuizLive.get(this).watch();
+        // and to New ideas, for "your recipes are ready"
+        NewIdeas.get(this).watch();
         // count frames that took too long to draw, for the manager's Devices tab
         Lag.watch(this);
     }

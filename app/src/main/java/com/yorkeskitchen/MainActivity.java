@@ -20,6 +20,8 @@ import com.journeyapps.barcodescanner.ScanOptions;
 public class MainActivity extends BaseActivity {
     /** A web link shared from the browser, to import as a recipe. */
     public static final String EXTRA_IMPORT_URL = "import_url";
+    /** A tab to open (its menu id), e.g. New ideas from a notification. */
+    public static final String EXTRA_TAB = "tab";
     private BottomNavigationView nav;
     /** Start with the demo tour playing (Settings → Make a demo video). */
     public static final String EXTRA_TOUR = "tour";
@@ -47,6 +49,8 @@ public class MainActivity extends BaseActivity {
         if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_TOUR, false)) {
             showTab(R.id.nav_recipes);
             playTour();
+        } else if (savedInstanceState == null && getIntent().getIntExtra(EXTRA_TAB, 0) != 0) {
+            nav.setSelectedItemId(getIntent().getIntExtra(EXTRA_TAB, 0));
         } else if (savedInstanceState == null) {
             showTab(R.id.nav_recipes);
             // First time only: say hello, then offer to link phones. After that it lives in Settings.
@@ -82,6 +86,7 @@ public class MainActivity extends BaseActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         handleImport(intent);
+        if (intent != null && intent.getIntExtra(EXTRA_TAB, 0) != 0) nav.setSelectedItemId(intent.getIntExtra(EXTRA_TAB, 0));
         if (intent != null && intent.getBooleanExtra(EXTRA_TOUR, false)) {
             intent.removeExtra(EXTRA_TOUR);
             onResume(); // the "Demo mode" subtitle
@@ -107,6 +112,7 @@ public class MainActivity extends BaseActivity {
         if (id == R.id.nav_week) f = new WeekFragment();
         else if (id == R.id.nav_shopping) f = new ShoppingFragment();
         else if (id == R.id.nav_kitchen) f = new KitchenFragment();
+        else if (id == R.id.nav_ideas) f = new NewIdeasFragment();
         else f = new RecipesFragment();
         getSupportFragmentManager().beginTransaction().replace(R.id.container, f).commit();
         setTitle(titleFor(id));

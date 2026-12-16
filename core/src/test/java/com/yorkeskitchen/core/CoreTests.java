@@ -50,6 +50,7 @@ public final class CoreTests {
         suggestions();
         quizGame();
         browseRules();
+        recipeAsks();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -671,6 +672,53 @@ public final class CoreTests {
         WizardChoices c = new WizardChoices();
         c.proteins.add("Vegetarian");
         eq(1, Planner.matches(d, c, java.time.LocalDate.of(2026, 12, 8)).size(), "wizard: vegetarian leaves out desserts");
+    }
+
+    static void recipeAsks() {
+        RecipeAsk a = new RecipeAsk();
+        a.meal = "Dinner"; a.kind = "Meat"; a.main = "Chicken"; a.cuisine = "Italian"; a.maxMinutes = 30; a.serves = 2;
+        a.useUp.add("peppers");
+        a.notLike.add("Chicken Cacciatore");
+        eq("Dinner · Chicken · Italian · under 30 min · Syn-free", a.summary(), "summary");
+        String p = a.prompt();
+        yes(p.contains("Main ingredient: Chicken") && p.contains("30 minutes") && p.contains("Serves 2"), "the answers are in the instructions");
+        yes(p.contains("Chicken Cacciatore"), "existing recipes are named to avoid");
+        yes(p.contains("original") && p.contains("Syn-free"), "original, syn-free");
+        RecipeAsk veg = new RecipeAsk(); veg.kind = "Veggie";
+        yes(veg.prompt().contains("Vegetarian (no meat or fish)"), "veggie");
+
+        a.answer = "{\"recipes\": [" +
+                "{\"name\": \"lemon chicken traybake\", \"cuisine\": \"Italian\", \"protein\": \"Chicken\", \"serves\": 2, \"prepMinutes\": 10, \"cookMinutes\": 20," +
+                " \"ingredients\": [{\"amount\": \"2\", \"name\": \"chicken breast\", \"prep\": \"sliced\"}, {\"amount\": \"1\", \"name\": \"red pepper\", \"prep\": \"\"}]," +
+                " \"method\": [\"Heat the oven.\", \"Roast everything.\"], \"notes\": \"Serve with salad.\"}," +
+                "{\"name\": \"broken\"}," +
+                "{\"name\": \"Pepper Pasta\", \"ingredients\": [{\"amount\": \"150g\", \"name\": \"pasta\"}], \"method\": [\"Boil.\"]}]}";
+        a.status = RecipeAsk.DONE;
+        java.util.List<Recipe> rs = a.recipes(java.util.List.of());
+        eq(2, rs.size(), "two good recipes, the broken one skipped");
+        eq("Lemon Chicken Traybake", rs.get(0).name, "title case");
+        eq("Italian", rs.get(0).cuisine, "cuisine");
+        eq("Chicken", rs.get(0).protein, "protein");
+        eq(2, rs.get(0).ingredients.size(), "ingredients");
+        eq(2, rs.get(0).method.size(), "method");
+        eq(a.id + "-0", rs.get(0).id, "steady ids");
+        eq(rs.get(0).id, a.recipes(java.util.List.of()).get(0).id, "same id when read again");
+        a.added.add("Lemon Chicken Traybake");
+        yes(!a.open(rs.get(0)) && a.open(rs.get(1)), "added ones are no longer open");
+
+        RecipeAsk back = RecipeAsk.fromJson(a.toJson());
+        eq("Chicken", back.main, "answers kept");
+        eq(java.util.List.of("peppers"), back.useUp, "use-up kept");
+        eq(2, back.recipes(java.util.List.of()).size(), "answer kept");
+        eq(java.util.List.of("Lemon Chicken Traybake"), back.added, "added kept");
+        yes(a.toJson().contains("\"prompt\""), "the instructions are written out for the laptop");
+
+        Recipe mine = new Recipe(); mine.name = "Bean Chilli";
+        java.util.List<String> avoid = RecipeAsk.namesToAvoid(java.util.List.of(mine), java.util.List.of(a), java.util.List.of());
+        yes(avoid.contains("Bean Chilli") && avoid.contains("Pepper Pasta"), "avoid ours and earlier ideas");
+        yes(!RecipeAsk.mains("Fish").isEmpty() && RecipeAsk.mains("Surprise me").isEmpty(), "main choices");
+        RecipeAsk junk = new RecipeAsk(); junk.answer = "not json";
+        eq(0, junk.recipes(java.util.List.of()).size(), "a bad answer gives no recipes");
     }
 
     static void browseRules() {

@@ -20,7 +20,8 @@ README.md and docs/architecture.md.
   Claude plan) reads the synced photo. The family's screens say "processing", not "Claude".
   No API keys in the app. The app must keep working offline and with no google-services.json.
 - Reports for the desktop manager (`manager/`) live in the household's `photodata` collection
-  (`device-*`, `devicewant-*`, `reader-*`, `suggestion-*`) and Who said it? (`quiz*`), which
+  (`device-*`, `devicewant-*`, `reader-*`, `suggestion-*`), Who said it? (`quiz*`) and New ideas
+  (`asks`, `ask-*`: recipe requests the PC reader answers with Claude, core/RecipeAsk), which
   phones never list (they only fetch these by name); see docs/manager.md.
 
 ## Commands
