@@ -62,6 +62,7 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
         }
         askNameThen(() -> {
             if (live.live()) {
+                myGame = live.game().id;
                 live.join();
                 refresh();
             } else {
@@ -156,6 +157,7 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
                     topCard = null;
                     topId = null;
                     live.start(pool, target[0]);
+                    myGame = live.game().id;
                     Ui.toast(this, "Started! The other phone gets a message to join.");
                     refresh();
                 })
@@ -242,6 +244,8 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
     private void refresh() {
         if (isFinishing()) return;
         MatchGame g = live.game();
+        // an earlier game that's already over isn't this one: ignore it while a new one is being set up
+        if (g != null && g.done && !g.id.equals(myGame)) g = null;
         if (g == null) {
             status.setText("Swipe to match");
             others.setText("");
@@ -559,6 +563,9 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
             stack.addView(early, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         }
     }
+
+    /** The game this screen is playing: joined or started here. Empty while setting up a new one. */
+    private String myGame = "";
 
     private void showResults() {
         MatchGame g = live.game();
