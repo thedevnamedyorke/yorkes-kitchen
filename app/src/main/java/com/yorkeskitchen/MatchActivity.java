@@ -25,6 +25,7 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.yorkeskitchen.core.KitchenData;
 import com.yorkeskitchen.core.MatchGame;
 import com.yorkeskitchen.core.Recipe;
+import com.yorkeskitchen.core.SharedIngredients;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -564,6 +565,42 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
         }
     }
 
+    /** "In more than one": each shared ingredient and how many of the matches use it. */
+    private View sharedCard(List<SharedIngredients.Shared> shared) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 14);
+        box.setPadding(pad, pad, pad, pad);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setCornerRadius(Ui.dp(this, 16));
+        bg.setColor(com.google.android.material.color.MaterialColors.getColor(box,
+                com.google.android.material.R.attr.colorSecondaryContainer));
+        box.setBackground(bg);
+        TextView title = new TextView(this);
+        title.setText("In more than one");
+        title.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
+        box.addView(title);
+        TextView note = new TextView(this);
+        note.setText("Pick recipes that share ingredients and there's less to buy and less left over. Meat and cupboard staples aren't counted.");
+        note.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        note.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 8));
+        box.addView(note);
+        int shown = 0;
+        for (SharedIngredients.Shared sh : shared) {
+            if (++shown > 12) break;   // the most shared first; a long tail isn't useful
+            TextView row = new TextView(this);
+            String name = sh.name.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + sh.name.substring(1);
+            row.setText(name + "  ·  " + sh.recipeIds.size() + " recipes");
+            row.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+            row.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 2));
+            box.addView(row);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(this, 16);
+        box.setLayoutParams(lp);
+        return box;
+    }
+
     /** The game this screen is playing: joined or started here. Empty while setting up a new one. */
     private String myGame = "";
 
@@ -601,6 +638,10 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
             hint.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 8));
             list.addView(hint);
         }
+        // which matches have ingredients in common (meat and staples left out)
+        List<Recipe> matched = new java.util.ArrayList<>();
+        for (String id : m) { Recipe r = d.recipe(id); if (r != null) matched.add(r); }
+        List<SharedIngredients.Shared> shared = SharedIngredients.between(matched, d.settings.staples);
         for (String id : m) {
             Recipe r = d.recipe(id);
             if (r == null) continue;
@@ -615,7 +656,16 @@ public class MatchActivity extends BaseActivity implements MatchLive.Listener {
                 }
             });
             list.addView(box);
+            List<String> common = SharedIngredients.namesFor(id, shared);
+            if (!common.isEmpty()) {
+                TextView line = new TextView(this);
+                line.setText("Shares " + String.join(", ", common));
+                line.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+                line.setPadding(Ui.dp(this, 48), 0, 0, Ui.dp(this, 6));
+                list.addView(line);
+            }
         }
+        if (!shared.isEmpty()) list.addView(sharedCard(shared));
         if (!m.isEmpty()) {
             MaterialButton add = new MaterialButton(this);
             add.setText(picked.isEmpty() ? "Tick some to add" : "Add " + picked.size() + " to this week");

@@ -51,6 +51,7 @@ public final class CoreTests {
         quizGame();
         browseRules();
         recipeAsks();
+        sharedIngredients();
         tabbedPage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -672,6 +673,29 @@ public final class CoreTests {
         WizardChoices c = new WizardChoices();
         c.proteins.add("Vegetarian");
         eq(1, Planner.matches(d, c, java.time.LocalDate.of(2026, 12, 8)).size(), "wizard: vegetarian leaves out desserts");
+    }
+
+    static void sharedIngredients() {
+        // invented recipes
+        Recipe a = new Recipe(); a.id = "a"; a.name = "Test chilli";
+        for (String l : List.of("500g beef mince", "2 onions, chopped", "1 red pepper", "1 tbsp olive oil", "1 tin chopped tomatoes"))
+            a.ingredients.add(Ingredient.of(l));
+        Recipe b = new Recipe(); b.id = "b"; b.name = "Test fajitas";
+        for (String l : List.of("2 chicken breasts", "1 onion", "2 red peppers", "olive oil", "4 wraps"))
+            b.ingredients.add(Ingredient.of(l));
+        Recipe c = new Recipe(); c.id = "c"; c.name = "Test curry";
+        for (String l : List.of("4 chicken thighs", "1 onion", "1 tin chopped tomatoes", "200g basmati rice"))
+            c.ingredients.add(Ingredient.of(l));
+        List<SharedIngredients.Shared> sh = SharedIngredients.between(List.of(a, b, c), List.of("olive oil", "salt", "pepper"));
+        List<String> names = new java.util.ArrayList<>();
+        for (SharedIngredients.Shared s : sh) names.add(s.name + "=" + s.recipeIds.size());
+        eq(names.get(0), "onion=3", "onion in all three, first");
+        yes(names.contains("red pepper=2"), "peppers in two: " + names);
+        yes(names.contains("chopped tomatoes=2"), "tomatoes in two: " + names);
+        yes(names.stream().noneMatch(n -> n.startsWith("chicken")), "meat left out");
+        yes(names.stream().noneMatch(n -> n.contains("oil")), "staples left out");
+        yes(names.stream().noneMatch(n -> n.startsWith("wrap") || n.startsWith("basmati")), "only-once left out");
+        eq(SharedIngredients.namesFor("b", sh).toString(), "[onion, red pepper]", "fajitas line");
     }
 
     static void recipeAsks() {
